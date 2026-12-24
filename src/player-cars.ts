@@ -235,3 +235,55 @@ export function hb20() {
   batch(fx)
   return car
 }
+
+export function golf() {
+  const car = playerCar('VW Golf Reels', '/models/vw_golf.glb', 0.3069)
+  const { node, fx, flare, lamps } = car
+  const graphite = matte(0x191923)
+  const reflected = glow(0xff1527, 0.61)
+
+  // The rear bumper has a narrow, sloping recess below the hatch.
+  box(node, graphite, 0.328, 0.132, 0.015, 0, 0.45, 2.032).rotation.x = -0.225
+  plane(node, plate, 0.316, 0.119, 0, 0.45, 2.041).rotation.x = -0.225
+  box(node, graphite, 0.413, 0.127, 0.024, 0, 0.453, -2.068).rotation.x = -0.06
+  plane(node, plate, 0.401, 0.116, 0, 0.453, -2.082).rotation.set(-0.06, Math.PI, 0)
+
+  const badge = new T.MeshBasicMaterial({
+    transparent: true,
+    map: texture(384, 112, (c) => {
+      c.font = 'bold 94px Arial'
+      c.textAlign = 'center'
+      c.letterSpacing = '9px'
+      c.lineWidth = 6
+      c.strokeStyle = '#171822'
+      c.strokeText('GOLF', 196, 91)
+      const chrome = c.createLinearGradient(0, 21, 0, 91)
+      chrome.addColorStop(0, '#ffffff')
+      chrome.addColorStop(0.45, '#e9ecf3')
+      chrome.addColorStop(0.52, '#676975')
+      chrome.addColorStop(1, '#e2e4ed')
+      c.fillStyle = chrome
+      c.fillText('GOLF', 196, 89)
+    }),
+  })
+  plane(node, badge, 0.173, 0.047, -0.41, 0.855, 1.9448).rotation.set(-0.143, -0.156, 0)
+
+  for (const side of [-1, 1]) {
+    for (const [x, z] of [
+      [0.741, -1.193],
+      [0.734, 1.309],
+    ]) {
+      plane(fx, shadow, 0.98, 1.35, side * x, 0.014, z, true)
+      plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.57, 0.31, side * 0.604, 0.835, 1.929).rotation.y = side * 0.36
+    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.36, true)
+  }
+  plane(fx, flare, 0.66, 2.25, -0.448, 0.256, 2.585, true)
+  plane(fx, flare, 0.58, 0.44, -0.448, 0.256, 2.027)
+  fx.renderOrder = 1
+  plane(fx, shadow, 5.2, 8.6, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.81, 6.23, 0, 0.015, 0, true)
+  batch(fx)
+  return car
+}

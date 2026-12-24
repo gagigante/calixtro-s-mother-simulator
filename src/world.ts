@@ -1,5 +1,5 @@
 import type { Display } from './display'
-import { argo, fluence, hb20, palio } from './player-cars'
+import { argo, fluence, golf, hb20, palio } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
 import { box, flat, vehicle, trafficPaints, glow, plane, texture } from './models'
@@ -7,7 +7,7 @@ import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
 function createPlayers() {
-  return { fluence: fluence(), palio: palio(), argo: argo(), hb20: hb20() }
+  return { fluence: fluence(), palio: palio(), argo: argo(), hb20: hb20(), golf: golf() }
 }
 type CarId = keyof ReturnType<typeof createPlayers>
 export type Look = {

@@ -31,6 +31,7 @@ const cars = {
   palio: { name: 'Fiat Palio Fire', edition: '2008 • 5P Celebration', credits: null },
   argo: { name: 'Fiat Argo', edition: 'HGT • Hatch', credits: 'fiat_argo.txt' },
   hb20: { name: 'Hyundai HB20', edition: '2015 • Hatch', credits: 'hyundai_hb20.txt' },
+  golf: { name: 'VW Golf Reels', edition: '2002 • R32 Mk4', credits: 'vw_golf.txt' },
 } satisfies Record<Look['car'], { name: string; edition: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
 const garageAngle = -2.32

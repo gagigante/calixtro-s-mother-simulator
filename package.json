@@ -11,7 +11,8 @@
     "convert:palio": "node scripts/convert-palio.mjs",
     "convert:fluence": "node scripts/convert-fluence.mjs",
     "convert:argo": "node scripts/convert-argo.mjs",
-    "convert:hb20": "node scripts/convert-hb20.mjs"
+    "convert:hb20": "node scripts/convert-hb20.mjs",
+    "convert:golf": "node scripts/convert-golf.mjs"
   },
   "type": "module",
   "dependencies": {
