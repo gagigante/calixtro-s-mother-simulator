@@ -98,8 +98,21 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   padding: 0 var(--side) 4vh;
   text-transform: uppercase;
 }
+#start,
 .opening #utility {
   display: none;
+}
+.gate #start {
+  display: block;
+  position: absolute;
+  inset: 0;
+  font: 800 italic clamp(30px, 7vh, 80px) var(--motor);
+  text-transform: uppercase;
+  color: #fff9e9;
+  background: #0a091899;
+}
+.gate #start:hover {
+  color: #ffc361;
 }
 .opening #logo {
   opacity: var(--title-opacity, 0);
