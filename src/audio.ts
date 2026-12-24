@@ -27,7 +27,7 @@ export function soundAllowed() {
 }
 export class AudioDeck {
   private effects = Object.fromEntries(
-    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [
+    ['boost', 'engine', 'skid', 'crash', 'click', 'wind'].map((key) => [
       key,
       new Audio('/audio/' + key + '.wav'),
     ]),
@@ -90,6 +90,20 @@ export class AudioDeck {
     a.currentTime = 0
     a.volume = this.fx * gain
     if (!this.muted) a.play().catch(() => {})
+  }
+  syncWind(remaining: number, start = false) {
+    const { wind } = this.effects
+    if (!remaining || document.hidden || this.muted || !this.fx) {
+      wind.pause()
+      return
+    }
+    // The clip spans the entire flight. Slow frames can advance the camera less than real time.
+    const time = wind.duration - remaining
+    if (Math.abs(wind.currentTime - time) > 0.25) wind.currentTime = Math.max(0, time)
+    if (start) {
+      wind.volume = this.fx
+      wind.play().catch(() => {})
+    }
   }
   has(i: number) {
     return this.custom.has(i) || this.files.has(i)

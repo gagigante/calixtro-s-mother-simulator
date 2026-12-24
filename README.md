@@ -8,9 +8,11 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Menu principal
 
-Quando o navegador bloqueia o áudio, o jogo mostra **Começar** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha. A música do menu entra 800 ms antes do fim da animação.
+Quando o navegador bloqueia o áudio, o jogo mostra **Começar** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha.
 
-Em seguida, a câmera percorre a avenida até o prédio do menu. O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
+A câmera percorre a avenida até o prédio do menu. O vento acompanha a aceleração e diminui na chegada, quando a música do menu entra, 800 ms antes do fim da animação. Ajuste o volume do vento em **Opções → Efeitos**.
+
+O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
 
 O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
 

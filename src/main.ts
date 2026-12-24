@@ -285,10 +285,11 @@ function beginOpening() {
   waiting = false
   document.body.classList.remove('gate')
   audio.prime()
+  audio.syncWind(menu!.openingRemaining, true)
   return true
 }
 function renderMenu(dt = 0) {
-  if (waiting) dt = 0
+  if (waiting || document.hidden) dt = 0
   const pendingTheme = beforeMenuTheme()
   if (
     view === 'home' ||
@@ -306,7 +307,10 @@ function renderMenu(dt = 0) {
     }
   }
   if (pendingTheme && !beforeMenuTheme() && !document.hidden) audio.stop()
+  if (ui.inert && !waiting) audio.syncWind(menu!.openingRemaining)
   if (ui.inert && !menu?.playingOpening) {
+    waiting = false
+    document.body.classList.remove('gate')
     ui.inert = false
     document.body.classList.remove('opening')
   }
@@ -699,6 +703,7 @@ window.addEventListener('blur', () => {
   touches.clear()
 })
 document.addEventListener('visibilitychange', () => {
+  if (menu?.playingOpening && !waiting) audio.syncWind(menu.openingRemaining, true)
   if (document.hidden) {
     if (view === 'race') go('pause')
     audio.stop(true)
