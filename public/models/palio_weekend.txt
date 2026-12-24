@@ -1,0 +1,12 @@
+Fiat+palio+sw_stls — modelo 3D de grupogreen
+https://sketchfab.com/grupogreen
+https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c2f8518125498d95488c6ded44d24a
+
+Licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
+Ajuste de escala e orientação, simplificação da malha, recorte de vidros, lanternas,
+faróis, frisos e rodas, porta-malas aberto, forro interno, pintura vermelha, criação dos
+materiais e sombreamento nos vértices.
+Bancos, passageiros, placas CALIX e efeitos de luz no jogo.

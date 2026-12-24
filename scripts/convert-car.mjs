@@ -18,9 +18,13 @@ export async function convertCar({
   splitFinish,
   editPart,
   finishGeometry,
+  prepare,
 }) {
   const io = new NodeIO()
-  const source = (await io.read(file)).getRoot()
+  const original = await io.read(file)
+  const source = original.getRoot()
+  // Lets a converter straighten or cut the source before its faces are grouped.
+  await prepare?.(original)
   const doc = new Document()
   const scene = doc.createScene(title)
   doc.getRoot().setDefaultScene(scene)
@@ -57,8 +61,8 @@ export async function convertCar({
     if (!node.getMesh()) continue
     const matrix = axes.clone().multiply(new T.Matrix4().fromArray(node.getWorldMatrix()))
     for (const prim of node.getMesh().listPrimitives()) {
-      const original = prim.getMaterial().getName()
-      const finish = finishes(original)
+      const label = prim.getMaterial().getName()
+      const finish = finishes(label)
       if (finish === null) continue
       const position = new T.BufferAttribute(
         prim.getAttribute('POSITION').getArray().slice(),
@@ -83,7 +87,7 @@ export async function convertCar({
         const name = groupFor(key, x, y, z)
         const id = name + ':' + key
         if (!parts.has(id)) {
-          if (!materials.has(key)) throw new Error('Unknown finish ' + key + ' for ' + original)
+          if (!materials.has(key)) throw new Error('Unknown finish ' + key + ' for ' + label)
           parts.set(id, { name, key, faces: [] })
         }
         parts.get(id).faces.push(a, b, c)

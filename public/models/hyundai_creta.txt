@@ -1,0 +1,12 @@
+Hyundai Creta 2016 — modelo 3D de marcianozx
+https://sketchfab.com/marcianozx
+https://sketchfab.com/3d-models/hyundai-creta-2016-46b66ddb3cf846f88f7348e0daec2604
+
+Licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
+Ajuste de escala e orientação, separação e alinhamento das rodas, simplificação das
+malhas, pintura preta, vidros escurecidos, remoção das placas originais, adaptação dos
+materiais e sombreamento nos vértices.
+Placas CALIX, ponteira de escape e efeitos de luz no jogo.
