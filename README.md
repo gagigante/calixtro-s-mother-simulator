@@ -8,7 +8,7 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Menu principal
 
-O navegador só libera som depois de uma interação com a página. Quando ele bloqueia o áudio, o jogo mostra **Começar** antes da abertura; com o som liberado ou desligado nas opções, a abertura começa sozinha. A música do menu entra assim que ela termina.
+Quando o navegador bloqueia o áudio, o jogo mostra **Começar** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha. A música do menu entra 800 ms antes do fim da animação.
 
 Em seguida, a câmera percorre a avenida até o prédio do menu. O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
 
@@ -83,15 +83,18 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 
 ## Trilha sonora
 
-O projeto inclui os efeitos sonoros. As músicas do jogo original ainda precisam ser fornecidas. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. Se o navegador bloquear o som e a abertura estiver desativada, a música começa na primeira interação.
+O menu e a garagem têm temas independentes. Ao entrar na garagem, o tema da oficina toca em loop. Ao voltar ao menu ou abrir a seleção de músicas da corrida, o tema do menu recomeça. Apenas as quatro faixas de corrida aparecem na seleção da largada.
 
-No site publicado, o Worker entrega as músicas do bucket `calixtro-musicas` do Cloudflare R2 em `/music/`. Suba os MP3 na raiz do bucket com os nomes da tabela. Não é preciso compilar nem publicar de novo: o jogo encontra os arquivos ao abrir, e a troca de uma faixa pode levar até uma hora para aparecer por causa do cache.
+O projeto inclui os efeitos sonoros. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. Se o navegador bloquear o som e a abertura estiver desativada, a música começa na primeira interação.
+
+No site publicado, o Worker entrega as músicas do bucket `calixtro-musicas` do Cloudflare R2 em `/music/`. Suba os MP3 na raiz do bucket com os nomes da tabela. Na migração, copie o antigo `menu.mp3` para `garagem.mp3` e confira a cópia antes de substituir `menu.mp3`. Depois que a versão com a trilha da garagem estiver publicada, trocar arquivos no R2 dispensa uma nova publicação. O jogo consulta a lista ao abrir e o cache pode manter a faixa anterior por até uma hora.
 
 Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes abaixo na pasta `src/music/`. Os MP3 são ignorados pelo Git. Reinicie o servidor ou execute `npm run build` após adicionar os arquivos. O Vite inclui na distribuição os arquivos encontrados nessa pasta.
 
 | Uso | Arquivo |
 | --- | --- |
-| Tema do menu | `menu.mp3` |
+| Menu principal — Jedi Mind Tricks – 151 (Instrumental) | `menu.mp3` |
+| Garagem — antigo tema do menu | `garagem.mp3` |
 | Eu queria mudar | `eu-queria-mudar.mp3` |
 | Carro de malandro | `carro-de-malandro.mp3` |
 | Estilo cachorro | `estilo-cachorro.mp3` |

@@ -1,12 +1,20 @@
 import type { Race } from './simulation'
-export const songs = [
-  'Eu queria mudar',
-  'Carro de malandro',
-  'Estilo cachorro',
-  'Chevette com nitro',
-  'Menu principal',
+const raceTracks = [
+  { title: 'Eu queria mudar', path: 'eu-queria-mudar' },
+  { title: 'Carro de malandro', path: 'carro-de-malandro' },
+  { title: 'Estilo cachorro', path: 'estilo-cachorro' },
+  { title: 'Chevette com nitro', path: 'chevette-com-nitro' },
 ]
-const paths = ['eu-queria-mudar', 'carro-de-malandro', 'estilo-cachorro', 'chevette-com-nitro', 'menu']
+const tracks = [
+  ...raceTracks,
+  { title: 'Menu principal', path: 'menu' },
+  { title: 'Garagem', path: 'garagem' },
+]
+export const songs = tracks.map(({ title }) => title)
+export const raceSongCount = raceTracks.length
+export const menuTheme = raceSongCount
+export const garageTheme = menuTheme + 1
+
 const silence =
   'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' +
   'gICA'.repeat(133)
@@ -38,13 +46,13 @@ export class AudioDeck {
     this.effects.engine.loop = true
     this.effects.engine.preservesPitch = false
     this.effects.skid.loop = true
-    const tracks = import.meta.glob<string>('./music/*.mp3', {
+    const bundled = import.meta.glob<string>('./music/*.mp3', {
       query: '?url',
       eager: true,
       import: 'default',
     })
-    paths.forEach((name, i) => {
-      const src = tracks['./music/' + name + '.mp3']
+    tracks.forEach(({ path }, i) => {
+      const src = bundled['./music/' + path + '.mp3']
       if (src) this.files.set(i, src)
     })
     void this.loadHosted()
@@ -53,8 +61,8 @@ export class AudioDeck {
   private async loadHosted() {
     try {
       const hosted: string[] = await (await fetch('/music/')).json()
-      paths.forEach((name, i) => {
-        if (!this.files.has(i) && hosted.includes(name + '.mp3')) this.files.set(i, `/music/${name}.mp3`)
+      tracks.forEach(({ path }, i) => {
+        if (!this.files.has(i) && hosted.includes(path + '.mp3')) this.files.set(i, `/music/${path}.mp3`)
       })
       if (this.active >= 0 && !this.music.getAttribute('src')) this.select(this.active)
     } catch {

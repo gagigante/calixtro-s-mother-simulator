@@ -15,17 +15,31 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  // Stand in for the hosted theme and expose the player to check when it starts.
-  await page.route('**/music/', (route) => route.fulfill({ json: ['menu.mp3'] }))
-  await page.route('**/music/menu.mp3', (route) => route.fulfill({ path: 'public/audio/engine.wav' }))
+  // Stand in for R2 and keep the original player when uploads create validation elements.
+  await page.route('**/music/', (route) => route.fulfill({ json: ['menu.mp3', 'garagem.mp3'] }))
+  await page.route(
+    (url) => ['/music/menu.mp3', '/music/garagem.mp3'].includes(url.pathname),
+    (route) => route.fulfill({ path: 'public/audio/engine.wav' }),
+  )
   await page.addInitScript(() => {
     const Native = window.Audio
     window.Audio = function (src) {
       if (src) return new Native(src)
-      return (window.theme = new Native())
+      const audio = new Native()
+      window.theme ??= audio
+      return audio
     }
   })
   const themePlaying = () => page.evaluate(() => !window.theme.paused)
+  const waitForTheme = (file) =>
+    page.waitForFunction((name) => {
+      const player = window.theme
+      return (
+        !player.paused &&
+        player.currentTime > 0 &&
+        new URL(player.currentSrc).pathname.endsWith('/' + name)
+      )
+    }, file)
   await page.goto(server.resolvedUrls.local[0])
   const press = (k) => page.keyboard.press(k)
   const click = async (a) => {
@@ -54,9 +68,10 @@ try {
   await page.mouse.click(480, 270)
   assert.equal(await opening.count(), 1)
   assert.equal(await themePlaying(), false)
-  // Let the first flight reach the interactive menu naturally.
+  // The theme starts during the last 800 ms of the flight, before controls unlock.
+  await page.waitForFunction(() => !window.theme.paused && document.getElementById('ui').inert)
   await menuReady()
-  await page.waitForFunction(() => !window.theme.paused && window.theme.currentTime > 0)
+  await waitForTheme('menu.mp3')
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')))
   assert.equal((await settings()).car, 'fluence')
   const title = page.locator('.home nav')
@@ -142,7 +157,8 @@ try {
   await click('next')
   await click('options')
   await click('files')
-  for (const i of [1, 2, 4]) {
+  await page.locator('[data-action=file5]').getByText('Garagem').waitFor()
+  for (const i of [1, 2, 4, 5]) {
     const chooser = page.waitForEvent('filechooser')
     await click('file' + i)
     await (await chooser).setFiles('public/audio/engine.wav')
@@ -157,6 +173,8 @@ try {
   await click('back')
   await press('Escape')
   await screen('home')
+  const menuUpload = await page.evaluate(() => window.theme.src)
+  assert.match(menuUpload, /^blob:/)
   const settled = 'body[data-screen=garage]:not(.loading-car):not(.switching) .workshop'
   const waitForArrival = async () => {
     // The new name appears before the next frame starts loading the model.
@@ -169,6 +187,10 @@ try {
   await click('garage')
   assert.equal((await fluence).status(), 200)
   await waitForArrival()
+  const garageUpload = await page.evaluate(() => window.theme.src)
+  assert.match(garageUpload, /^blob:/)
+  assert.notEqual(garageUpload, menuUpload)
+  assert.ok(await themePlaying())
   await checkGarageTitle(page.locator('.workshop h1'))
   assert.equal(await page.locator('.workshop header small').count(), 0)
   assert.equal(await credits.getAttribute('href'), '/models/renault_fluence.txt')
@@ -193,11 +215,13 @@ try {
   assert.equal(await garageCar.textContent(), 'Fiat Palio Fire')
   await press('Escape')
   await screen('home')
+  assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
   assert.equal(await page.locator('body.switching').count(), 0)
   await checkTitle()
   await press('ArrowUp')
   await press('Enter')
   await screen('songs')
+  assert.equal(await page.locator('[data-action^=start]').count(), 4)
   await press('Enter')
   await screen('race')
   await press('Escape')
@@ -236,6 +260,7 @@ try {
   await checkTitle()
   await click('garage')
   await waitForArrival()
+  await waitForTheme('garagem.mp3')
   assert.equal(await garageCar.textContent(), 'Fiat Palio Fire')
   const argo = page.waitForResponse((r) => r.url().endsWith('/models/fiat_argo.glb'))
   await click('car+')
@@ -375,6 +400,7 @@ try {
   assert.equal(await garageCar.textContent(), 'Fiat Palio Fire')
   assert.ok(await credits.isHidden())
   await click('songs')
+  await waitForTheme('menu.mp3')
   await click('start0')
   await screen('race')
   await page.waitForSelector('body:not(.loading-car) #hud')

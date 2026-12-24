@@ -46,6 +46,10 @@ export class MenuScene {
     return !!this.opening
   }
 
+  get openingRemaining() {
+    return this.opening?.remaining ?? 0
+  }
+
   finishOpening() {
     this.opening?.dispose()
     this.opening = undefined
@@ -93,7 +97,7 @@ export class MenuScene {
     const renderer = this.display.prepare(settings.quality)
     const activeCamera = opening ? opening.render(renderer, camera, dt) : camera
     if (!opening) renderer.render(scene, camera)
-    if (opening?.finished) this.finishOpening()
+    if (opening?.remaining === 0) this.finishOpening()
     if (banner.visible) {
       const view = new T.Matrix4()
         .makeScale(innerWidth / 2, -innerHeight / 2, 1)
