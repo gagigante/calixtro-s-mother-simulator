@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.177.0/config-schema.json",
+  "name": "calixtro-s-mother-simulator",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist" },
+}
