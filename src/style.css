@@ -11,6 +11,7 @@
   --u: min(1vh, 0.61vw);
   --side: 6.2vw;
   --motor: 'Barlow Condensed', sans-serif;
+  --menu-font: 'Russo One', sans-serif;
   color: #fff;
   background: #070612;
   font:
@@ -94,7 +95,7 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   display: block;
   position: absolute;
   inset: 0;
-  font: 800 italic clamp(30px, 7vh, 80px) var(--motor);
+  font: 400 clamp(30px, 7vh, 80px) var(--menu-font);
   text-transform: uppercase;
   color: #fff9e9;
   background: #0a091899;
@@ -141,9 +142,7 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   padding: 0;
   text-align: center;
   color: #eeeae1;
-  font:
-    400 88px/1 'Russo One',
-    sans-serif;
+  font: 400 88px/1 var(--menu-font);
   letter-spacing: 0.086em;
   transform: scaleX(1.17);
   text-shadow:
@@ -176,7 +175,7 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   --cyan: #ffcf7a;
 }
 [data-screen='home'] .hints {
-  font-family: 'Russo One', sans-serif;
+  font-family: var(--menu-font);
   font-weight: 400;
 }
 [data-screen='home'] .song i,
