@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { crew } from './crew'
 import { batch, box, glow, matte, mesh, plane, shadow, flat, plate, texture } from './models'
 
 // A dark horizon and long highlights keep the silver paint neutral at sunset.
@@ -286,4 +287,107 @@ export function golf() {
   plane(fx, shadow, 3.81, 6.23, 0, 0.015, 0, true)
   batch(fx)
   return car
+}
+
+export function creta() {
+  const car = playerCar('Hyundai Creta', '/models/hyundai_creta.glb', 0.3404)
+  const { node, fx, flare, lamps } = car
+  const graphite = matte(0x191a22)
+  const reflected = glow(0xff1527, 0.61)
+
+  // The source leaves an opening behind its rear plate, so the bracket fills the whole recess.
+  box(node, graphite, 0.62, 0.17, 0.02, 0, 0.69, 2.082).rotation.x = -0.14
+  plane(node, plate, 0.44, 0.128, 0, 0.69, 2.0945).rotation.x = -0.14
+  box(node, graphite, 0.45, 0.138, 0.03, 0, 0.49, -2.128)
+  plane(node, plate, 0.43, 0.125, 0, 0.49, -2.1445).rotation.y = Math.PI
+
+  for (const side of [-1, 1]) {
+    for (const z of [-1.295, 1.295]) {
+      plane(fx, shadow, 1, 1.45, side * 0.765, 0.014, z, true)
+      plane(fx, shadow, 0.88, 0.85, side * 0.765, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.62, 0.34, side * 0.66, 1.02, 1.985).rotation.y = side * 0.5
+    plane(fx, reflected, 1.2, 4.1, side * 0.64, 0.03, 2.5, true)
+  }
+  // No exhaust in the source. The nitro leaves from under the left of the bumper.
+  const outlet = new T.Vector3(-0.43, 0.27, 2.0)
+  mesh(
+    node,
+    new T.CylinderGeometry(0.033, 0.033, 0.2, 24, 1, true),
+    matte(0x595860),
+    outlet.x,
+    outlet.y,
+    outlet.z - 0.1,
+  ).rotation.x = Math.PI / 2
+  mesh(node, new T.CircleGeometry(0.031, 24), flat(0x09070a), outlet.x, outlet.y, outlet.z - 0.004)
+  plane(fx, flare, 0.68, 2.25, outlet.x, outlet.y, outlet.z + 0.58, true)
+  plane(fx, flare, 0.63, 0.46, outlet.x, outlet.y, outlet.z + 0.025)
+  fx.renderOrder = 1
+  plane(fx, shadow, 5.3, 8.9, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.95, 6.5, 0, 0.015, 0, true)
+  batch(fx)
+  return car
+}
+
+export function weekend() {
+  const car = playerCar('Fiat Palio Weekend', '/models/palio_weekend.glb', 0.294)
+  const { node, fx, flare, lamps, drive } = car
+  node.scale.setScalar(1.04)
+  const reflected = glow(0xff1527, 0.61)
+  // The 1998 car carries its rear plate on the bumper, clear of the open tailgate.
+  box(node, matte(0x191a22), 0.43, 0.13, 0.02, 0, 0.525, 2.036)
+  plane(node, plate, 0.41, 0.118, 0, 0.525, 2.047)
+  plane(node, plate, 0.41, 0.108, 0, 0.466, -2.068).rotation.y = Math.PI
+
+  // The source is an empty shell. Fit a floor, seats and a dashboard inside it.
+  const cabin = new T.Group(),
+    carpet = matte(0x1b1922),
+    fabric = matte(0x34313d)
+  node.add(cabin)
+  box(cabin, carpet, 1.1, 0.05, 1.2, 0, 0.585, 1.4)
+  box(cabin, carpet, 1.3, 0.05, 1.75, 0, 0.36, -0.08)
+  box(cabin, carpet, 1.24, 0.36, 0.3, 0, 0.77, -0.82)
+  box(cabin, fabric, 1.16, 0.2, 0.5, 0, 0.51, 0.56)
+  box(cabin, fabric, 1.16, 0.34, 0.1, 0, 0.7, 0.84)
+  for (const side of [-1, 1]) {
+    box(cabin, fabric, 0.44, 0.2, 0.46, side * 0.31, 0.5, -0.24)
+    box(cabin, fabric, 0.43, 0.55, 0.11, side * 0.31, 0.83, 0.02).rotation.x = 0.16
+    box(cabin, fabric, 0.23, 0.13, 0.08, side * 0.31, 1.17, 0.08)
+  }
+  batch(cabin)
+
+  const riders = crew([
+    { who: 'bluecap', at: [-0.37, 0.65, 1.87], legs: 'hanging' },
+    { who: 'longhair', at: [0.37, 0.65, 1.87], legs: 'hanging' },
+    // The middle seat stays further in, so the plate and the back seat remain visible.
+    { who: 'thumbs', at: [0, 0.66, 1.62], legs: 'crossed' },
+    { who: 'whitecap', at: [-0.34, 0.67, 1.4] },
+    { who: 'bun', at: [0.34, 0.67, 1.4] },
+    { who: 'beard', at: [-0.38, 0.65, 0.58], turn: -0.55 },
+    { who: 'navy', at: [0, 0.65, 0.6] },
+    { who: 'blackcap', at: [0.38, 0.65, 0.58], turn: 0.55 },
+  ])
+  node.add(riders.node)
+
+  for (const side of [-1, 1]) {
+    for (const z of [-1.307, 1.154]) {
+      plane(fx, shadow, 0.95, 1.3, side * 0.655, 0.014, z, true)
+      plane(fx, shadow, 0.82, 0.74, side * 0.655, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.36, 0.5, side * 0.69, 0.825, 1.93).rotation.y = side * 0.5
+    plane(fx, reflected, 1.12, 4, side * 0.64, 0.03, 2.35, true)
+  }
+  plane(fx, flare, 0.6, 2.15, -0.355, 0.29, 2.55, true)
+  plane(fx, flare, 0.56, 0.42, -0.355, 0.29, 2.02)
+  fx.renderOrder = 1
+  plane(fx, shadow, 5.1, 8.7, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.7, 6.3, 0, 0.015, 0, true)
+  batch(fx)
+  return {
+    ...car,
+    drive(distance: number, steering: number, brake: boolean) {
+      drive(distance, steering, brake)
+      riders.sway(distance * 0.03, steering)
+    },
+  }
 }

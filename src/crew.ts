@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 type Point = [number, number, number]
+type Legs = 'hanging' | 'crossed'
 type Look = {
   skin: number
   shirt: number
@@ -102,7 +103,7 @@ const finish = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSid
 const up = new T.Vector3(0, 1, 0)
 
 // The hips sit at the origin and the rider faces +Z, about 0.8 m tall when seated.
-function rider(look: Look) {
+function rider(look: Look, legs?: Legs) {
   const parts: T.BufferGeometry[] = []
   const add = (geo: T.BufferGeometry, color: number, matrix = new T.Matrix4()) => {
     const g = geo.index ? geo.toNonIndexed() : geo
@@ -270,8 +271,15 @@ function rider(look: Look) {
       for (const spread of [-1.5, -0.5, 0.5, 1.5])
         limb(skin, hand, [hand[0] + spread * 0.018, hand[1] + 0.07, hand[2]], 0.01, 0.009)
   })
-  // Legs bend over the edge of the boot
-  for (const side of [-1, 1]) {
+  // Legs that nobody can see are left out.
+  for (const side of legs ? [-1, 1] : []) {
+    if (legs === 'crossed') {
+      const foot = side * 0.03
+      limb(shorts, [side * 0.075, 0.045, 0.02], [side * 0.2, 0.04, 0.17], 0.066, 0.058)
+      limb(skin, [side * 0.2, 0.035, 0.17], [-side * 0.06, 0.005, 0.24 + foot], 0.045, 0.034)
+      ball(0xefedf4, [-side * 0.11, 0, 0.25 + foot], [0.07, 0.034, 0.042])
+      continue
+    }
     limb(shorts, [side * 0.075, 0.045, 0.02], [side * 0.09, 0.055, 0.24], 0.066, 0.06)
     limb(shorts, [side * 0.09, 0.055, 0.24], [side * 0.09, 0.005, 0.262], 0.06, 0.056)
     limb(skin, [side * 0.09, 0, 0.262], [side * 0.09, -0.2, 0.29], 0.043, 0.033)
@@ -280,12 +288,12 @@ function rider(look: Look) {
   return new T.Mesh(mergeGeometries(parts), finish)
 }
 
-export function crew(seats: { who: Rider; at: Point; turn?: number; lean?: number }[]) {
+export function crew(seats: { who: Rider; at: Point; turn?: number; legs?: Legs }[]) {
   const node = new T.Group()
-  const riders = seats.map(({ who, at, turn = 0, lean = 0 }) => {
-    const body = rider(looks[who])
+  const riders = seats.map(({ who, at, turn = 0, legs }) => {
+    const body = rider(looks[who], legs)
     body.position.set(...at)
-    body.rotation.set(lean, turn, 0, 'YXZ')
+    body.rotation.y = turn
     node.add(body)
     return body
   })
@@ -293,7 +301,7 @@ export function crew(seats: { who: Rider; at: Point; turn?: number; lean?: numbe
   function sway(time: number, steering = 0) {
     riders.forEach((body, i) => {
       body.position.y = seats[i].at[1] + Math.abs(Math.sin(time * 5.2 + i * 1.7)) * 0.012
-      body.rotation.z = Math.sin(time * 2.6 + i * 2.1) * 0.035 + steering * 0.12
+      body.rotation.z = Math.sin(time * 2.6 + i * 2.1) * 0.035 + steering * 0.6
     })
   }
   sway(0)

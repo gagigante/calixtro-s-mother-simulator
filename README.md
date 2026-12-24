@@ -20,11 +20,11 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20 e o VW Golf Reels. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
+O Fluence, o Palio e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. Os sete têm a mesma dirigibilidade e as mesmas regras de colisão.
 
 ### Modelo 3D do Fluence
 
@@ -57,6 +57,22 @@ O Golf R32 Mk4 de 2002 tem teto inteiriço, sem teto solar. Traz a inscrição v
 Para gerar `public/models/vw_golf.glb`, execute `npm run convert:golf` com o original `vw_golf.glb` na raiz e a textura `scripts/golf-glass.png`. A conversão ajusta escala e orientação, separa as quatro rodas, simplifica as malhas, aplica a pintura prata, integra o antigo painel do teto solar à carroceria, remove as inscrições R32, fecha o recorte do escape direito e calcula o sombreamento dos vértices.
 
 Modelo [2002 Volkswagen Golf R32 Mk4](https://sketchfab.com/3d-models/2002-volkswagen-golf-r32-mk4-57fa4f06ba3e4eb09572796a4d76f546) de [Ddiaz Design](https://sketchfab.com/ddiaz-design). O original e a adaptação do Golf estão sob a licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Atribuição-NãoComercial-CompartilhaIgual). Os créditos estão disponíveis na garagem e em `public/models/vw_golf.txt`.
+
+### Modelo 3D do Hyundai Creta
+
+O jogo carrega `public/models/hyundai_creta.glb` ao selecionar o Creta. O original tem 100 MB e fica fora do repositório. Para recriar o modelo, baixe no Sketchfab o GLB com texturas de 1k, salve-o como `hyundai_creta.glb` na raiz e execute `npm run convert:creta`. A conversão ajusta a escala e a orientação, separa as quatro rodas e alinha as dianteiras, que vêm esterçadas, simplifica as malhas, aplica a pintura preta, remove as placas originais e calcula o sombreamento dos vértices.
+
+O original não tem cabine nem ponteira de escape. Por isso, os vidros são opacos e o jogo acrescenta uma saída discreta sob o lado esquerdo do para-choque para posicionar o nitro. As placas CALIX também são montadas no jogo.
+
+Modelo [Hyundai Creta 2016](https://sketchfab.com/3d-models/hyundai-creta-2016-46b66ddb3cf846f88f7348e0daec2604) de [marcianozx](https://sketchfab.com/marcianozx), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/hyundai_creta.txt`.
+
+### Modelo 3D da Palio Weekend
+
+O jogo carrega `public/models/palio_weekend.glb` ao selecionar a Palio Weekend. Para recriar o modelo a partir de `palio_weekend.glb` na raiz, execute `npm run convert:weekend`. O original é uma casca única, feita para impressão 3D, sem materiais nem interior. A conversão simplifica a casca inteira e só depois a recorta pelos contornos definidos em `scripts/convert-weekend.mjs`, para que vidros, lanternas, faróis, frisos e rodas continuem encaixados. Também abre a tampa do porta-malas, cria o forro interno, aplica a pintura vermelha e calcula o sombreamento dos vértices.
+
+O jogo monta o assoalho, os bancos, as placas CALIX e os oito passageiros: cinco no porta-malas e três no banco de trás. Eles são desenhados por código em `src/crew.ts` e balançam conforme o carro anda.
+
+Modelo [Fiat+palio+sw_stls](https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c2f8518125498d95488c6ded44d24a) de [grupogreen](https://sketchfab.com/grupogreen), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/palio_weekend.txt`.
 
 ## Controles
 
