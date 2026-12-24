@@ -20,7 +20,7 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. Cada carro mostra uma descrição logo abaixo do nome. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 

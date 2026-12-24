@@ -6,6 +6,41 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
 await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const errors = []
+const descriptions = {
+  'Renault Fluence': 'O CVT sobreaquecido grita igual um câmbio helicoidal',
+  'Fiat Palio Fire': 'Pra tirar racha sem passar do limite de velocidade',
+  'Fiat Palio Morde Fronha': 'Roda até 60 km sem óleo. Depois disso, o segundo pistão voa',
+  'Fiat Argo': 'O colírio no porta-luvas é por conta da “conjuntivite”',
+  'Hyundai HB20': 'Carro de loira odonto ou de desenvolvedor calvo',
+  'VW Golf Reels': 'Um reel enviado pra cada enquadro',
+  'Hyundai Creta': 'Admita: a tia Carla dirige melhor que você',
+  'Fiat Palio Weekend': 'Cheiro de Egypt de filtro amarelo até no porta-mala',
+}
+// Each car has its own line, clear of the name, the button and the credits.
+async function checkDescription(page) {
+  const { name, text, fits } = await page.locator('.workshop').evaluate((garage) => {
+    const box = (selector) => garage.querySelector(selector).getBoundingClientRect()
+    const own = box('.description')
+    const apart = (other) =>
+      own.top >= other.bottom - 1 ||
+      own.bottom <= other.top + 1 ||
+      own.left >= other.right ||
+      own.right <= other.left
+    return {
+      name: garage.querySelector('.choice b').textContent,
+      text: garage.querySelector('.description').textContent,
+      fits:
+        own.left >= 0 &&
+        own.right <= innerWidth &&
+        own.bottom <= innerHeight &&
+        own.top >= box('.choice b').bottom - 1 &&
+        apart(box('.launch')) &&
+        apart(box('.credits')),
+    }
+  })
+  assert.equal(text, descriptions[name])
+  assert.ok(fits, 'description layout: ' + name)
+}
 try {
   const page = await browser.newPage({
     viewport: { width: 960, height: 540 },
@@ -185,12 +220,13 @@ try {
   const menuUpload = await page.evaluate(() => window.theme.src)
   assert.match(menuUpload, /^blob:/)
   const settled = 'body[data-screen=garage]:not(.loading-car):not(.switching) .workshop'
+  const garageCar = page.locator('.workshop [data-action=car] b')
   const waitForArrival = async () => {
     // The new name appears before the next frame starts loading the model.
     await page.waitForSelector('body.switching')
     await page.waitForSelector(settled)
+    await checkDescription(page)
   }
-  const garageCar = page.locator('.workshop [data-action=car] b')
   const credits = page.locator('.workshop .credits')
   const fluence = page.waitForResponse((r) => r.url().endsWith('/models/renault_fluence.glb'))
   await click('garage')
@@ -405,7 +441,11 @@ try {
   await page.waitForSelector(settled)
   assert.equal(await garageCar.textContent(), 'Fiat Palio Weekend')
   await checkGarageTitle(page.locator('h1'))
-  assert.equal((await page.locator('[data-action=car]').textContent()).trim(), 'Fiat Palio Weekend')
+  // Nothing but the name and the description belongs in the selector.
+  assert.equal(
+    (await page.locator('[data-action=car]').textContent()).trim().replace(/\s+/g, ' '),
+    'Fiat Palio Weekend ' + descriptions['Fiat Palio Weekend'],
+  )
   assert.doesNotMatch(await page.locator('.workshop').innerText(), /arraste/i)
   const parked = await page.screenshot({ clip: carArea })
   assert.notDeepEqual(entering, parked)
@@ -486,6 +526,7 @@ try {
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.equal(await phone.locator('.workshop .choice b').textContent(), 'Fiat Palio Weekend')
+  await checkDescription(phone)
   await phone.locator('[data-action="car+"]').tap()
   await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
   assert.equal(await phone.locator('body.switching').count(), 0)

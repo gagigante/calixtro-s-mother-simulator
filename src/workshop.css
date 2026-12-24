@@ -73,6 +73,19 @@ body[data-screen='garage'].loading-car #world::after {
   transform: none;
   stroke-width: 3;
 }
+/* Hangs below the name, so the name stays level with the button and the credits. */
+.workshop .description {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  margin: 0;
+  font: 700 italic clamp(13px, min(1.8vw, 2.9vh), 30px)/1.2 var(--motor);
+  letter-spacing: 0.02em;
+  color: #e6e6ef;
+  text-shadow: 0 1px 4px #070a15;
+}
 .workshop .launch {
   position: absolute;
   bottom: 6.7%;
@@ -118,11 +131,17 @@ body[data-screen='garage'].loading-car #world::after {
     color: var(--gold);
   }
   .workshop .choice {
-    bottom: calc(7% + max(10vh, 45px));
+    bottom: calc(10% + max(10vh, 45px));
     width: min(86vw, 55vh);
   }
   .workshop .choice > b {
     font-size: min(7.6vw, 5vh);
+  }
+  .workshop .description {
+    width: 100%;
+    white-space: normal;
+    text-wrap: balance;
+    font-size: clamp(12px, min(4vw, 2.2vh), 26px);
   }
   .workshop .launch {
     bottom: 7%;

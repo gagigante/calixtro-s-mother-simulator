@@ -61,7 +61,7 @@ node "$inspetor" public/models/fiat_argo.glb --medir topo 0.43 1.52
 ## 4. Registre e preserve as preferências
 
 - Em `src/world.ts`, importe a fábrica e inclua o ID em `createPlayers()`. Esse registro define `Look['car']`. A oficina e a corrida compartilham a mesma instância de cada carro. A função `vehicle` de `src/models.ts` cria o trânsito.
-- Em `src/main.ts`, adicione o mesmo ID a `cars` (nome e arquivo de créditos ou `null`). A ordem de `cars` define o ciclo das setas.
+- Em `src/main.ts`, adicione o mesmo ID a `cars` (nome, descrição exibida na garagem e arquivo de créditos ou `null`). A ordem de `cars` define o ciclo das setas.
 - Ao substituir um carro, migre o ID selecionado em `calix.settings`. Preserve a migração de `gt34` para o Fluence. Mantenha recordes, controles e física salvo pedido específico.
 
 ## 5. Comprove a integração

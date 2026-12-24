@@ -30,15 +30,47 @@ type Result = {
 }
 type Settings = Look & { mute: boolean; music: number; fx: number; song: number }
 const cars = {
-  fluence: { name: 'Renault Fluence', credits: 'renault_fluence.txt' },
-  palio: { name: 'Fiat Palio Fire', credits: null },
-  palioMordeFronha: { name: 'Fiat Palio Morde Fronha', credits: null },
-  argo: { name: 'Fiat Argo', credits: 'fiat_argo.txt' },
-  hb20: { name: 'Hyundai HB20', credits: 'hyundai_hb20.txt' },
-  golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
-  creta: { name: 'Hyundai Creta', credits: 'hyundai_creta.txt' },
-  weekend: { name: 'Fiat Palio Weekend', credits: 'palio_weekend.txt' },
-} satisfies Record<Look['car'], { name: string; credits: string | null }>
+  fluence: {
+    name: 'Renault Fluence',
+    description: 'O CVT sobreaquecido grita igual um câmbio helicoidal',
+    credits: 'renault_fluence.txt',
+  },
+  palio: {
+    name: 'Fiat Palio Fire',
+    description: 'Pra tirar racha sem passar do limite de velocidade',
+    credits: null,
+  },
+  palioMordeFronha: {
+    name: 'Fiat Palio Morde Fronha',
+    description: 'Roda até 60 km sem óleo. Depois disso, o segundo pistão voa',
+    credits: null,
+  },
+  argo: {
+    name: 'Fiat Argo',
+    description: 'O colírio no porta-luvas é por conta da “conjuntivite”',
+    credits: 'fiat_argo.txt',
+  },
+  hb20: {
+    name: 'Hyundai HB20',
+    description: 'Carro de loira odonto ou de desenvolvedor calvo',
+    credits: 'hyundai_hb20.txt',
+  },
+  golf: {
+    name: 'VW Golf Reels',
+    description: 'Um reel enviado pra cada enquadro',
+    credits: 'vw_golf.txt',
+  },
+  creta: {
+    name: 'Hyundai Creta',
+    description: 'Admita: a tia Carla dirige melhor que você',
+    credits: 'hyundai_creta.txt',
+  },
+  weekend: {
+    name: 'Fiat Palio Weekend',
+    description: 'Cheiro de Egypt de filtro amarelo até no porta-mala',
+    credits: 'palio_weekend.txt',
+  },
+} satisfies Record<Look['car'], { name: string; description: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
 const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
 const defaults: Settings = {
@@ -188,6 +220,7 @@ function screen() {
             ${button('car-', 'Carro anterior', 'ChevronLeft')}
             <b aria-live="polite"></b>
             ${button('car+', 'Próximo carro', 'ChevronRight')}
+            <p class="description" aria-live="polite"></p>
           </div>
           <button class="row launch" data-action="songs">${icon('Flag')}Iniciar corrida</button>
           <a class="credits" target="_blank" rel="noopener">Créditos 3D</a>
@@ -323,8 +356,9 @@ function render() {
   if (view === 'garage') {
     // Keep the focused arrow and the live region in place across car changes.
     if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
-    const { name, credits } = cars[options.car]
+    const { name, description, credits } = cars[options.car]
     ui.querySelector('.choice b')!.textContent = name
+    ui.querySelector('.description')!.textContent = description
     const link = ui.querySelector<HTMLAnchorElement>('.credits')!
     link.hidden = !credits
     if (credits) link.href = '/models/' + credits
