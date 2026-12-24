@@ -1,10 +1,13 @@
 import './style.css'
+import './workshop.css'
 import { logo, icon, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { AudioDeck, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
-import { World, type Look } from './world'
+import { createPlayers, World, type Look } from './world'
+import { Workshop } from './workshop'
+
 type Screen =
   | 'home'
   | 'songs'
@@ -27,14 +30,14 @@ type Result = {
 }
 type Settings = Look & { mute: boolean; music: number; fx: number; song: number }
 const cars = {
-  fluence: { name: 'Renault Fluence', edition: '2010 • Sedã', credits: 'renault_fluence.txt' },
-  palio: { name: 'Fiat Palio Fire', edition: '2008 • 5P Celebration', credits: null },
-  argo: { name: 'Fiat Argo', edition: 'HGT • Hatch', credits: 'fiat_argo.txt' },
-  hb20: { name: 'Hyundai HB20', edition: '2015 • Hatch', credits: 'hyundai_hb20.txt' },
-  golf: { name: 'VW Golf Reels', edition: '2002 • R32 Mk4', credits: 'vw_golf.txt' },
-} satisfies Record<Look['car'], { name: string; edition: string; credits: string | null }>
+  fluence: { name: 'Renault Fluence', credits: 'renault_fluence.txt' },
+  palio: { name: 'Fiat Palio Fire', credits: null },
+  argo: { name: 'Fiat Argo', credits: 'fiat_argo.txt' },
+  hb20: { name: 'Hyundai HB20', credits: 'hyundai_hb20.txt' },
+  golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
+} satisfies Record<Look['car'], { name: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
-const garageAngle = -2.32
+const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
 const defaults: Settings = {
   car: 'fluence',
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -79,6 +82,9 @@ const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
 let display: Display | undefined
 let menu: MenuScene | undefined
+let players: ReturnType<typeof createPlayers>
+let workshop: Workshop | undefined
+let world: World | undefined
 try {
   display = new Display()
   menu = new MenuScene(display)
@@ -91,9 +97,7 @@ let view: Screen = 'home',
   prev: Screen = 'home',
   helpFrom: Screen = 'options'
 let race = new Race(),
-  world: World | null = null,
-  selected = 0,
-  rotation = garageAngle
+  selected = 0
 let countdown = 0,
   crashTime = 0,
   lastResult: Result,
@@ -154,13 +158,12 @@ function help() {
  <p>Também vale usar as setas. O carro acelera sozinho. Cumpra o desafio de cada trecho para ganhar pontos e nitro. Pegue vácuo, faça drift ou passe de raspão para encher o nitro. Emende raspões em até 4,5 s para multiplicar os pontos até 8×.</p></div>`
 }
 function screen() {
-  const model = cars[options.car]
   switch (view) {
     case 'home':
       return `<section class="home">${logo}
         <nav aria-label="Menu principal">
           <button class="row" data-action="songs">Iniciar corrida</button>
-          <button class="row" data-action="garage">Garagem</button>
+          <button class="row" data-action="garage">${garageTitle}</button>
           <button class="row" data-action="records">Recordes</button>
           <button class="row" data-action="options">Opções</button>
         </nav>
@@ -176,12 +179,16 @@ function screen() {
         `<div class="note">${icon('Flag')}<span>Selecione uma faixa para largar.${audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.'}</span></div><button class="link" data-action="help">${icon('Gamepad2')} Como jogar</button>`,
       )
     case 'garage':
-      return panel(
-        'Garagem',
-        choice('car', 'Carro', model.name) + row('songs', 'Iniciar corrida', 'Flag'),
-        model.edition,
-        `<p class="sub">Arraste o carro para girar${model.credits ? ` · <a href="/models/${model.credits}" target="_blank" rel="noopener">Créditos 3D</a>` : ''}</p>`,
-      )
+      return `<section class="workshop">
+          <header>${button('back', 'Voltar', 'ArrowLeft')}<h1>${garageTitle}</h1></header>
+          <div class="row choice" data-action="car" role="group" aria-label="Escolher carro">
+            ${button('car-', 'Carro anterior', 'ChevronLeft')}
+            <b aria-live="polite"></b>
+            ${button('car+', 'Próximo carro', 'ChevronRight')}
+          </div>
+          <button class="row launch" data-action="songs">${icon('Flag')}Iniciar corrida</button>
+          <a class="credits" target="_blank" rel="noopener">Créditos 3D</a>
+        </section>`
     case 'options':
       return panel(
         'Opções',
@@ -302,7 +309,16 @@ function renderMenu(dt = 0) {
 }
 function render() {
   document.body.dataset.screen = view
-  ui.innerHTML = screen()
+  if (view === 'garage') {
+    // Keep the focused arrow and the live region in place across car changes.
+    if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
+    const { name, credits } = cars[options.car]
+    ui.querySelector('.choice b')!.textContent = name
+    const link = ui.querySelector<HTMLAnchorElement>('.credits')!
+    link.hidden = !credits
+    if (credits) link.href = '/models/' + credits
+    else link.removeAttribute('href')
+  } else ui.innerHTML = screen()
   utility()
   highlight(selected)
   renderMenu()
@@ -311,6 +327,10 @@ function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
   if (next === 'help') helpFrom = view
   if (next === 'options' && (view === 'home' || view === 'pause')) prev = view
+  if (view === 'garage') {
+    workshop!.reset()
+    document.body.classList.remove('loading-car', 'switching')
+  }
   view = next
   selected = next === 'songs' ? options.song : n
   keys.clear()
@@ -320,10 +340,6 @@ function go(next: Screen, n = 0) {
     audio.stop()
   }
   if (next === 'pause') audio.stop(true)
-  if (next === 'garage') {
-    rotation = garageAngle
-    world!.enterGarage()
-  }
   render()
 }
 function back() {
@@ -340,7 +356,6 @@ function change(cmd: string, delta: number) {
   switch (cmd) {
     case 'car':
       options.car = carOrder[cycle(carOrder.indexOf(options.car), carOrder.length)]
-      rotation = garageAngle
       break
     case 'camera':
       options.camera = cycle(options.camera, 2)
@@ -393,10 +408,12 @@ function addFile(i: number) {
   }
   input.click()
 }
-function loadWorld() {
+function loadScene(scene: 'garage' | 'race') {
   try {
     display ??= new Display()
-    world ??= new World(display)
+    players ??= createPlayers()
+    if (scene === 'garage') workshop ??= new Workshop(display)
+    else world ??= new World(display, players)
     return true
   } catch (e) {
     console.error(e)
@@ -410,7 +427,7 @@ function act(cmd: string) {
   if (cmd !== 'mute') audio.play('click', 0.6)
   if (cmd.startsWith('file') && cmd !== 'files') return addFile(+cmd.slice(-1))
   if (cmd.startsWith('start') || cmd === 'retry') {
-    if (!loadWorld()) return
+    if (!loadScene('race')) return
     if (cmd !== 'retry') options.song = +cmd.slice(-1)
     save()
     race = new Race()
@@ -447,7 +464,7 @@ function act(cmd: string) {
       change('song', cmd === 'next' ? 1 : -1)
       break
     case 'garage':
-      if (loadWorld()) go('garage')
+      if (loadScene('garage')) go('garage')
       break
     case 'home':
     case 'options':
@@ -541,27 +558,30 @@ function read(): Controls {
   }
 }
 let last = performance.now(),
-  lag = 0,
-  drag: number | undefined
+  lag = 0
 function loop(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
-  const status = view === 'race' || view === 'garage' ? world!.prepare(options.car) : 'ready'
+  const status =
+    view === 'garage'
+      ? workshop!.prepare(players[options.car], options.quality)
+      : view === 'race'
+        ? players[options.car].prepare()
+        : 'ready'
   document.body.classList.toggle('loading-car', status === 'loading')
-  if (status === 'loading') {
+  if (status === 'loading' && view === 'race') {
     // Wait for the selected car before advancing the countdown or starting the engine.
     requestAnimationFrame(loop)
     return
   }
   if (status === 'error') {
-    const fallback = carOrder.find((id) => id !== options.car && world!.prepare(id) !== 'error')
+    const fallback = carOrder.find((id) => id !== options.car && players[id].prepare() !== 'error')
     if (!fallback) {
       go('home')
       notify('Não foi possível carregar os carros. Recarregue a página para tentar de novo.')
     } else {
       notify('Falha ao carregar o ' + cars[options.car].name + '. Usando o ' + cars[fallback].name + '.')
       options.car = fallback
-      rotation = garageAngle
       render()
     }
     requestAnimationFrame(loop)
@@ -583,8 +603,8 @@ function loop(now: number) {
     world!.render(race, options, dt)
     if (race.crash) finish()
   } else if (view === 'garage') {
-    if (!options.reduced && drag === undefined) rotation += dt * 0.095
-    world!.render(race, options, dt, true, rotation)
+    const target = status === 'ready' ? players[options.car] : undefined
+    document.body.classList.toggle('switching', workshop!.render(target, options, dt))
   } else if (view === 'crash') {
     world!.render(race, options, dt)
     if ((crashTime -= dt) <= 0) go('over')
@@ -592,11 +612,6 @@ function loop(now: number) {
   requestAnimationFrame(loop)
 }
 document.addEventListener('pointermove', (e) => {
-  if (view === 'garage' && drag !== undefined) {
-    rotation += (e.clientX - drag) * 0.011
-    drag = e.clientX
-    return
-  }
   const el = (e.target as Element).closest<HTMLElement>('.row')
   if (el && e.pointerType === 'mouse' && rows().indexOf(el) !== selected) highlight(rows().indexOf(el))
 })
@@ -612,7 +627,6 @@ document.addEventListener('click', (e) => {
 document.addEventListener('pointerdown', (e) => {
   audio.unlock()
   const el = e.target as Element
-  if (view === 'garage' && !el.closest('a,button,.row')) drag = e.clientX
   const key = el.closest<HTMLElement>('[data-key]')
   if (key && view === 'race') {
     key.setPointerCapture(e.pointerId)
@@ -621,7 +635,6 @@ document.addEventListener('pointerdown', (e) => {
   }
 })
 function release(e: PointerEvent) {
-  drag = undefined
   touches.delete(e.pointerId)
   ;(e.target as Element).closest('[data-key]')?.classList.remove('held')
 }
@@ -661,7 +674,8 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
-    if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
+    else if (view === 'garage') change('car', delta)
+    else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
     const focus = document.activeElement as HTMLElement
@@ -679,7 +693,6 @@ window.addEventListener('blur', () => {
   if (view === 'race') go('pause')
   keys.clear()
   touches.clear()
-  drag = undefined
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

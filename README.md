@@ -18,7 +18,11 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 ## Garagem
 
-Em **Garagem → Carro**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire 2008 5P Celebration, o Fiat Argo HGT, o Hyundai HB20 2015 e o VW Golf Reels. O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. O navegador salva o carro selecionado. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20 e o VW Golf Reels. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+
+Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
+
+O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
 
 ### Modelo 3D do Fluence
 
@@ -38,7 +42,7 @@ Modelo [FIAT Argo](https://sketchfab.com/3d-models/fiat-argo-5fd176af97884d1eabd
 
 ### Modelo 3D do HB20
 
-O jogo carrega `public/models/hyundai_hb20.glb` ao selecionar o Hyundai HB20 2015. Para recriar o modelo, coloque o original `hyundai_hb20.glb` na raiz e execute `npm run convert:hb20`. O conversor descarta as peças de outros veículos, centraliza e orienta o hatch, separa as rodas com seus cubos e parafusos, simplifica as malhas e calcula o sombreamento dos vértices. Também separa os vidros dos faróis e os refletores das luzes de freio.
+O jogo carrega `public/models/hyundai_hb20.glb` ao selecionar o Hyundai HB20. Para recriar o modelo, coloque o original `hyundai_hb20.glb` na raiz e execute `npm run convert:hb20`. O conversor descarta as peças de outros veículos, centraliza e orienta o hatch, separa as rodas com seus cubos e parafusos, simplifica as malhas e calcula o sombreamento dos vértices. Também separa os vidros dos faróis e os refletores das luzes de freio.
 
 A conversão aplica a carroceria branca e o teto preto. As placas CALIX são montadas no jogo. O arquivo original não tem ponteira de escape. Para posicionar o nitro, o jogo acrescenta uma saída discreta sob o lado direito do para-choque traseiro.
 

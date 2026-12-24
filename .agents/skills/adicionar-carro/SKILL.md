@@ -60,13 +60,13 @@ node "$inspetor" public/models/fiat_argo.glb --medir topo 0.43 1.52
 
 ## 4. Registre e preserve as preferências
 
-- Em `src/world.ts`, importe a fábrica e inclua o ID em `createPlayers()`. Esse registro define `CarId`, a inclusão na cena e a visibilidade. A função `vehicle` de `src/models.ts` cria o trânsito.
-- Em `src/main.ts`, adicione o mesmo ID a `cars` (nome, edição e arquivo de créditos ou `null`). A ordem de `cars` define o ciclo das setas.
+- Em `src/world.ts`, importe a fábrica e inclua o ID em `createPlayers()`. Esse registro define `Look['car']`. A oficina e a corrida compartilham a mesma instância de cada carro. A função `vehicle` de `src/models.ts` cria o trânsito.
+- Em `src/main.ts`, adicione o mesmo ID a `cars` (nome e arquivo de créditos ou `null`). A ordem de `cars` define o ciclo das setas.
 - Ao substituir um carro, migre o ID selecionado em `calix.settings`. Preserve a migração de `gt34` para o Fluence. Mantenha recordes, controles e física salvo pedido específico.
 
 ## 5. Comprove a integração
 
-Amplie `tests/browser.mjs` para cobrir carregamento do novo arquivo, navegação nos dois sentidos, recarga, preferências antigas e largada com o modelo escolhido. Aguarde o fim de `.loading-car` e confira o nome selecionado após o carregamento. O jogo pode selecionar outro carro se o GLB falhar.
+Amplie `tests/browser.mjs` para cobrir carregamento do novo arquivo, navegação nos dois sentidos, recarga, preferências antigas e largada com o modelo escolhido. Na garagem, aguarde o fim de `.loading-car` e `.switching` antes de conferir o carro estacionado. O jogo pode selecionar outro carro se o GLB falhar.
 
 Rode `npm test`, `npm run build` e `npm run test:browser` após a integração. Para um ajuste visual, concentre a verificação nos ângulos e efeitos afetados. Confira no jogo a frente, o perfil e a traseira, e teste freio, nitro e drift em movimento. Verifique a câmera de corrida e o enquadramento no celular. Compare com as fotos e corrija peças flutuando, duplicadas ou atravessando a lataria.
 

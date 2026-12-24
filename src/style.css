@@ -75,18 +75,6 @@ body:not([data-screen='home']) #shade {
   background: linear-gradient(90deg, #050512f7, #080716de 32%, #100a2280 58%, #100a2230);
   backdrop-filter: blur(5px);
 }
-body[data-screen='garage']:not(.loading-car) #world canvas {
-  animation: reveal 0.36s ease-out;
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-  }
-}
-body[data-screen='garage'] #shade {
-  background: linear-gradient(90deg, #040311f2, #0a0619a8 27%, transparent 56%);
-  backdrop-filter: none;
-}
 body:is([data-screen='race'], [data-screen='crash']) #shade {
   background: transparent;
   backdrop-filter: none;
@@ -166,6 +154,11 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   transition:
     color 0.13s,
     text-shadow 0.13s;
+}
+.garage-name {
+  font-size: 0.56em;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
 }
 .home .row.active {
   color: #ffc361;
@@ -416,10 +409,6 @@ h1 {
   font: 800 italic calc(7.2 * var(--u))/0.96 var(--motor);
   text-shadow: 0 5px 12px #02000c7a;
   letter-spacing: -0.022em;
-}
-.sub a {
-  color: inherit;
-  text-underline-offset: 0.18em;
 }
 .panel .row {
   font-size: calc(3.55 * var(--u));
@@ -755,6 +744,12 @@ body.still *:before {
   #ui {
     padding: 0 var(--side);
   }
+  .home .garage-name {
+    display: block;
+    width: fit-content;
+    margin: 0.26em auto 0;
+    font-size: 0.62em;
+  }
   .home .row {
     transform: scaleX(1.36);
     width: 68%;
@@ -808,12 +803,6 @@ body.still *:before {
   }
   .guide div {
     font-size: clamp(14px, 2.05vh, 22px);
-  }
-  body[data-screen='garage'] #shade {
-    background: linear-gradient(0deg, #080711ee 0%, #08071188 44%, transparent 61%);
-  }
-  [data-screen='garage'] .panel {
-    margin-top: 42vh;
   }
   #hud {
     font-size: 5vw;
@@ -895,29 +884,10 @@ body.still *:before {
   }
 }
 
-[data-screen='garage'] .panel {
-  width: min(40vw, 58vh);
-}
-[data-screen='garage'] .choice > div b {
-  font-size: 0.68em;
-}
-[data-screen='garage'] .choice > div {
-  width: 65%;
-}
-[data-screen='garage'] .choice {
-  padding-right: 6%;
-  gap: 0;
-}
-[data-screen='garage'] .choice .square {
-  font-size: 0.82em;
-}
 #world {
   background: #251231;
 }
 @media (max-aspect-ratio: 1/1) {
-  [data-screen='garage'] .panel {
-    width: 100%;
-  }
   .choice > div b {
     font-size: 0.68em;
   }
@@ -981,7 +951,7 @@ body.still *:before {
   }
 }
 
-.loading-car #world canvas,
+[data-screen='race'].loading-car #world canvas,
 .loading-car #hud {
   visibility: hidden;
 }
@@ -992,13 +962,4 @@ body.still *:before {
   display: grid;
   place-items: center;
   font: 700 italic clamp(20px, 3.1vh, 38px) var(--motor);
-}
-[data-screen='garage'].loading-car #world::after {
-  left: 36%;
-}
-@media (max-aspect-ratio: 1/1) {
-  [data-screen='garage'].loading-car #world::after {
-    left: 0;
-    bottom: 36%;
-  }
 }
