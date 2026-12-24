@@ -8,7 +8,7 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Menu principal
 
-Quando o navegador bloqueia o áudio, o jogo mostra **Começar** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha.
+Quando o navegador bloqueia o áudio, o jogo mostra **JOGAR** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha.
 
 A câmera percorre a avenida até o prédio do menu. O vento acompanha a aceleração e diminui na chegada, quando a música do menu entra, 800 ms antes do fim da animação. Ajuste o volume do vento em **Opções → Efeitos**.
 
