@@ -2,6 +2,8 @@ import './style.css'
 import { logo, icon, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { AudioDeck, songs } from './audio'
+import { Display } from './display'
+import { MenuScene } from './menu'
 import { World, type Look } from './world'
 type Screen =
   | 'home'
@@ -74,6 +76,16 @@ function save() {
 }
 const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
+let display: Display | undefined
+let menu: MenuScene | undefined
+try {
+  display = new Display()
+  menu = new MenuScene(display)
+} catch (error) {
+  // Leave the HTML controls available even on browsers without WebGL 2.
+  console.warn('Menu 3D indisponível', error)
+  document.body.classList.add('flat-menu')
+}
 let view: Screen = 'home',
   prev: Screen = 'home',
   helpFrom: Screen = 'options'
@@ -143,7 +155,14 @@ function screen() {
   const model = cars[options.car]
   switch (view) {
     case 'home':
-      return `<section class="home">${logo}<nav>${row('songs', 'Iniciar corrida', 'Flag')}${row('garage', 'Garagem', 'CarFront')}${row('records', 'Recordes', 'Trophy')}${row('options', 'Opções', 'Settings')}</nav></section><footer>${hints(true)}${radio()}</footer>`
+      return `<section class="home">${logo}
+        <nav aria-label="Menu principal">
+          <button class="row" data-action="songs">Iniciar corrida</button>
+          <button class="row" data-action="garage">Garagem</button>
+          <button class="row" data-action="records">Recordes</button>
+          <button class="row" data-action="options">Opções</button>
+        </nav>
+      </section><footer>${hints(true)}${radio()}</footer>`
     case 'songs':
       return panel(
         'Escolha a música',
@@ -239,13 +258,42 @@ function highlight(n: number) {
       (audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
   }
 }
+function skipOpening() {
+  if (!menu?.playingOpening) return false
+  menu.finishOpening()
+  renderMenu()
+  return true
+}
+function renderMenu(dt = 0) {
+  if (
+    view === 'home' ||
+    view === 'songs' ||
+    view === 'records' ||
+    (prev === 'home' && (view === 'options' || view === 'help' || view === 'files'))
+  ) {
+    try {
+      menu?.render(options, view === 'home', dt)
+    } catch (error) {
+      if (!menu?.playingOpening) throw error
+      console.warn('Abertura interrompida', error)
+      menu.finishOpening()
+      menu.render(options, true)
+    }
+  }
+  if (ui.inert && !menu?.playingOpening) {
+    ui.inert = false
+    document.body.classList.remove('opening')
+  }
+}
 function render() {
   document.body.dataset.screen = view
   ui.innerHTML = screen()
   utility()
   highlight(selected)
+  renderMenu()
 }
 function go(next: Screen, n = 0) {
+  if (next === 'home' || next === 'songs') prev = 'home'
   if (next === 'help') helpFrom = view
   if (next === 'options' && (view === 'home' || view === 'pause')) prev = view
   view = next
@@ -257,7 +305,10 @@ function go(next: Screen, n = 0) {
     audio.stop()
   }
   if (next === 'pause') audio.stop(true)
-  if (next === 'garage') rotation = garageAngle
+  if (next === 'garage') {
+    rotation = garageAngle
+    world!.enterGarage()
+  }
   render()
 }
 function back() {
@@ -329,7 +380,8 @@ function addFile(i: number) {
 }
 function loadWorld() {
   try {
-    world ??= new World()
+    display ??= new Display()
+    world ??= new World(display)
     return true
   } catch (e) {
     console.error(e)
@@ -477,7 +529,7 @@ let last = performance.now(),
   lag = 0,
   drag: number | undefined
 function loop(now: number) {
-  const dt = Math.min(0.085, (now - last) / 1000)
+  const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
   const status = view === 'race' || view === 'garage' ? world!.prepare(options.car) : 'ready'
   document.body.classList.toggle('loading-car', status === 'loading')
@@ -521,7 +573,7 @@ function loop(now: number) {
   } else if (view === 'crash') {
     world!.render(race, options, dt)
     if ((crashTime -= dt) <= 0) go('over')
-  }
+  } else renderMenu(dt)
   requestAnimationFrame(loop)
 }
 document.addEventListener('pointermove', (e) => {
@@ -534,6 +586,7 @@ document.addEventListener('pointermove', (e) => {
   if (el && e.pointerType === 'mouse' && rows().indexOf(el) !== selected) highlight(rows().indexOf(el))
 })
 document.addEventListener('click', (e) => {
+  if (skipOpening()) return
   const el = (e.target as Element).closest<HTMLElement>('[data-action]')
   if (el && view !== 'crash') {
     const r = el.closest<HTMLElement>('.row')
@@ -562,6 +615,10 @@ document.addEventListener('pointercancel', release)
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || view === 'crash') return
   audio.unlock()
+  if (skipOpening()) {
+    e.preventDefault()
+    return
+  }
   const k = e.code
   if (k === 'Enter' && e.target instanceof HTMLAnchorElement) return
   if (k.startsWith('Arrow') || ['Space', 'Enter', 'Escape'].includes(k)) e.preventDefault()
@@ -601,6 +658,7 @@ document.addEventListener('keyup', (e) => keys.delete(e.code))
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
   if (view === 'pause' || view === 'over') world?.render(race, options, 0)
+  else renderMenu()
 })
 window.addEventListener('blur', () => {
   if (view === 'race') go('pause')
@@ -620,5 +678,15 @@ document.addEventListener('visibilitychange', () => {
 })
 save()
 audio.select(4)
+try {
+  menu?.startOpening(options)
+  if (menu?.playingOpening) {
+    ui.inert = true
+    document.body.classList.add('opening')
+  }
+} catch (error) {
+  console.warn('Abertura indisponível', error)
+}
 render()
+last = performance.now()
 requestAnimationFrame(loop)

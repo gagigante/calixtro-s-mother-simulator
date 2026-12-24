@@ -7,7 +7,10 @@ await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const errors = []
 try {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
+  const page = await browser.newPage({
+    viewport: { width: 960, height: 540 },
+    reducedMotion: 'no-preference',
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
@@ -20,9 +23,60 @@ try {
       .first()
       .click()
   const screen = (name) => page.waitForSelector('body[data-screen=' + name + ']', { timeout: 15000 })
-  await screen('home')
+  const intro = page.locator('#skip-intro')
+  const menuReady = () =>
+    page.waitForSelector('body[data-screen=home]:not(.opening)', { timeout: 15000 })
+  await intro.waitFor({ timeout: 5000 })
+  assert.equal(await page.locator('#ui').evaluate((el) => el.inert), true)
+  // Let the first flight reach the interactive menu naturally.
+  await menuReady()
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')))
   assert.equal((await settings()).car, 'fluence')
+  const title = page.locator('.home nav')
+  const projection = () => title.evaluate((el) => el.style.transform)
+  const checkTitle = async () => {
+    assert.equal(await intro.isVisible(), false)
+    assert.equal(await page.locator('#ui').evaluate((el) => el.inert), false)
+    assert.equal(await page.locator('#world canvas').count(), 1)
+    assert.match(await projection(), /^matrix3d\(/)
+    assert.deepEqual(
+      await title.locator('button').evaluateAll((rows) =>
+        rows.map((row) => {
+          const box = row.getBoundingClientRect()
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          return hit?.closest('button')?.dataset.action
+        }),
+      ),
+      ['songs', 'garage', 'records', 'options'],
+    )
+  }
+  await checkTitle()
+  await press('ArrowUp')
+  assert.equal(await title.locator('.active').getAttribute('data-action'), 'options')
+  await press('Enter')
+  await screen('options')
+  await click('quality-')
+  await press('Escape')
+  await screen('home')
+  assert.equal((await settings()).quality, 0)
+  await page.reload()
+  await screen('home')
+  await checkTitle()
+  const still = await projection()
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))),
+      ),
+  )
+  assert.equal(await projection(), still)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForFunction(
+    (last) => document.querySelector('.home nav').style.transform !== last,
+    still,
+  )
+  await checkTitle()
+  await page.setViewportSize({ width: 960, height: 540 })
   // Legacy saves retain their other preferences and discard obsolete vehicle styles.
   const previous = {
     car: 'gt34',
@@ -31,7 +85,11 @@ try {
   }
   await page.evaluate((value) => localStorage.setItem('calix.settings', JSON.stringify(value)), previous)
   await page.reload()
-  await screen('home')
+  await intro.waitFor({ timeout: 5000 })
+  await press('Enter')
+  await menuReady()
+  await checkTitle()
+  assert.equal(await title.locator('.active').getAttribute('data-action'), 'songs')
   const migrated = await settings()
   assert.equal(migrated.car, 'fluence')
   assert.equal(migrated.quality, 2)
@@ -41,7 +99,8 @@ try {
     localStorage.setItem('calix.settings', JSON.stringify({ paint: 0, neon: 2, wing: true })),
   )
   await page.reload()
-  await screen('home')
+  await intro.click({ timeout: 5000 })
+  await menuReady()
   await click('next')
   await click('options')
   await click('files')
@@ -85,6 +144,7 @@ try {
   assert.equal(await garageValue('car'), 'Fiat Palio Fire')
   await press('Escape')
   await screen('home')
+  await checkTitle()
   await press('ArrowUp')
   await press('Enter')
   await screen('songs')
@@ -114,7 +174,9 @@ try {
   await press('Escape')
   await click('home')
   await page.reload()
-  await screen('home')
+  await intro.waitFor({ timeout: 5000 })
+  await page.mouse.click(480, 270)
+  await menuReady()
   const prefs = await settings()
   assert.deepEqual([prefs.camera, prefs.song], [1, 2])
   assert.equal(prefs.car, 'palio')
@@ -145,7 +207,10 @@ try {
   await press('ArrowLeft')
   assert.equal(await garageValue('car'), 'Fiat Argo')
   await page.reload()
-  await screen('home')
+  await intro.waitFor({ timeout: 5000 })
+  await press('Space')
+  await menuReady()
+  await checkTitle()
   const updated = await settings()
   assert.equal(updated.car, 'argo')
   await click('songs')
@@ -171,7 +236,9 @@ try {
   await page.waitForSelector('body:not(.loading-car)')
   assert.equal(await garageValue('car'), 'Hyundai HB20')
   await page.reload()
-  await screen('home')
+  await intro.click({ timeout: 5000 })
+  await menuReady()
+  await checkTitle()
   assert.equal((await settings()).car, 'hb20')
   await click('songs')
   const startModel = page.waitForResponse((r) => r.url().endsWith('/models/hyundai_hb20.glb'))
@@ -196,6 +263,27 @@ try {
   await click('garage')
   await page.waitForSelector('body:not(.loading-car)')
   assert.equal(await garageValue('car'), 'Hyundai HB20')
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: 'no-preference',
+  })
+  phone.on('pageerror', (error) => errors.push(error.message))
+  await phone.goto(server.resolvedUrls.local[0])
+  await phone.locator('#skip-intro').waitFor({ timeout: 5000 })
+  await phone.touchscreen.tap(195, 420)
+  await phone.waitForSelector('body[data-screen=home]:not(.opening)', { timeout: 2000 })
+  await phone.locator('.home [data-action=records]').tap()
+  await phone.waitForSelector('body[data-screen=records]')
+  await phone.locator('[data-action=back]').tap()
+  assert.equal(await phone.locator('#skip-intro').isVisible(), false)
+  await phone.locator('.home [data-action=options]').tap()
+  await phone.locator('[data-action="reduced+"]').tap()
+  await phone.reload()
+  await phone.waitForSelector('body.still[data-screen=home]', { timeout: 5000 })
+  assert.equal(await phone.locator('#skip-intro').isVisible(), false)
+  assert.equal(await phone.locator('#ui').evaluate((el) => el.inert), false)
+  await phone.close()
   assert.deepEqual(errors, [])
   console.log(
     'Menu, local audio files, garage, race, pause, collision, restart, persistence and mobile controls OK',

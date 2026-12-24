@@ -6,6 +6,14 @@ Corrida infinita em terceira pessoa para navegador, inspirada no jogo original d
 
 Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que o Vite imprimir. O jogo requer WebGL 2. Em aparelhos com desempenho limitado, selecione **Opções → Gráficos → Leve**.
 
+## Menu principal
+
+Ao abrir o jogo, a câmera percorre a avenida até o prédio do menu. Para pular a abertura, pressione uma tecla, clique ou toque na tela. A animação não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
+
+O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
+
+Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
+
 ## Garagem
 
 Em **Garagem → Carro**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire 2008 5P Celebration, o Fiat Argo HGT e o Hyundai HB20 2015. O Fluence e o Palio são prata, o Argo é preto e o HB20 é branco com teto preto. O navegador salva o carro selecionado. Os quatro têm a mesma dirigibilidade e as mesmas regras de colisão.

@@ -9,14 +9,13 @@
     <meta name="theme-color" content="#090713" />
     <title>Calixtrão's Mother Simulator — DUB edition REMIX</title>
     <link rel="icon" href="/icon.svg" />
-    <link rel="preload" as="image" href="/images/capa.png" />
   </head>
   <body>
-    <div id="cover"></div>
-    <div id="world"></div>
+    <div id="world" aria-hidden="true"></div>
     <div id="shade"></div>
     <main id="ui"></main>
     <div id="utility"></div>
+    <button id="skip-intro" aria-label="Pular abertura">Pular ›</button>
     <div id="notice" role="status"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

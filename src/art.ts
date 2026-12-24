@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpFromLine,
-  CarFront,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -31,7 +30,6 @@ const icons = {
   ArrowRight,
   ArrowUp,
   ArrowUpFromLine,
-  CarFront,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -57,32 +55,31 @@ export function icon(name: Icon) {
     return '<svg viewBox="0 0 28 26" fill="currentColor"><path d="M4 25H1L6 2h3L4 25Z"/><g transform="skewX(-12)"><path d="M10 2h17v14H10z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 2h4.25v4.7H10zm8.5 0h4.25v4.7H18.5zm-4.25 4.67h4.25v4.7h-4.25zm8.5 0H27v4.7h-4.25zM10 11.33h4.25V16H10zm8.5 0h4.25V16H18.5z"/></g></svg>'
   return createElement(icons[name], { 'stroke-width': '2.4' }).outerHTML
 }
-export const logo = `<svg viewBox="0 0 555 335" id="logo" role="img" aria-label="Calixtrão's Mother Simulator, DUB edition REMIX">
+export const logo = `<svg id="logo" role="img" aria-label="Calixtrão’s Mother Simulator, DUB edition REMIX" viewBox="0 0 2000 520" xmlns="http://www.w3.org/2000/svg">
 <defs>
- <linearGradient id="steel" x2="0" y2="1">
- <stop stop-color="#fff"/><stop offset=".27" stop-color="#f5f6ff"/><stop offset=".49" stop-color="#ccd3e2"/><stop offset=".505" stop-color="#777d91"/><stop offset=".56" stop-color="#9ba4bc"/><stop offset=".81" stop-color="#ecf4ff"/><stop offset=".99" stop-color="#fff"/>
- </linearGradient>
- <g id="type" text-anchor="middle" font-family="Anton" letter-spacing="3">
-  <text x="290" y="170" font-size="121" textLength="460" lengthAdjust="spacingAndGlyphs">MOTHER</text>
-  <text x="290" y="256" font-size="87" textLength="460" lengthAdjust="spacingAndGlyphs">SIMULATOR</text>
- </g>
+<linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff5e43"/><stop offset=".44" stop-color="#e82021"/><stop offset=".51" stop-color="#bc0a11"/><stop offset="1" stop-color="#930710"/></linearGradient>
+<linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fffff4"/><stop offset=".41" stop-color="#f6f5ed"/><stop offset=".54" stop-color="#a8afb7"/><stop offset="1" stop-color="#fcfeff"/></linearGradient>
+<text id="type" font-family="Anton" x="0" y="360" font-size="265" textLength="1848" lengthAdjust="spacingAndGlyphs">MOTHER SIMULATOR</text>
 </defs>
-<g transform="translate(20 18) rotate(-5 258 156) skewX(-12)">
- <g transform="translate(13 -4)">
- <use href="#type" y="7" stroke="#00000c" stroke-width="17"/>
- <use href="#type" y="4" stroke="#57556d" stroke-width="11"/>
- <use href="#type" stroke="#060511" stroke-width="10"/>
- <use href="#type" fill="url(#steel)" stroke="#fff" stroke-width="1.6" paint-order="stroke"/>
- <g fill="#ff155f"><path d="M56 26h81l-5 10H77zM78 40h54l-5 9h-25zM447 26h88l-22 10h-71zM442 40h56l-24 9h-37z"/></g>
- <text font-family="Russo One" fill="white" stroke="#130c1d" paint-order="stroke" stroke-width="6" font-size="39" x="144" y="53" textLength="284" lengthAdjust="spacingAndGlyphs" letter-spacing="1">CALIXTRÃO’S</text>
- <g transform="translate(131,264)">
- <rect fill="#0a0812" stroke="white" stroke-width="2.5" x="0" y="0" width="210" height="37"/>
- <text x="5" y="31" font-family="Russo One" font-size="35" fill="white" textLength="104" lengthAdjust="spacingAndGlyphs">DUB</text>
- <text x="111" y="28" font-family="Barlow" font-weight="800" style="text-transform:none" font-size="28" fill="white" textLength="88" lengthAdjust="spacingAndGlyphs">edition</text>
- <text transform="translate(209 36) rotate(-4)" font-size="48" font-family="Permanent Marker" fill="#ff165f" stroke="#130312" stroke-width="8" paint-order="stroke" textLength="139" lengthAdjust="spacingAndGlyphs">REMIX</text>
- </g>
- </g>
-</g></svg>`
+<g transform="translate(154 0) skewX(-13)">
+<g transform="translate(14 -17)">
+<path fill="#dd1a1f" d="M50 52h144l-18 18H50zM91 82h75l-18 18H91zM818 52h151v18H800zM790 82h86v18H772z"/>
+<text x="201" y="108" font-family="Russo One" font-size="97" textLength="581" lengthAdjust="spacingAndGlyphs" fill="url(#silver)" stroke="#110f13" stroke-width="13" paint-order="stroke">CALIXTRÃO’S</text>
+</g>
+<use href="#type" stroke="#1b151a" stroke-width="42" y="11"/>
+<use href="#type" stroke="#89888e" stroke-width="36" y="8"/>
+<use href="#type" stroke="#fffbee" stroke-width="34" stroke-linejoin="round"/>
+<use href="#type" fill="url(#red)" stroke="#9d1314" stroke-width="3"/>
+<g transform="translate(838 377)" font-family="Russo One">
+<rect width="995" height="114" rx="18" fill="url(#silver)"/>
+<rect x="602" y="6" width="386" height="102" rx="14" fill="#171921"/>
+<text x="20" y="96" font-size="112" textLength="286" lengthAdjust="spacingAndGlyphs" fill="#141419">DUB</text>
+<text x="328" y="89" style="text-transform:none" font-size="76" textLength="253" lengthAdjust="spacingAndGlyphs" fill="#141419">edition</text>
+<text x="623" y="91" font-size="92" textLength="343" lengthAdjust="spacingAndGlyphs" fill="url(#silver)">REMIX</text>
+</g>
+</g>
+</svg>`
+
 // Uneven silkscreen edges for the highlighted menu row.
 function swipe() {
   let seed = 41
