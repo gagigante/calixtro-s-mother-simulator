@@ -20,11 +20,11 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. Os sete têm a mesma dirigibilidade e as mesmas regras de colisão.
+O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito têm a mesma dirigibilidade e as mesmas regras de colisão.
 
 ### Modelo 3D do Fluence
 
@@ -34,7 +34,7 @@ Modelo [Renault Fluence](https://sketchfab.com/3d-models/renault-fluence-473adbb
 
 ### Modelo 3D do Palio
 
-O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` ao selecionar o Palio. A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. Ela centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
+O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para as duas versões do Palio Fire. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria. A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. Ela centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
 
 ### Modelo 3D do Argo
 

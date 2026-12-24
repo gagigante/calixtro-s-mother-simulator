@@ -48,7 +48,7 @@ function lettering(text: string) {
   })
 }
 const env = reflections()
-function playerCar(name: string, url: string, radius: number) {
+function playerCar(name: string, url: string, radius: number, paintColor?: number) {
   const node = new T.Group(),
     fx = new T.Group()
   node.name = name
@@ -68,6 +68,7 @@ function playerCar(name: string, url: string, radius: number) {
           if (obj.name.startsWith('wheel_') && !(obj instanceof T.Mesh)) wheels.push(obj)
           if (!(obj instanceof T.Mesh)) return
           const mat = obj.material as T.MeshStandardMaterial
+          if (mat.name === 'paint' && paintColor !== undefined) mat.color.setHex(paintColor)
           mat.envMap = env
           mat.envMapIntensity =
             mat.name === 'paint' || mat.name === 'roof' ? 0.86 : mat.name === 'glass' ? 0.51 : 0.6
@@ -97,8 +98,14 @@ function playerCar(name: string, url: string, radius: number) {
   return { node, fx, flare, lamps, drive, prepare }
 }
 
-export function palio() {
-  const car = playerCar('Fiat Palio Fire', '/models/palio.glb', 0.3)
+export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
+  const white = version === 'mordeFronha'
+  const car = playerCar(
+    white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio Fire',
+    '/models/palio.glb',
+    0.3,
+    white ? 0xffffff : undefined,
+  )
   const { node, fx, flare, lamps } = car
   node.scale.setScalar(1.06)
   box(node, flat(0x211e26), 0.516, 0.164, 0.022, 0, 0.786, 1.911).rotation.x = -0.12

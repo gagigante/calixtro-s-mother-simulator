@@ -10,6 +10,7 @@ export function createPlayers() {
   return {
     fluence: fluence(),
     palio: palio(),
+    palioMordeFronha: palio('mordeFronha'),
     argo: argo(),
     hb20: hb20(),
     golf: golf(),
