@@ -71,7 +71,9 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 
 O projeto inclui os efeitos sonoros. As músicas do jogo original ainda precisam ser fornecidas. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. O navegador só começa a tocar depois da primeira interação.
 
-Para incluir a trilha na próxima compilação, use os nomes abaixo na pasta `src/music/`. Os MP3 são ignorados pelo Git. Reinicie o servidor ou execute `npm run build` após adicionar os arquivos. O Vite inclui na distribuição os arquivos encontrados nessa pasta.
+No site publicado, o Worker entrega as músicas do bucket `calixtro-musicas` do Cloudflare R2 em `/music/`. Suba os MP3 na raiz do bucket com os nomes da tabela. Não é preciso compilar nem publicar de novo: o jogo encontra os arquivos ao abrir, e a troca de uma faixa pode levar até uma hora para aparecer por causa do cache.
+
+Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes abaixo na pasta `src/music/`. Os MP3 são ignorados pelo Git. Reinicie o servidor ou execute `npm run build` após adicionar os arquivos. O Vite inclui na distribuição os arquivos encontrados nessa pasta.
 
 | Uso | Arquivo |
 | --- | --- |

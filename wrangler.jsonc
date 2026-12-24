@@ -1,6 +1,8 @@
 {
   "$schema": "https://unpkg.com/wrangler@4.177.0/config-schema.json",
   "name": "calixtro-s-mother-simulator",
+  "main": "./worker/index.js",
   "compatibility_date": "2026-12-17",
-  "assets": { "directory": "./dist" },
+  "assets": { "directory": "./dist", "run_worker_first": ["/music/*"] },
+  "r2_buckets": [{ "binding": "MUSIC", "bucket_name": "calixtro-musicas" }],
 }
