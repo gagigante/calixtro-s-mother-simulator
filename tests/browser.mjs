@@ -24,7 +24,11 @@ try {
   await page.addInitScript(() => {
     const Native = window.Audio
     window.Audio = function (src) {
-      if (src) return new Native(src)
+      if (src) {
+        const effect = new Native(src)
+        if (src === '/audio/wind.wav') window.wind = effect
+        return effect
+      }
       const audio = new Native()
       window.theme ??= audio
       return audio
@@ -61,6 +65,7 @@ try {
   assert.equal(await page.locator('#skip-intro').count(), 0)
   assert.equal(await page.locator('#ui').evaluate((el) => el.inert), true)
   await start.waitFor({ timeout: 5000 })
+  assert.equal(await page.evaluate(() => window.wind.paused), true)
   await press('Enter')
   assert.equal(await start.isVisible(), false)
   await press('Enter')
@@ -68,9 +73,12 @@ try {
   await page.mouse.click(480, 270)
   assert.equal(await opening.count(), 1)
   assert.equal(await themePlaying(), false)
+  await page.waitForFunction(() => !window.wind.paused && window.wind.currentTime > 0)
+  assert.equal(await page.evaluate(() => window.wind.volume), 0.75)
   // The theme starts during the last 800 ms of the flight, before controls unlock.
   await page.waitForFunction(() => !window.theme.paused && document.getElementById('ui').inert)
   await menuReady()
+  assert.equal(await page.evaluate(() => window.wind.paused), true)
   await waitForTheme('menu.mp3')
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')))
   assert.equal((await settings()).car, 'fluence')
@@ -117,6 +125,7 @@ try {
   assert.equal((await settings()).quality, 0)
   await page.reload()
   await screen('home')
+  assert.equal(await page.evaluate(() => window.wind.played.length), 0)
   await checkTitle()
   const still = await projection()
   await page.evaluate(
