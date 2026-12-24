@@ -1,9 +1,12 @@
-// Serves the soundtrack from R2. Everything else is a static asset and never reaches this code.
+import { scores } from './scores.js'
+
+// Serves the global scores from D1 and the soundtrack from R2. Everything else is a static asset.
 const PREFIX = '/music/'
 
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
+    if (pathname === '/api/scores') return scores(request, env)
     if (!pathname.startsWith(PREFIX)) return new Response('Not Found', { status: 404 })
     if (request.method !== 'GET')
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET' } })

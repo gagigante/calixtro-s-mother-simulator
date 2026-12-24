@@ -500,6 +500,49 @@ h1 {
   min-width: 33%;
   text-align: right;
 }
+.board.global div {
+  padding: 0.85vh 1vw;
+  gap: 1em;
+  font-size: clamp(14px, 2.15vh, 30px);
+}
+.board em {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board .own {
+  box-shadow: inset 3px 0 var(--pink);
+  background: #ff125d2e;
+}
+.sign {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  margin: 0 0 3vh 0.8em;
+}
+.sign strong {
+  font: 800 italic calc(6 * var(--u))/1 var(--motor);
+  white-space: nowrap;
+}
+.sign small {
+  color: var(--pink);
+}
+.sign input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45em 0.6em;
+  font: 800 italic max(16px, calc(3.55 * var(--u))) / 1.1 var(--motor);
+  color: white;
+  background: #0b0a17cc;
+  border: 1px solid #fff5;
+  border-bottom: 3px solid var(--pink);
+  border-radius: 0;
+  user-select: text;
+}
+.sign input::placeholder {
+  color: #cac7d8a6;
+}
 .result > strong {
   display: block;
   font: 800 italic 10vh/1 var(--motor);
