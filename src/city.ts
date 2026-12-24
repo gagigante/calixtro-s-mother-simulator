@@ -219,10 +219,13 @@ export function buildAvenue() {
       const x = -306 + i * 38
       if (side === -1 && x > -54 && x < 113) continue
       if (side === -1 && i === 1) continue
+      // The wider opening tower occupies lot 1. Set back the facing edge of each
+      // neighbour by eight metres, keeping its outer edge on the regular grid.
+      const besideOpeningTower = side === -1 && (i === 0 || i === 2)
       tower(
-        x,
+        besideOpeningTower ? x + (i - 1) * 4 : x,
         40 + side * 30,
-        33,
+        besideOpeningTower ? 25 : 33,
         22,
         18 + rand() * 45,
         (i + 1) % 5,
@@ -232,8 +235,7 @@ export function buildAvenue() {
   }
   for (let i = 0; i < 6; i++)
     tower(108 + rand() * 25, -28 + i * 29, 27, 28, 22 + rand() * 75, i % 5, i % 2 ? amber : 0)
-  // The opening shot starts just above the top floor, facing the neon cornice.
-  tower(-268, 9, 53, 24, 33, 3, red)
+  tower(-268, 9, 53, 24, 33, 3)
   const signFont = 'italic 92px "Russo One", sans-serif'
   const fontReady = document.fonts.load(signFont)
   function sign(label: string, col: string) {
@@ -263,18 +265,6 @@ export function buildAvenue() {
     )
     return mat(map)
   }
-  block(-268, 32.9, 21.57, 55, 0.28, 1.3, 0xff4039)
-  const neon = mat(
-    texture(128, 128, (c) => {
-      gradient(c, 0, 0, 0, 128, ['#ff281600', '#ff281615', '#ff281668', '#ff281615', '#ff281600'])
-      c.fillRect(0, 0, 128, 128)
-    }),
-  )
-  neon.transparent = true
-  neon.blending = T.AdditiveBlending
-  neon.depthWrite = false
-  plane(group, neon, 55, 5, -268, 32.9, 22.28)
-  for (let x = -292; x <= -245; x += 8) light(x, 33.04, 22.44, 3, red)
   const signs = [
     'CALIX  MOTORS',
     'AVENIDA  021',
