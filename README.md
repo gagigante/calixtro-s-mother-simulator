@@ -67,6 +67,20 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 - Cada trecho de 950 m tem um desafio que concede 500 pontos antes do multiplicador e até 40 unidades de nitro. A orla, o centro, o túnel e a ponte se repetem, com trânsito gerado durante a corrida.
 - As cinco melhores pontuações, a personalização e as preferências ficam no armazenamento local do navegador.
 
+### Placar global
+
+Ao bater, o jogador pode registrar a pontuação com um nome de até 16 caracteres. **Manter nome salvo** guarda o nome no navegador e já o preenche nas próximas corridas. Desligar a opção apaga o nome. **Recordes → Placar** alterna entre os dez melhores do mundo e as corridas deste navegador.
+
+O Worker atende `GET` e `POST /api/scores` e grava no banco `calixtro-placar` do Cloudflare D1 o nome, a pontuação, a distância, as ultrapassagens e a data. Ele recusa resultados que o jogo não consegue produzir e limita cada endereço a cerca de dez envios por minuto. Como a corrida roda no navegador, essas regras dificultam pontuações falsas, mas não as impedem.
+
+O deploy não altera o banco. Ao criar o banco ou acrescentar um arquivo em `migrations/`, execute `npx wrangler d1 migrations apply calixtro-placar --remote` com acesso à conta. O `npm run dev` não tem placar global. Para testá-lo:
+
+```sh
+npm run build
+npx wrangler d1 migrations apply calixtro-placar --local
+npx wrangler dev
+```
+
 ## Trilha sonora
 
 O projeto inclui os efeitos sonoros. As músicas do jogo original ainda precisam ser fornecidas. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. O navegador só começa a tocar depois da primeira interação.
@@ -85,7 +99,7 @@ Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes ab
 
 ## Validação e distribuição
 
-- `npm test` executa os testes de física, trânsito e pontuação.
+- `npm test` executa os testes de física, trânsito, pontuação e validação do placar.
 - `npm run test:browser` inicia um servidor temporário, testa a interface em Chromium e encerra o servidor. Em uma máquina nova, instale o navegador de teste com `npx playwright install chromium`.
 - `npm run build` verifica o TypeScript e cria a versão estática em `dist/`. Sirva a pasta na raiz de um site ou rode `npm run preview` para testar localmente. Abrir o HTML diretamente via file:// não inicia o jogo.
 

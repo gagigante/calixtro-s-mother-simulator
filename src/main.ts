@@ -4,6 +4,7 @@ import { Race, challenges, district, districts, clamp, type Controls } from './s
 import { AudioDeck, songs } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
+import { sendScore, topScores, type Entry } from './scores'
 import { World, type Look } from './world'
 type Screen =
   | 'home'
@@ -15,6 +16,7 @@ type Screen =
   | 'help'
   | 'race'
   | 'pause'
+  | 'sign'
   | 'over'
   | 'crash'
 type Result = {
@@ -63,6 +65,7 @@ const options: Settings = {
   song: saved.song ?? defaults.song,
 }
 let records = load<Result[]>('records', [])
+let player = String(load('player', ''))
 const audio = new AudioDeck()
 function save() {
   try {
@@ -100,11 +103,19 @@ let countdown = 0,
   trackTime = 0
 let keys = new Set<string>(),
   touches = new Map<number, string>()
+let typed = '',
+  keepName = !!player,
+  sending = false,
+  place = 0,
+  ownScore = 0
+let globalBoard = true,
+  top: Entry[] | 'loading' | 'error' = 'loading'
 let message = 0
 const format = new Intl.NumberFormat('pt-BR')
 const num = (n: number) => format.format(Math.floor(n))
 const distance = (n: number) =>
   n >= 1000 ? (n / 1000).toFixed(2).replace('.', ',') + ' km' : num(n) + ' m'
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function notify(s: string) {
   $('notice').textContent = s
   $('notice').classList.add('show')
@@ -150,6 +161,25 @@ function help() {
    .map(([k, t]) => '<div><kbd>' + k + '</kbd>' + t + '</div>')
    .join('')}
  <p>Também vale usar as setas. O carro acelera sozinho. Cumpra o desafio de cada trecho para ganhar pontos e nitro. Pegue vácuo, faça drift ou passe de raspão para encher o nitro. Emende raspões em até 4,5 s para multiplicar os pontos até 8×.</p></div>`
+}
+function empty(text: string) {
+  return `<div class="empty">${icon('Trophy')}<p>${text}</p></div>`
+}
+function globalScores() {
+  if (top === 'loading') return empty('Carregando o placar…')
+  if (top === 'error') return empty('Placar global indisponível.<br>Tente de novo daqui a pouco.')
+  if (!top.length) return empty('Ninguém registrou pontos ainda.<br>O primeiro lugar está livre.')
+  return `<div class="board global">${top
+    .map(
+      (r, i) =>
+        `<div${r.id === ownScore ? ' class="own"' : ''}><b>${String(i + 1).padStart(2, '0')}</b><em>${escapeHtml(r.name)}</em><span>${distance(r.distance)}</span><strong>${num(r.score)} pts</strong></div>`,
+    )
+    .join('')}</div>`
+}
+function localScores() {
+  if (!records.length)
+    return empty('Nenhuma corrida registrada.<br>Marque seus primeiros pontos na pista.')
+  return `<div class="board">${records.map((r, i) => '<div><b>0' + (i + 1) + '</b><small>' + r.date + '</small><span>' + distance(r.distance) + '</span><strong>' + num(r.score) + ' pts</strong></div>').join('')}</div>`
 }
 function screen() {
   const model = cars[options.car]
@@ -212,12 +242,9 @@ function screen() {
     case 'records':
       return panel(
         'Recordes',
-        records.length
-          ? `<div class="board">${records.map((r, i) => '<div><b>0' + (i + 1) + '</b><small>' + r.date + '</small><span>' + distance(r.distance) + '</span><strong>' + num(r.score) + ' pts</strong></div>').join('')}</div>`
-          : '<div class="empty">' +
-              icon('Trophy') +
-              '<p>Nenhuma corrida registrada.<br>Marque seus primeiros pontos na pista.</p></div>',
-        'Melhores corridas',
+        choice('board', 'Placar', globalBoard ? 'Global' : 'Meu') +
+          (globalBoard ? globalScores() : localScores()),
+        globalBoard ? 'Dez melhores do mundo' : 'Suas melhores corridas',
         row('songs', 'Iniciar corrida', 'Flag'),
       )
     case 'pause':
@@ -230,6 +257,15 @@ function screen() {
           row('home', 'Menu principal', 'House'),
         districts[district(race.s)] + ' • ' + distance(race.s),
       )
+    case 'sign':
+      return panel(
+        'Registrar pontos',
+        `<div class="sign"><strong>${num(lastResult.score)} <small>pts</small></strong><input id="name" maxlength="16" value="${escapeHtml(typed)}" placeholder="Seu nome" aria-label="Seu nome" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></div>` +
+          row('register', sending ? 'Enviando…' : 'Registrar', 'Trophy') +
+          row('keep', 'Manter nome salvo', 'Check', keepName ? 'Sim' : 'Não') +
+          row('skip', 'Pular', 'ChevronRight'),
+        newBest ? 'Novo recorde!' : 'Placar global',
+      )
     case 'over':
       return panel(
         'Fim de corrida',
@@ -237,7 +273,7 @@ function screen() {
           row('retry', 'Reiniciar', 'RotateCcw') +
           row('songs', 'Trocar música', 'Disc3') +
           row('home', 'Menu principal', 'House'),
-        newBest ? 'Novo recorde!' : 'Deu ruim, Calixtrão!',
+        place ? `${num(place)}º no placar global` : newBest ? 'Novo recorde!' : 'Deu ruim, Calixtrão!',
       )
     case 'race':
     case 'crash':
@@ -304,6 +340,56 @@ function go(next: Screen, n = 0) {
     world!.enterGarage()
   }
   render()
+  if (next === 'records') void loadBoard()
+  if (next === 'sign' && !typed && matchMedia('(pointer: fine)').matches) $('name').focus()
+}
+async function loadBoard() {
+  try {
+    top = await topScores()
+  } catch {
+    top = 'error'
+  }
+  if (view === 'records') render()
+}
+function savePlayer() {
+  player = keepName ? typed.trim() : ''
+  try {
+    if (player) localStorage.setItem('calix.player', JSON.stringify(player))
+    else localStorage.removeItem('calix.player')
+  } catch {
+    notify('Armazenamento local indisponível')
+  }
+}
+async function register() {
+  if (sending) return
+  const name = typed.trim()
+  if (!name) {
+    notify('Digite seu nome')
+    $('name').focus()
+    return
+  }
+  const sent = race
+  sending = true
+  savePlayer()
+  render()
+  try {
+    const { score, distance, passes } = lastResult
+    const { id, rank } = await sendScore({ name, score, distance: Math.floor(distance), passes })
+    ownScore = id
+    if (race === sent) place = rank
+  } catch (error) {
+    const messages: Record<string, string> = {
+      name: 'Use letras ou números no nome',
+      result: 'O placar recusou esta pontuação',
+      limit: 'Muitos envios seguidos. Espere um minuto.',
+    }
+    if (race === sent)
+      notify(messages[(error as Error).message] ?? 'Não foi possível registrar. Tente de novo.')
+  }
+  sending = false
+  if (race !== sent) return
+  if (view === 'sign' && place) go('over')
+  else if (view === 'sign' || view === 'over') render()
 }
 function back() {
   if (view === 'race') go('pause')
@@ -311,6 +397,7 @@ function back() {
   else if (view === 'help') go(helpFrom, helpFrom === 'options' ? 6 : 0)
   else if (view === 'files') go('options', 5)
   else if (view === 'options') go(prev, 3)
+  else if (view === 'sign') go('over')
   else if (!['home', 'crash'].includes(view))
     go('home', ({ garage: 1, records: 2 } as Record<string, number>)[view] ?? 0)
 }
@@ -329,6 +416,9 @@ function change(cmd: string, delta: number) {
       break
     case 'reduced':
       options.reduced = !options.reduced
+      break
+    case 'board':
+      globalBoard = !globalBoard
       break
     case 'music':
     case 'fx':
@@ -428,6 +518,17 @@ function act(cmd: string) {
     case 'garage':
       if (loadWorld()) go('garage')
       break
+    case 'register':
+      void register()
+      break
+    case 'keep':
+      keepName = !keepName
+      if (!keepName) savePlayer()
+      render()
+      break
+    case 'skip':
+      go('over')
+      break
     case 'home':
     case 'options':
     case 'help':
@@ -503,6 +604,8 @@ function finish() {
   newBest = !records.length || records[0].score < lastResult.score
   records = [...records, lastResult].sort((a, b) => b.score - a.score).slice(0, 5)
   save()
+  typed = player
+  place = 0
   audio.stop(true)
   audio.play('crash')
   crashTime = 0.72
@@ -566,7 +669,7 @@ function loop(now: number) {
     world!.render(race, options, dt, true, rotation)
   } else if (view === 'crash') {
     world!.render(race, options, dt)
-    if ((crashTime -= dt) <= 0) go('over')
+    if ((crashTime -= dt) <= 0) go(lastResult.score ? 'sign' : 'over')
   } else renderMenu(dt)
   requestAnimationFrame(loop)
 }
@@ -614,6 +717,18 @@ document.addEventListener('keydown', (e) => {
     return
   }
   const k = e.code
+  if (e.target instanceof HTMLInputElement) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault()
+      if (!e.repeat) act('register')
+      return
+    }
+    if (!['Escape', 'ArrowUp', 'ArrowDown'].includes(k)) {
+      // Keys still held from the race must not type into the name.
+      if (e.repeat && e.key.length === 1) e.preventDefault()
+      return
+    }
+  }
   if (k === 'Enter' && e.target instanceof HTMLAnchorElement) return
   if (k.startsWith('Arrow') || ['Space', 'Enter', 'Escape'].includes(k)) e.preventDefault()
   if (!e.repeat && k === 'KeyF') {
@@ -648,10 +763,13 @@ document.addEventListener('keydown', (e) => {
     else if (current) act(current.dataset.action!)
   }
 })
+document.addEventListener('input', (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.id === 'name') typed = e.target.value
+})
 document.addEventListener('keyup', (e) => keys.delete(e.code))
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
-  if (view === 'pause' || view === 'over') world?.render(race, options, 0)
+  if (view === 'pause' || view === 'sign' || view === 'over') world?.render(race, options, 0)
   else renderMenu()
 })
 window.addEventListener('blur', () => {

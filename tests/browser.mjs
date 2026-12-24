@@ -163,7 +163,24 @@ try {
   await page.waitForFunction(() => document.getElementById('dist')?.textContent !== '0 m')
   await press('KeyM')
   await page.locator('#track').getByText('Estilo cachorro').waitFor({ timeout: 4000 })
+  // The Vite server has no Worker, so the test keeps the global scores itself.
+  const board = []
+  await page.route('**/api/scores', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: board })
+    const id = board.push({ id: board.length + 1, ...route.request().postDataJSON() })
+    return route.fulfill({ status: 201, json: { id, rank: id } })
+  })
+  await screen('sign')
+  // The letters are shortcuts elsewhere and must reach the name untouched.
+  const name = '<b>Mc F & P'
+  await page.locator('#name').focus()
+  await page.keyboard.type(name)
+  await click('keep')
+  assert.equal(await page.locator('#name').inputValue(), name)
+  await click('register')
   await screen('over')
+  assert.equal(board[0].name, name)
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('calix.player'))), name)
   await click('retry')
   await screen('race')
   await page.waitForFunction(() => parseInt(document.getElementById('dist').textContent) > 1)
@@ -181,7 +198,9 @@ try {
   assert.deepEqual([prefs.camera, prefs.song], [1, 2])
   assert.equal(prefs.car, 'palio')
   await click('records')
-  assert.equal(await page.locator('.board div').count(), 1)
+  assert.equal(await page.locator('.board.global em').textContent(), name)
+  await click('board+')
+  assert.equal(await page.locator('.board:not(.global) div').count(), 1)
   await press('Escape')
   await page.setViewportSize({ width: 390, height: 844 })
   await click('garage')
