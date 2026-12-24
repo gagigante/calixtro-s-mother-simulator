@@ -81,7 +81,7 @@ const motionBlur = `
       color += texture2D(frame, uvScreen + offset * velocity).rgb * weight;
       total += weight;
     }
-    gl_FragColor = vec4(color / total, 1.);
+    gl_FragColor = vec4(color / total, strength);
     #include <colorspace_fragment>
   }`
 
@@ -102,6 +102,9 @@ export class Opening {
   private quad = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
       uniforms: this.uniforms,
       vertexShader: `
         varying vec2 uvScreen;
@@ -149,7 +152,20 @@ export class Opening {
     } finally {
       renderer.setRenderTarget(null)
     }
-    renderer.render(this.quad, this.screen)
+    if (uniforms.strength.value === 1) {
+      renderer.render(this.quad, this.screen)
+      return
+    }
+    // Neon blends differently on the canvas and in the sRGB render target.
+    // Crossfade the two renders while the shutter opens or closes.
+    renderer.render(scene, camera)
+    const autoClear = renderer.autoClear
+    renderer.autoClear = false
+    try {
+      renderer.render(this.quad, this.screen)
+    } finally {
+      renderer.autoClear = autoClear
+    }
   }
 
   render(renderer: T.WebGLRenderer, destination: T.PerspectiveCamera, dt: number) {
