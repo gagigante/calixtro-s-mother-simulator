@@ -1,0 +1,39 @@
+{
+  "name": "calixtraos-mother-simulator-remake",
+  "version": "1.0.0",
+  "description": "Calixtrão's Mother Simulator — DUB edition REMIX",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:browser": "node tests/browser.mjs",
+    "convert:palio": "node scripts/convert-palio.mjs",
+    "convert:fluence": "node scripts/convert-fluence.mjs",
+    "convert:argo": "node scripts/convert-argo.mjs",
+    "convert:hb20": "node scripts/convert-hb20.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1",
+    "lucide": "^1.96.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@types/three": "^0.188.0",
+    "meshoptimizer": "^1.3.0",
+    "openskp": "1.11.0",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3",
+    "three-mesh-bvh": "^0.10.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  },
+  "private": true
+}

@@ -1,0 +1,10 @@
+Renault Fluence — modelo 3D de Nieve5677
+https://sketchfab.com/iori308408
+https://sketchfab.com/3d-models/renault-fluence-473adbb15922457bb9fa247bc89c4cb9
+
+Licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
+Ajustes de escala e orientação, simplificação da malha, separação das rodas,
+sombreamento nos vértices, novos materiais, placas, aerofólio e efeitos de luz.

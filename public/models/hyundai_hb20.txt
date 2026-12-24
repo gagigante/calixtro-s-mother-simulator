@@ -1,0 +1,11 @@
+Hyundai HB20 — modelo 3D de Nieve5677
+https://sketchfab.com/niev
+https://sketchfab.com/3d-models/hyundai-hb20-30ae986eac7b4e7d8d4980d41c189735
+
+Licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
+Orientação e centralização, remoção de peças alheias ao HB20, simplificação
+das malhas, separação das rodas, materiais e sombreamento nos vértices.
+Placas CALIX, aerofólio opcional, ponteira de escape e efeitos de luz no jogo.

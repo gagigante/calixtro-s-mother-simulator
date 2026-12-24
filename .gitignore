@@ -1,0 +1,7 @@
+node_modules
+dist
+.sound
+*.mp4
+*.local
+.DS_Store
+src/music/*.mp3

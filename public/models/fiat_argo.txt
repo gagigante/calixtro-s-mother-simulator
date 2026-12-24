@@ -1,0 +1,11 @@
+FIAT Argo — modelo 3D de wjmatos
+https://sketchfab.com/wjmatos
+https://sketchfab.com/3d-models/fiat-argo-5fd176af97884d1eabdce909f9a854ed
+
+Licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
+Ajustes de escala e orientação, simplificação da malha, separação das rodas,
+sombreamento nos vértices, adaptação de materiais e texturas, placas,
+aerofólio opcional e efeitos de luz.

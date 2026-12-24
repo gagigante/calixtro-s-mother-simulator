@@ -1,0 +1,4 @@
+interface:
+  display_name: "Adicionar carro ao Calixtrão"
+  short_description: "Integre e valide carros 3D na garagem e na corrida"
+  default_prompt: "Use $adicionar-carro para integrar o modelo 3D que enviei à garagem e à corrida, preservando os carros e as preferências salvas."

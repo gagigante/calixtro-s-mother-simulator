@@ -1,0 +1,100 @@
+import type { Race } from './simulation'
+export const songs = [
+  'Eu queria mudar',
+  'Carro de malandro',
+  'Estilo cachorro',
+  'Chevette com nitro',
+  'Menu principal',
+]
+const paths = ['eu-queria-mudar', 'carro-de-malandro', 'estilo-cachorro', 'chevette-com-nitro', 'menu']
+export class AudioDeck {
+  private effects = Object.fromEntries(
+    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [
+      key,
+      new Audio('/audio/' + key + '.wav'),
+    ]),
+  )
+  private custom = new Map<number, string>()
+  private files = new Map<number, string>()
+  private music = new Audio()
+  private active = -1
+  private enabled = false
+  private muted = false
+  private volume = 0.75
+  private fx = 0.75
+  private turbo = false
+  private paused = false
+  constructor() {
+    this.music.loop = true
+    this.effects.engine.loop = true
+    this.effects.engine.preservesPitch = false
+    this.effects.skid.loop = true
+    const tracks = import.meta.glob<string>('./music/*.mp3', {
+      query: '?url',
+      eager: true,
+      import: 'default',
+    })
+    paths.forEach((name, i) => {
+      const src = tracks['./music/' + name + '.mp3']
+      if (src) this.files.set(i, src)
+    })
+  }
+  unlock() {
+    if (!this.enabled || this.music.paused) {
+      this.enabled = true
+      this.select(this.active)
+    }
+  }
+  setLevels(muted: boolean, music: number, fx: number) {
+    this.muted = muted
+    this.fx = fx / 100
+    this.volume = music / 100
+    this.music.volume = this.muted ? 0 : this.volume
+    for (const a of Object.values(this.effects)) a.muted = muted
+  }
+  play(key: string, gain = 1) {
+    const a = this.effects[key]
+    a.currentTime = 0
+    a.volume = this.fx * gain
+    if (!this.muted) a.play().catch(() => {})
+  }
+  has(i: number) {
+    return this.custom.has(i) || this.files.has(i)
+  }
+  add(i: number, file: File) {
+    const old = this.custom.get(i)
+    if (old) URL.revokeObjectURL(old)
+    this.custom.set(i, URL.createObjectURL(file))
+    if (i === this.active) this.select(i)
+  }
+  select(i: number) {
+    this.active = i
+    const src = this.custom.get(i) ?? this.files.get(i)
+    if (!src) {
+      this.music.pause()
+      this.music.removeAttribute('src')
+      return
+    }
+    if (this.music.getAttribute('src') !== src) this.music.src = src
+    if (!this.paused && this.enabled) this.music.play().catch(() => {})
+  }
+  update(r: Race) {
+    const { engine, skid } = this.effects
+    if (!this.muted && engine.paused) engine.play().catch(() => {})
+    const gear = Math.min(5, Math.floor(r.speed / 48))
+    engine.playbackRate = 0.74 + Math.min(1.22, (r.speed - gear * 38) * 0.011)
+    engine.volume = this.fx * (r.boosting ? 0.72 : 0.49)
+    if (r.drifting || r.scrape) {
+      if (!this.muted && skid.paused) this.play('skid', 0.75)
+    } else skid.pause()
+    if (r.boosting && !this.turbo) this.play('boost')
+    this.turbo = r.boosting
+  }
+  stop(paused = false) {
+    this.paused = paused
+    this.turbo = false
+    for (const key of ['skid', 'boost', 'engine']) this.effects[key].pause()
+    if (paused) this.music.pause()
+    else this.select(this.active)
+  }
+}
