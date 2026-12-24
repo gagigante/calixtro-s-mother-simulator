@@ -20,7 +20,7 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20 e o VW Golf Reels. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
-A câmera fixa mostra o carro no centro da oficina. Assim que o próximo modelo carrega, o carro atual acelera para a direita e o novo entra pela esquerda, freando no centro. Em **Opções → Movimento → Reduzido**, a troca acontece sem animação.
+Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
 O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
 

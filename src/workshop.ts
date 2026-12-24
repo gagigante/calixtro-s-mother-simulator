@@ -82,7 +82,7 @@ export class Workshop {
     // Keep the old car on the floor until the next GLB is ready. During a
     // handoff, subsequent presses only change the next requested destination.
     if (target && target !== this.current && !this.incoming) {
-      if (!this.current || reduced) {
+      if (reduced) {
         this.current?.node.removeFromParent()
         this.current = target
       } else {
@@ -92,16 +92,19 @@ export class Workshop {
     }
 
     const car = this.current
-    if (car && this.incoming) {
+    if (this.incoming) {
       this.elapsed += dt
-      const out = Math.min(1, this.elapsed / 0.72)
-      const into = T.MathUtils.clamp((this.elapsed - 0.055) / 1.05, 0, 1)
+      if (car) {
+        const out = Math.min(1, this.elapsed / 0.72)
+        if (out < 1) this.pose(car, 9.2 * out ** 2)
+        else car.node.removeFromParent()
+      }
+      const delay = car ? 0.055 : 0
+      const into = T.MathUtils.clamp((this.elapsed - delay) / 1.05, 0, 1)
       // Both cars follow the same lane. The far end projects to the left,
       // so the approaching car must travel farther than the departing one.
       const remaining = (1 - into) ** 2
       const approach = (-8.8 * remaining) / (1 - 0.75 * remaining)
-      if (out < 1) this.pose(car, 9.2 * out ** 2)
-      else car.node.removeFromParent()
       this.pose(this.incoming, approach, into > 0.4 && into < 0.97)
       if (into === 1) {
         this.current = this.incoming
