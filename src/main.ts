@@ -32,6 +32,7 @@ type Settings = Look & { mute: boolean; music: number; fx: number; song: number 
 const cars = {
   fluence: { name: 'Renault Fluence', credits: 'renault_fluence.txt' },
   palio: { name: 'Fiat Palio Fire', credits: null },
+  palioMordeFronha: { name: 'Fiat Palio Morde Fronha', credits: null },
   argo: { name: 'Fiat Argo', credits: 'fiat_argo.txt' },
   hb20: { name: 'Hyundai HB20', credits: 'hyundai_hb20.txt' },
   golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
