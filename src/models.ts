@@ -11,6 +11,26 @@ export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D
   t.anisotropy = 4
   return t
 }
+type Brush = CanvasRenderingContext2D
+
+export function gradient(c: Brush, x: number, y: number, x2: number, y2: number, colors: string[]) {
+  const g = c.createLinearGradient(x, y, x2, y2)
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color))
+  c.fillStyle = g
+}
+
+export function halo(c: Brush, x: number, y: number, w: number, h: number, color: string) {
+  c.save()
+  c.translate(x, y)
+  c.scale(w, h)
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+  g.addColorStop(0, color)
+  g.addColorStop(1, color.slice(0, 7) + '00')
+  c.fillStyle = g
+  c.fillRect(-1, -1, 2, 2)
+  c.restore()
+}
+
 export const flat = (color: T.ColorRepresentation) =>
   new T.MeshBasicMaterial({ color, side: T.DoubleSide })
 export const matte = (color: T.ColorRepresentation) =>

@@ -1,3 +1,4 @@
+import type { Display } from './display'
 import { argo, fluence, hb20, palio } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
@@ -18,7 +19,6 @@ export type Look = {
 
 const skyline = new T.TextureLoader().load('/images/rio.png')
 export class World {
-  private renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
   private sky = skyline
@@ -34,6 +34,10 @@ export class World {
   private impact = 0
   private ambient = new T.HemisphereLight(0xffeaff, 0x9c72ae, 1.64)
   private garage = new T.Group()
+  private garageIntro = 0
+  enterGarage() {
+    this.garageIntro = 1
+  }
   private highway = new T.Group()
   private scenery = new T.Group()
   private signs = Array.from({ length: 4 }, (_, i) => gantry(i))
@@ -44,11 +48,8 @@ export class World {
   private dark = 0
   private fov = 58
   private roll = 0
-  private width = 0
-  private height = 0
-  private ratio = 0
   private lastTile = -1
-  constructor() {
+  constructor(private display: Display) {
     this.sky.colorSpace = T.SRGBColorSpace
     const env = this.sky.clone()
     env.mapping = T.EquirectangularReflectionMapping
@@ -104,23 +105,6 @@ export class World {
     for (let i = -16; i <= 16; i += 2) box(this.garage, rail, 0.105, 0.77, 0.105, i, 0.38, -12)
     const lines = new T.MeshBasicMaterial({ color: 0xc69cc1, transparent: true, opacity: 0.52 })
     for (const x of [-2.5, 2.5]) plane(this.garage, lines, 0.094, 19, x, 0.01, 0, true)
-    document.querySelector('#world')!.appendChild(this.renderer.domElement)
-  }
-  private resize(settings: Look) {
-    const w = innerWidth,
-      h = innerHeight
-    const ratio = Math.min(
-      devicePixelRatio,
-      [1, 1.5, 2][settings.quality],
-      Math.sqrt([1.1e6, 2.2e6, 4.1e6][settings.quality] / (w * h)),
-    )
-    if (w === this.width && h === this.height && ratio === this.ratio) return
-    this.width = w
-    this.height = h
-    this.ratio = ratio
-    this.renderer.setPixelRatio(ratio)
-    this.renderer.setSize(w, h)
-    this.camera.aspect = w / h
   }
   private place(o: T.Object3D, d: number, s: number, tangent: number) {
     o.matrixAutoUpdate = false
@@ -189,8 +173,8 @@ export class World {
     })
   }
   render(r: Race, settings: Look, dt: number, garage = false, angle = 0) {
-    this.resize(settings)
     const { camera, sky, players } = this
+    camera.aspect = innerWidth / innerHeight
     const player = players[settings.car]
     for (const id in players) players[id as CarId].node.visible = id === settings.car
     player.drive(
@@ -218,7 +202,8 @@ export class World {
         1.76,
         portrait ? Math.max(9, 6.68 / camera.aspect) : Math.max(7.75, 11.65 / camera.aspect),
       )
-      camera.fov = portrait ? 46 : 39
+      this.garageIntro = settings.reduced ? 0 : Math.max(0, this.garageIntro - dt / 0.65)
+      camera.fov = (portrait ? 46 : 39) + 6 * this.garageIntro ** 3
       camera.lookAt(0, 0.67, 0)
       camera.updateProjectionMatrix()
       camera.setViewOffset(
@@ -271,7 +256,7 @@ export class World {
       camera.updateProjectionMatrix()
       sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
     }
-    this.renderer.render(this.scene, camera)
+    this.display.draw(this.scene, camera, settings.quality)
   }
   reset() {
     for (const o of this.traffic.values()) this.highway.remove(o)
