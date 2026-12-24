@@ -18,7 +18,7 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 ## Garagem
 
-Em **Garagem → Carro**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire 2008 5P Celebration, o Fiat Argo HGT e o Hyundai HB20 2015. O Fluence e o Palio são prata, o Argo é preto e o HB20 é branco com teto preto. O navegador salva o carro selecionado. Os quatro têm a mesma dirigibilidade e as mesmas regras de colisão.
+Em **Garagem → Carro**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire 2008 5P Celebration, o Fiat Argo HGT, o Hyundai HB20 2015 e o VW Golf Reels. O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. O navegador salva o carro selecionado. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
 
 ### Modelo 3D do Fluence
 
@@ -43,6 +43,14 @@ O jogo carrega `public/models/hyundai_hb20.glb` ao selecionar o Hyundai HB20 201
 A conversão aplica a carroceria branca e o teto preto. As placas CALIX são montadas no jogo. O arquivo original não tem ponteira de escape. Para posicionar o nitro, o jogo acrescenta uma saída discreta sob o lado direito do para-choque traseiro.
 
 Modelo [Hyundai HB20](https://sketchfab.com/3d-models/hyundai-hb20-30ae986eac7b4e7d8d4980d41c189735) de [Nieve5677](https://sketchfab.com/niev), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/hyundai_hb20.txt`.
+
+### Modelo 3D do VW Golf Reels
+
+O Golf R32 Mk4 de 2002 tem teto inteiriço, sem teto solar. Traz a inscrição vertical 「夜の走り屋」 junto à coluna direita do para-brisa, do lado do passageiro. A textura acompanha a curvatura do vidro e fica incorporada ao GLB, sem depender das fontes instaladas no aparelho. A grade dianteira mantém apenas o emblema VW. O jogo adiciona a inscrição GOLF à tampa do porta-malas, as placas CALIX e o nitro na única saída de escape, à esquerda.
+
+Para gerar `public/models/vw_golf.glb`, execute `npm run convert:golf` com o original `vw_golf.glb` na raiz e a textura `scripts/golf-glass.png`. A conversão ajusta escala e orientação, separa as quatro rodas, simplifica as malhas, aplica a pintura prata, integra o antigo painel do teto solar à carroceria, remove as inscrições R32, fecha o recorte do escape direito e calcula o sombreamento dos vértices.
+
+Modelo [2002 Volkswagen Golf R32 Mk4](https://sketchfab.com/3d-models/2002-volkswagen-golf-r32-mk4-57fa4f06ba3e4eb09572796a4d76f546) de [Ddiaz Design](https://sketchfab.com/ddiaz-design). O original e a adaptação do Golf estão sob a licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Atribuição-NãoComercial-CompartilhaIgual). Os créditos estão disponíveis na garagem e em `public/models/vw_golf.txt`.
 
 ## Controles
 
@@ -91,4 +99,4 @@ Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes ab
 - `npm run test:browser` inicia um servidor temporário, testa a interface em Chromium e encerra o servidor. Em uma máquina nova, instale o navegador de teste com `npx playwright install chromium`.
 - `npm run build` verifica o TypeScript e cria a versão estática em `dist/`. Sirva a pasta na raiz de um site ou rode `npm run preview` para testar localmente. Abrir o HTML diretamente via file:// não inicia o jogo.
 
-O renderizador usa Three.js. A simulação roda em passos de 1/120 s e pode ser testada sem uma GPU. A arte da capa e do horizonte foi criada com ImageGen, os efeitos com Sound e os quatro carros da garagem foram adaptados dos modelos fornecidos. Os veículos do trânsito e cenários 3D são gerados pelo código. A gravação original não é carregada pelo jogo.
+O renderizador usa Three.js. A simulação roda em passos de 1/120 s e pode ser testada sem uma GPU. A arte da capa e do horizonte foi criada com ImageGen, os efeitos com Sound e os carros da garagem foram adaptados dos modelos fornecidos. Os veículos do trânsito e cenários 3D são gerados pelo código. A gravação original não é carregada pelo jogo.

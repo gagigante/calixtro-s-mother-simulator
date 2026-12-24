@@ -16,6 +16,8 @@ export async function convertCar({
   configure,
   changes,
   splitFinish,
+  editPart,
+  finishGeometry,
 }) {
   const io = new NodeIO()
   const source = (await io.read(file)).getRoot()
@@ -94,6 +96,7 @@ export async function convertCar({
         if (materials.get(key).getBaseColorTexture()) {
           geo.setAttribute('uv', new T.BufferAttribute(prim.getAttribute('TEXCOORD_0').getArray(), 2))
         }
+        editPart?.(geo, key, node.getName())
         if (!groups.has(name)) groups.set(name, new Map())
         const finishes = groups.get(name)
         if (!finishes.has(key)) finishes.set(key, [])
@@ -139,6 +142,7 @@ export async function convertCar({
       node.setTranslation(pivot.toArray())
     }
     for (const [key, [geo]] of parts) {
+      finishGeometry?.(geo, materials.get(key), doc)
       geo.translate(-pivot.x, -pivot.y, -pivot.z)
       const prim = doc
         .createPrimitive()
