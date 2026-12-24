@@ -110,7 +110,7 @@ export const plate = new T.MeshBasicMaterial({
     c.fillText('CALIX', 128, 79)
   }),
 })
-export const paints = [
+export const trafficPaints = [
   '#ed1232',
   '#1963ef',
   '#e8eaf3',
@@ -118,20 +118,7 @@ export const paints = [
   '#7728bf',
   '#09c89e',
   '#282436',
-  '#b9bdc3',
 ]
-export const colors = [
-  'Vermelho Calix',
-  'Azul elétrico',
-  'Branco pérola',
-  'Ouro',
-  'Ultravioleta',
-  'Verde turbo',
-  'Grafite',
-  'Prata',
-]
-export const neons = ['#b037ff', '#00dfff', '#ff0a43', '#98ff47', '#000000']
-export const neonNames = ['Violeta', 'Ciano', 'Rosa', 'Lima', 'Desligado']
 // Horizontal chamfered sections: height, half-width, nose, tail, corner radius.
 function shell(p: T.Group, mat: T.Material, sections: number[][]) {
   const pos: number[] = [],

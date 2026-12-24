@@ -393,13 +393,6 @@ h1 {
   gap: 0.45em;
   font-size: 0.73em;
 }
-.swatch {
-  width: 0.9em;
-  height: 0.9em;
-  display: inline-block;
-  border: 2px solid white;
-  transform: skew(-9deg);
-}
 .choice .square:hover {
   color: #0b0c24;
 }

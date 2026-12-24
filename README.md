@@ -8,11 +8,11 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Garagem
 
-Em **Garagem → Carro**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire 2008 5P Celebration, o Fiat Argo HGT e o Hyundai HB20 2015. O Palio começa em Prata. O Argo e o HB20 começam em Azul elétrico. Esses três carros começam sem neon e sem aerofólio esportivo. O navegador salva o carro selecionado e a pintura, o neon e o aerofólio de cada modelo. Os quatro têm a mesma dirigibilidade e as mesmas regras de colisão.
+Em **Garagem → Carro**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire 2008 5P Celebration, o Fiat Argo HGT e o Hyundai HB20 2015. O Fluence e o Palio são prata, o Argo é preto e o HB20 é branco com teto preto. O navegador salva o carro selecionado. Os quatro têm a mesma dirigibilidade e as mesmas regras de colisão.
 
 ### Modelo 3D do Fluence
 
-O Renault Fluence substitui o Calix GT 34 e herda a pintura, o neon e o aerofólio salvos para ele. O jogo carrega a versão otimizada em `public/models/renault_fluence.glb`. Para gerá-la novamente a partir de `renault_fluence.glb` na raiz, execute `npm run convert:fluence`. O conversor ajusta a orientação e a escala, separa as rodas, simplifica as malhas, prepara os materiais e calcula o sombreamento dos vértices. A placa, o aerofólio e os efeitos de luz são aplicados no jogo.
+O Renault Fluence substitui o Calix GT 34. O jogo carrega a versão otimizada em `public/models/renault_fluence.glb`. Para gerá-la novamente a partir de `renault_fluence.glb` na raiz, execute `npm run convert:fluence`. O conversor ajusta a orientação e a escala, separa as rodas, simplifica as malhas, prepara os materiais e calcula o sombreamento dos vértices. As placas e os efeitos de luz são aplicados no jogo.
 
 Modelo [Renault Fluence](https://sketchfab.com/3d-models/renault-fluence-473adbb15922457bb9fa247bc89c4cb9) de [Nieve5677](https://sketchfab.com/iori308408), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos acompanham o modelo na pasta `public/models` e estão disponíveis na garagem.
 
@@ -22,7 +22,7 @@ O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` ao s
 
 ### Modelo 3D do Argo
 
-O jogo carrega `public/models/fiat_argo.glb` ao selecionar o Argo. Para gerar essa versão a partir de `fiat_argo.glb` na raiz, execute `npm run convert:argo`. A conversão ajusta a escala e a orientação, separa as quatro rodas, simplifica as malhas e mantém as texturas dos pneus e dos refletores. O aerofólio esportivo opcional fica acima do defletor original do HGT.
+O jogo carrega `public/models/fiat_argo.glb` ao selecionar o Argo. Para gerar essa versão a partir de `fiat_argo.glb` na raiz, execute `npm run convert:argo`. A conversão ajusta a escala e a orientação, separa as quatro rodas, simplifica as malhas e mantém as texturas dos pneus e dos refletores. O modelo mantém o defletor de fábrica do HGT.
 
 Modelo [FIAT Argo](https://sketchfab.com/3d-models/fiat-argo-5fd176af97884d1eabdce909f9a854ed) de [wjmatos](https://sketchfab.com/wjmatos), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/fiat_argo.txt`.
 
@@ -30,7 +30,7 @@ Modelo [FIAT Argo](https://sketchfab.com/3d-models/fiat-argo-5fd176af97884d1eabd
 
 O jogo carrega `public/models/hyundai_hb20.glb` ao selecionar o Hyundai HB20 2015. Para recriar o modelo, coloque o original `hyundai_hb20.glb` na raiz e execute `npm run convert:hb20`. O conversor descarta as peças de outros veículos, centraliza e orienta o hatch, separa as rodas com seus cubos e parafusos, simplifica as malhas e calcula o sombreamento dos vértices. Também separa os vidros dos faróis e os refletores das luzes de freio.
 
-As placas CALIX e o aerofólio opcional são montados no jogo. O arquivo original não tem ponteira de escape. Para posicionar o nitro, o jogo acrescenta uma saída discreta sob o lado direito do para-choque traseiro.
+A conversão aplica a carroceria branca e o teto preto. As placas CALIX são montadas no jogo. O arquivo original não tem ponteira de escape. Para posicionar o nitro, o jogo acrescenta uma saída discreta sob o lado direito do para-choque traseiro.
 
 Modelo [Hyundai HB20](https://sketchfab.com/3d-models/hyundai-hb20-30ae986eac7b4e7d8d4980d41c189735) de [Nieve5677](https://sketchfab.com/niev), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/hyundai_hb20.txt`.
 

@@ -37,7 +37,7 @@ const names = {
 }
 
 function configure(material, withTexture) {
-  material('paint', 0x1963ef, 0.49, 0.2)
+  material('paint', 0x151515, 0.18, 0.2)
   material('chrome', 0xececf5, 0.74, 0.17)
   material('tail', 0x9e0015, 0.18, 0.16, 0.85).setEmissiveFactor([0.22, 0.001, 0.005])
   material('lens', 0xcad9ef, 0.18, 0.12, 0.17)

@@ -21,7 +21,8 @@ const names = {
 }
 
 function configure(material) {
-  material('paint', 0x1963ef, 0.49, 0.2)
+  material('paint', 0xf7f7f7, 0.28, 0.24)
+  material('roof', 0x141414, 0.18, 0.22)
   material('mirror', 0xc6d7f4, 0.88, 0.08)
   material('interior', 0x35323d, 0, 0.81)
   material('chrome', 0xf5f7ff, 0.77, 0.18)
@@ -37,6 +38,31 @@ function configure(material) {
   material('tail', 0x980016, 0.18, 0.16, 0.86).setEmissiveFactor([0.21, 0.001, 0.005])
 }
 
+function splitFinish(finish, position, indices) {
+  if (finish !== 'paint') return
+  // The roof skin is a separate indexed island that contains the highest painted vertex.
+  let peak = 0
+  for (let i = 1; i < position.count; i++) {
+    if (position.getY(i) > position.getY(peak)) peak = i
+  }
+  const roof = new Set([peak])
+  let previousSize = 0
+  while (roof.size !== previousSize) {
+    previousSize = roof.size
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i],
+        b = indices[i + 1],
+        c = indices[i + 2]
+      if (roof.has(a) || roof.has(b) || roof.has(c)) {
+        roof.add(a)
+        roof.add(b)
+        roof.add(c)
+      }
+    }
+  }
+  return (index) => (roof.has(index) ? 'roof' : 'paint')
+}
+
 function groupFor(key, x, y, z) {
   // Only the wheel centres and lug nuts share chrome with the badges.
   if (key === 'rim' || key === 'tire' || (key === 'chrome' && Math.abs(x) > 0.75 && y < 0.4))
@@ -48,15 +74,17 @@ await convertCar({
   file: 'hyundai_hb20.glb',
   title: 'Hyundai HB20 2015',
   changes:
-    'Reoriented and centred, removed unrelated geometry, separated wheels, simplified meshes, adapted materials and baked vertex occlusion.',
+    'Reoriented and centred, removed unrelated geometry, separated wheels, simplified meshes, applied white paint with a black roof and baked vertex occlusion.',
   axes,
   // Drop the unrelated Civic tires and four isolated triangles outside the car.
   finishes: (name) =>
     name.startsWith('00_-_HB20_-_2015_-') ? names[name.replace(/^00_-_HB20_-_2015_-_?/, '')] : null,
   groupFor,
+  splitFinish,
   configure,
   ratios: {
     paint: 1,
+    roof: 1,
     black: 0.78,
     glass: 1,
     lens: 0.85,

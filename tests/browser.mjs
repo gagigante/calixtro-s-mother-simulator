@@ -23,9 +23,10 @@ try {
   await screen('home')
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')))
   assert.equal((await settings()).car, 'fluence')
-  // Both customized profiles should survive the replacement of the GT 34.
+  // Legacy saves retain their other preferences and discard obsolete vehicle styles.
   const previous = {
     car: 'gt34',
+    quality: 2,
     styles: { gt34: { paint: 5, neon: 3, wing: false }, palio: { paint: 1, neon: 1, wing: true } },
   }
   await page.evaluate((value) => localStorage.setItem('calix.settings', JSON.stringify(value)), previous)
@@ -33,12 +34,8 @@ try {
   await screen('home')
   const migrated = await settings()
   assert.equal(migrated.car, 'fluence')
-  assert.deepEqual(migrated.styles, {
-    fluence: previous.styles.gt34,
-    palio: previous.styles.palio,
-    argo: { paint: 1, neon: 4, wing: false },
-    hb20: { paint: 1, neon: 4, wing: false },
-  })
+  assert.equal(migrated.quality, 2)
+  assert.equal('styles' in migrated, false)
   // Simulate a save made before a second car was available.
   await page.evaluate(() =>
     localStorage.setItem('calix.settings', JSON.stringify({ paint: 0, neon: 2, wing: true })),
@@ -69,25 +66,23 @@ try {
   await page.waitForSelector('body:not(.loading-car)')
   const garageValue = (key) => page.locator('[data-action="' + key + '"] b').textContent()
   assert.equal(await garageValue('car'), 'Renault Fluence')
-  assert.equal(await garageValue('neon'), 'Rosa')
-  await click('paint+')
-  await click('wing-')
+  assert.deepEqual(
+    await page
+      .locator('.panel .choice')
+      .evaluateAll((choices) => choices.map((choice) => choice.dataset.action)),
+    ['car'],
+  )
+  const legacySettings = await settings()
+  for (const key of ['paint', 'neon', 'wing']) assert.equal(key in legacySettings, false)
   const model = page.waitForResponse((r) => r.url().endsWith('/models/palio.glb'))
   await click('car+')
   assert.equal((await model).status(), 200)
   await page.waitForSelector('body:not(.loading-car)')
   assert.equal(await garageValue('car'), 'Fiat Palio Fire')
-  assert.equal(await garageValue('paint'), 'Prata')
-  assert.equal(await garageValue('neon'), 'Desligado')
-  await click('wing+')
-  await click('neon+')
   await click('car-')
-  assert.equal(await garageValue('paint'), 'Azul elétrico')
-  assert.equal(await garageValue('wing'), 'Sem asa')
+  assert.equal(await garageValue('car'), 'Renault Fluence')
   await press('ArrowRight')
   assert.equal(await garageValue('car'), 'Fiat Palio Fire')
-  assert.equal(await garageValue('wing'), 'Esportivo')
-  assert.equal(await garageValue('neon'), 'Violeta')
   await press('Escape')
   await screen('home')
   await press('ArrowUp')
@@ -121,12 +116,8 @@ try {
   await page.reload()
   await screen('home')
   const prefs = await settings()
-  assert.deepEqual(
-    [prefs.styles.fluence.paint, prefs.styles.fluence.wing, prefs.camera, prefs.song],
-    [1, false, 1, 2],
-  )
+  assert.deepEqual([prefs.camera, prefs.song], [1, 2])
   assert.equal(prefs.car, 'palio')
-  assert.deepEqual(prefs.styles.palio, { paint: 7, neon: 0, wing: true })
   await click('records')
   assert.equal(await page.locator('.board div').count(), 1)
   await press('Escape')
@@ -139,43 +130,24 @@ try {
   assert.equal((await argo).status(), 200)
   await page.waitForSelector('body:not(.loading-car)')
   assert.equal(await garageValue('car'), 'Fiat Argo')
-  assert.equal(await garageValue('paint'), 'Azul elétrico')
-  assert.equal(await garageValue('neon'), 'Desligado')
-  assert.equal(await garageValue('wing'), 'Sem asa')
   assert.equal(await page.locator('.sub a').getAttribute('href'), '/models/fiat_argo.txt')
-  await click('paint+')
-  await click('wing+')
-  await click('neon-')
   const hb20 = page.waitForResponse((r) => r.url().endsWith('/models/hyundai_hb20.glb'))
   await click('car+')
   assert.equal((await hb20).status(), 200)
   await page.waitForSelector('body:not(.loading-car)')
   assert.equal(await garageValue('car'), 'Hyundai HB20')
-  assert.equal(await garageValue('paint'), 'Azul elétrico')
-  assert.equal(await garageValue('neon'), 'Desligado')
-  assert.equal(await garageValue('wing'), 'Sem asa')
   assert.equal(await page.locator('.sub a').getAttribute('href'), '/models/hyundai_hb20.txt')
-  await click('paint-')
-  await click('neon+')
-  await click('wing+')
   await click('car+')
   await page.waitForSelector('body:not(.loading-car)')
   assert.equal(await garageValue('car'), 'Renault Fluence')
   await press('ArrowLeft')
   assert.equal(await garageValue('car'), 'Hyundai HB20')
-  assert.equal(await garageValue('paint'), 'Vermelho Calix')
-  assert.equal(await garageValue('neon'), 'Violeta')
-  assert.equal(await garageValue('wing'), 'Esportivo')
   await press('ArrowLeft')
   assert.equal(await garageValue('car'), 'Fiat Argo')
   await page.reload()
   await screen('home')
   const updated = await settings()
   assert.equal(updated.car, 'argo')
-  assert.deepEqual(updated.styles.hb20, { paint: 0, neon: 0, wing: true })
-  assert.deepEqual(updated.styles.argo, { paint: 2, neon: 3, wing: true })
-  assert.deepEqual(updated.styles.palio, prefs.styles.palio)
-  assert.deepEqual(updated.styles.fluence, prefs.styles.fluence)
   await click('songs')
   await click('start0')
   await screen('race')
@@ -201,7 +173,6 @@ try {
   await page.reload()
   await screen('home')
   assert.equal((await settings()).car, 'hb20')
-  assert.deepEqual((await settings()).styles, updated.styles)
   await click('songs')
   const startModel = page.waitForResponse((r) => r.url().endsWith('/models/hyundai_hb20.glb'))
   await click('start0')

@@ -2,9 +2,7 @@ import './style.css'
 import { logo, icon, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { AudioDeck, songs } from './audio'
-import { World, type Look, type CarStyle } from './world'
-import { colors, paints, neons, neonNames } from './models'
-
+import { World, type Look } from './world'
 type Screen =
   | 'home'
   | 'songs'
@@ -36,12 +34,6 @@ const carOrder = Object.keys(cars) as Look['car'][]
 const garageAngle = -2.32
 const defaults: Settings = {
   car: 'fluence',
-  styles: {
-    fluence: { paint: 0, neon: 0, wing: true },
-    palio: { paint: paints.indexOf('#b9bdc3'), neon: neons.indexOf('#000000'), wing: false },
-    argo: { paint: paints.indexOf('#1963ef'), neon: neons.indexOf('#000000'), wing: false },
-    hb20: { paint: paints.indexOf('#1963ef'), neon: neons.indexOf('#000000'), wing: false },
-  },
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   quality: 1,
   camera: 0,
@@ -57,27 +49,16 @@ function load<T>(key: string, initial: T): T {
     return initial
   }
 }
-// Import the original single-car settings and later saves with a separate GT 34 profile.
-type StoredSettings = Partial<Omit<Settings, 'car' | 'styles'> & CarStyle> & {
-  car?: Look['car'] | 'gt34'
-  styles?: Partial<Record<Look['car'] | 'gt34', CarStyle>>
-}
-const { paint, neon, wing, car, styles, ...saved } = load<StoredSettings>('settings', {})
+const saved = load<Partial<Settings>>('settings', {})
 const options: Settings = {
-  ...defaults,
-  ...saved,
-  car: carOrder.find((id) => id === car) ?? defaults.car,
-  styles: {
-    fluence: styles?.fluence ??
-      styles?.gt34 ?? {
-        paint: paint ?? defaults.styles.fluence.paint,
-        neon: neon ?? defaults.styles.fluence.neon,
-        wing: wing ?? defaults.styles.fluence.wing,
-      },
-    palio: styles?.palio ?? defaults.styles.palio,
-    argo: styles?.argo ?? defaults.styles.argo,
-    hb20: styles?.hb20 ?? defaults.styles.hb20,
-  },
+  car: carOrder.find((id) => id === saved.car) ?? defaults.car,
+  reduced: saved.reduced ?? defaults.reduced,
+  quality: saved.quality ?? defaults.quality,
+  camera: saved.camera ?? defaults.camera,
+  mute: saved.mute ?? defaults.mute,
+  music: saved.music ?? defaults.music,
+  fx: saved.fx ?? defaults.fx,
+  song: saved.song ?? defaults.song,
 }
 let records = load<Result[]>('records', [])
 const audio = new AudioDeck()
@@ -140,9 +121,6 @@ function radio() {
 function panel(title: string, body: string, kicker = '', foot = '') {
   return `<div class="panel"><header>${button('back', 'Voltar', 'ArrowLeft')}<div>${kicker ? '<small>' + kicker + '</small>' : ''}<h1>${title}</h1></div></header>${body}${foot}</div><footer>${hints()}</footer>`
 }
-function swatch(c: string) {
-  return '<i class="swatch" style="background:' + c + '"></i>'
-}
 function choice(cmd: string, label: string, value: string) {
   return `<div class="row choice" data-action="${cmd}" tabindex="0" role="group"><span>${label}</span><div>${button(cmd + '-', 'Anterior', 'ChevronLeft')}<b>${value}</b>${button(cmd + '+', 'Próximo', 'ChevronRight')}</div></div>`
 }
@@ -163,7 +141,6 @@ function help() {
 }
 function screen() {
   const model = cars[options.car]
-  const style = options.styles[options.car]
   switch (view) {
     case 'home':
       return `<section class="home">${logo}<nav>${row('songs', 'Iniciar corrida', 'Flag')}${row('garage', 'Garagem', 'CarFront')}${row('records', 'Recordes', 'Trophy')}${row('options', 'Opções', 'Settings')}</nav></section><footer>${hints(true)}${radio()}</footer>`
@@ -180,11 +157,7 @@ function screen() {
     case 'garage':
       return panel(
         'Garagem',
-        choice('car', 'Carro', model.name) +
-          choice('paint', 'Pintura', swatch(paints[style.paint]) + colors[style.paint]) +
-          choice('neon', 'Neon', swatch(neons[style.neon]) + neonNames[style.neon]) +
-          choice('wing', 'Aerofólio', style.wing ? 'Esportivo' : 'Sem asa') +
-          row('songs', 'Iniciar corrida', 'Flag'),
+        choice('car', 'Carro', model.name) + row('songs', 'Iniciar corrida', 'Flag'),
         model.edition,
         `<p class="sub">Arraste o carro para girar${model.credits ? ` · <a href="/models/${model.credits}" target="_blank" rel="noopener">Créditos 3D</a>` : ''}</p>`,
       )
@@ -298,20 +271,10 @@ function back() {
 }
 function change(cmd: string, delta: number) {
   const cycle = (v: number, n: number) => (v + n + delta) % n
-  const style = options.styles[options.car]
   switch (cmd) {
     case 'car':
       options.car = carOrder[cycle(carOrder.indexOf(options.car), carOrder.length)]
       rotation = garageAngle
-      break
-    case 'paint':
-      style.paint = cycle(style.paint, paints.length)
-      break
-    case 'neon':
-      style.neon = cycle(style.neon, neons.length)
-      break
-    case 'wing':
-      style.wing = !style.wing
       break
     case 'camera':
       options.camera = cycle(options.camera, 2)

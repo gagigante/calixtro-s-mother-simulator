@@ -1,22 +1,16 @@
 import { argo, fluence, hb20, palio } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
-import { box, flat, vehicle, paints, neons, glow, plane, texture } from './models'
+import { box, flat, vehicle, trafficPaints, glow, plane, texture } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
-export type CarStyle = {
-  paint: number
-  neon: number
-  wing: boolean
-}
 function createPlayers() {
   return { fluence: fluence(), palio: palio(), argo: argo(), hb20: hb20() }
 }
 type CarId = keyof ReturnType<typeof createPlayers>
 export type Look = {
   car: CarId
-  styles: Record<CarId, CarStyle>
   reduced: boolean
   quality: number
   camera: number
@@ -66,7 +60,7 @@ export class World {
     this.scene.background = this.sky
     this.scene.fog = this.fog
     for (let j = 0; j < 7; j++)
-      for (let k = 0; k < 3; k++) this.templates.push(vehicle(env, k, paints[j]))
+      for (let k = 0; k < 3; k++) this.templates.push(vehicle(env, k, trafficPaints[j]))
     const sun = new T.DirectionalLight(0xffb278, 2.3)
     sun.position.set(6, 4, -8)
     const rim = new T.DirectionalLight(0xa2baff, 1.6)
@@ -198,7 +192,6 @@ export class World {
     this.resize(settings)
     const { camera, sky, players } = this
     const player = players[settings.car]
-    const style = settings.styles[settings.car]
     for (const id in players) players[id as CarId].node.visible = id === settings.car
     player.drive(
       garage ? 0 : r.s,
@@ -207,9 +200,6 @@ export class World {
     )
     this.highway.visible = !garage
     this.garage.visible = garage
-    player.wing.visible = style.wing
-    player.finish.color.set(paints[style.paint])
-    player.neon.color.set(neons[style.neon])
     player.flare.opacity = garage || !r.boosting ? 0 : 0.8 + 0.2 * Math.random()
     player.lamps.opacity = !garage && r.braking ? 1.95 : 0.76
     const portrait = camera.aspect < 1

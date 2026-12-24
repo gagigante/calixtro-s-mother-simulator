@@ -3,7 +3,7 @@ import * as T from 'three'
 import { convertCar } from './convert-car.mjs'
 
 function configure(material) {
-  material('paint', 0xed1232, 0.49, 0.2)
+  material('paint', 0xb9bdc3, 0.49, 0.2)
   material('black', 0x191820, 0.07, 0.58)
   material('brakedisk', 0x79777a, 0.54, 0.46)
   material('chrome', 0xf5f7ff, 0.77, 0.18)

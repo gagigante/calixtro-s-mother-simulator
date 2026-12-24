@@ -6,7 +6,17 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { bakeOcclusion } from './occlusion.mjs'
 
 // Convert a Sketchfab GLB into the five rigid groups used by playerCar.
-export async function convertCar({ file, title, axes, finishes, groupFor, ratios, configure, changes }) {
+export async function convertCar({
+  file,
+  title,
+  axes,
+  finishes,
+  groupFor,
+  ratios,
+  configure,
+  changes,
+  splitFinish,
+}) {
   const io = new NodeIO()
   const source = (await io.read(file)).getRoot()
   const doc = new Document()
@@ -57,6 +67,7 @@ export async function convertCar({ file, title, axes, finishes, groupFor, ratios
         3,
       ).applyNormalMatrix(new T.Matrix3().getNormalMatrix(matrix))
       const indices = prim.getIndices().getArray()
+      const classify = splitFinish?.(finish, position, indices)
       const parts = new Map()
       for (let i = 0; i < indices.length; i += 3) {
         const a = indices[i],
@@ -66,7 +77,7 @@ export async function convertCar({ file, title, axes, finishes, groupFor, ratios
           y = position.getY(a),
           z = position.getZ(a)
         // Some source materials cover distinct surfaces, e.g. windows and headlight lenses.
-        const key = typeof finish === 'function' ? finish(x, y, z) : finish
+        const key = classify ? classify(a) : typeof finish === 'function' ? finish(x, y, z) : finish
         const name = groupFor(key, x, y, z)
         const id = name + ':' + key
         if (!parts.has(id)) {
