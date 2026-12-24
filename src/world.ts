@@ -26,6 +26,12 @@ export class World {
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)
   private players = createPlayers()
+  previewCar(car: Look['car']) {
+    return this.players[car]
+  }
+  leaveWorkshop() {
+    for (const { node } of Object.values(this.players)) this.scene.add(node)
+  }
   prepare(car: Look['car']) {
     return this.players[car].prepare()
   }

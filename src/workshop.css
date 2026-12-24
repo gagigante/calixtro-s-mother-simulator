@@ -1,0 +1,153 @@
+body.experiment[data-screen='garage'] {
+  --gold: #ffc350;
+  --cyan: var(--gold);
+  --pink: var(--gold);
+}
+body.experiment[data-screen='garage'] #shade {
+  background:
+    radial-gradient(ellipse, transparent 54%, #070a151a 78%, #03061168),
+    linear-gradient(180deg, #04071063, transparent 17% 72%, #0508139c 88%, #050711de);
+}
+body.experiment[data-screen='garage'] #world canvas {
+  visibility: visible;
+  animation: none;
+}
+body.experiment[data-screen='garage'].loading-car #world::after {
+  inset: 74% 0 auto;
+  font-size: clamp(15px, 2.2vh, 26px);
+  text-shadow: 0 2px 4px black;
+  animation: reveal 0.12s 0.35s backwards;
+}
+.workshop {
+  position: absolute;
+  inset: 0;
+}
+.workshop header {
+  position: absolute;
+  left: 3.4vw;
+  top: max(4.8vh, env(safe-area-inset-top));
+  gap: min(2vw, 3vh);
+}
+.workshop h1 {
+  font:
+    400 min(3.7vw, 3.7vh)/1 'Russo One',
+    sans-serif;
+  transform: skew(-9deg);
+  letter-spacing: 0.04em;
+}
+.workshop .garage-name {
+  font-size: max(10px, 0.56em);
+}
+.workshop h1::after {
+  content: '';
+  display: inline-block;
+  margin-left: 0.35em;
+  width: 1em;
+  height: 0.73em;
+  background: repeating-linear-gradient(100deg, var(--gold) 0 21%, transparent 22% 32%);
+}
+.workshop .choice {
+  position: absolute;
+  bottom: 6.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(43vw, 73vh);
+  padding: 0;
+  height: auto;
+  text-align: center;
+}
+.workshop .choice > b {
+  margin: 0;
+  letter-spacing: -0.01em;
+  font: 800 italic min(3.7vw, 6.1vh)/1 var(--motor);
+  text-shadow:
+    0 0.07em 0 #080c15,
+    0 0 0.55em #070a15;
+}
+.workshop .choice .square {
+  color: #ffbd42;
+  font-size: clamp(32px, 6vh, 72px);
+  width: 1.2em;
+  transform: none;
+  filter: drop-shadow(0 3px 3px #0009);
+}
+.workshop .choice .square:hover {
+  color: white;
+}
+.workshop .choice svg {
+  transform: none;
+  stroke-width: 3;
+}
+.workshop .launch {
+  position: absolute;
+  bottom: 6.7%;
+  right: 3.4vw;
+  padding: 0 1.1em;
+  justify-content: center;
+  width: auto;
+  gap: 0.5em;
+  background: #fdb735;
+  color: #11151e;
+  transform: skew(-9deg);
+  height: 2.4em;
+  font-size: clamp(12px, min(2vw, 3.1vh), 42px);
+  text-shadow: none;
+  box-shadow:
+    0 0.14em #98611b,
+    0 4px 16px #0004;
+}
+.workshop .launch.active,
+.workshop .launch:hover {
+  background: #fff2d1;
+}
+.workshop .credits {
+  position: absolute;
+  bottom: 7%;
+  left: 3.4vw;
+  padding: 0.5em 0;
+  font-size: clamp(11px, min(1.3vw, 1.8vh), 21px);
+  color: #e6e6ef;
+  letter-spacing: 0.08em;
+  text-underline-offset: 0.25em;
+}
+@media (max-aspect-ratio: 11/10), (max-width: 500px) {
+  .workshop header {
+    top: 1.5vh;
+  }
+  .workshop h1 {
+    font-size: min(5.6vw, 4vh);
+  }
+  .workshop h1::after {
+    display: none;
+  }
+  .workshop .garage-name {
+    display: block;
+    margin-top: 0.22em;
+    color: var(--gold);
+  }
+  .workshop .choice {
+    bottom: calc(7% + max(10vh, 45px));
+    width: min(86vw, 55vh);
+  }
+  .workshop .choice > b {
+    font-size: min(7.6vw, 5vh);
+  }
+  .workshop .launch {
+    bottom: 7%;
+    right: 6vw;
+    font-size: min(4.6vw, 2.55vh);
+  }
+  .workshop .credits {
+    left: 6vw;
+    font-size: min(2.7vw, 1.6vh);
+  }
+}
+
+@media (pointer: coarse) {
+  .workshop header {
+    top: 1.5vh;
+  }
+  .workshop .launch {
+    min-height: 40px;
+  }
+}

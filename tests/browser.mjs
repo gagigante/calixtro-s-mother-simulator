@@ -61,7 +61,22 @@ try {
   assert.equal((await settings()).car, 'fluence')
   const title = page.locator('.home nav')
   const projection = () => title.evaluate((el) => el.style.transform)
+  const checkGarageTitle = async (label) => {
+    assert.equal(await label.textContent(), "Garagem (Valdecyr's custom)")
+    assert.ok(
+      await label.locator('.garage-name').evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        return (
+          rect.left >= 0 &&
+          rect.right <= innerWidth &&
+          parseFloat(getComputedStyle(el).fontSize) <
+            parseFloat(getComputedStyle(el.parentElement).fontSize)
+        )
+      }),
+    )
+  }
   const checkTitle = async () => {
+    await checkGarageTitle(title.locator('[data-action=garage]'))
     assert.equal(await page.locator('#ui').evaluate((el) => el.inert), false)
     assert.equal(await page.locator('#world canvas').count(), 1)
     assert.match(await projection(), /^matrix3d\(/)
@@ -146,6 +161,8 @@ try {
   await click('garage')
   assert.equal((await fluence).status(), 200)
   await page.waitForSelector('body:not(.loading-car)')
+  await checkGarageTitle(page.locator('h1'))
+  assert.equal(await page.locator('.panel header small').count(), 0)
   const garageValue = (key) => page.locator('[data-action="' + key + '"] b').textContent()
   assert.equal(await garageValue('car'), 'Renault Fluence')
   assert.deepEqual(
@@ -301,6 +318,52 @@ try {
     await page.waitForSelector('body:not(.loading-car)')
     assert.equal(await garageValue('car'), name)
   }
+  // In the local workshop, a pending model must not blank the existing scene.
+  await page.goto(server.resolvedUrls.local[0] + '?oficina')
+  const settled = 'body[data-screen=garage]:not(.loading-car):not(.switching)'
+  await page.waitForSelector(settled)
+  assert.equal(await garageValue('car'), 'VW Golf Reels')
+  await checkGarageTitle(page.locator('h1'))
+  assert.equal((await page.locator('[data-action=car]').textContent()).trim(), 'VW Golf Reels')
+  assert.doesNotMatch(await page.locator('.workshop').innerText(), /arraste/i)
+  const carArea = { x: 210, y: 155, width: 540, height: 250 }
+  const parked = await page.screenshot({ clip: carArea })
+  await page.mouse.move(320, 270)
+  await page.mouse.down()
+  await page.mouse.move(610, 270, { steps: 3 })
+  await page.mouse.up()
+  assert.deepEqual(await page.screenshot({ clip: carArea }), parked)
+  const pending = Promise.withResolvers()
+  await page.route(
+    '**/models/renault_fluence.glb',
+    async (route) => {
+      await pending.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await press('ArrowRight')
+  await page.waitForSelector('body.loading-car #world canvas')
+  pending.resolve()
+  await page.waitForSelector('body.switching')
+  await press('ArrowRight')
+  await press('ArrowRight')
+  await page.waitForSelector(settled)
+  assert.equal(await garageValue('car'), 'Fiat Argo')
+  assert.equal((await settings()).car, 'argo')
+  const previousCar = page.locator('[data-action="car-"]')
+  await previousCar.focus()
+  await press('Enter')
+  await page.waitForSelector('body.switching')
+  await page.waitForSelector(settled)
+  assert.ok(await previousCar.evaluate((button) => button === document.activeElement))
+  assert.equal(await garageValue('car'), 'Fiat Palio Fire')
+  assert.ok(await page.locator('.credits').isHidden())
+  await click('songs')
+  await click('start0')
+  await screen('race')
+  await page.waitForSelector('body:not(.loading-car) #hud')
+  assert.equal((await settings()).car, 'palio')
   await page.close()
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -332,6 +395,13 @@ try {
   assert.equal((await phoneGolf).status(), 200)
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'VW Golf Reels')
+  await phone.goto(server.resolvedUrls.local[0] + '?oficina')
+  await phone.waitForSelector('body.still[data-screen=garage]:not(.loading-car)')
+  const phoneFluence = phone.waitForResponse((r) => r.url().endsWith('/models/renault_fluence.glb'))
+  await phone.locator('[data-action="car+"]').tap()
+  assert.equal((await phoneFluence).status(), 200)
+  await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
+  assert.equal(await phone.locator('body.switching').count(), 0)
   await phone.close()
   assert.deepEqual(errors, [])
   console.log(

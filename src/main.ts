@@ -5,6 +5,10 @@ import { AudioDeck, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
 import { World, type Look } from './world'
+import { Workshop } from './workshop'
+
+const experiment = import.meta.env.DEV && new URLSearchParams(location.search).has('oficina')
+let workshop: Workshop | undefined
 type Screen =
   | 'home'
   | 'songs'
@@ -27,13 +31,14 @@ type Result = {
 }
 type Settings = Look & { mute: boolean; music: number; fx: number; song: number }
 const cars = {
-  fluence: { name: 'Renault Fluence', edition: '2010 • Sedã', credits: 'renault_fluence.txt' },
-  palio: { name: 'Fiat Palio Fire', edition: '2008 • 5P Celebration', credits: null },
-  argo: { name: 'Fiat Argo', edition: 'HGT • Hatch', credits: 'fiat_argo.txt' },
-  hb20: { name: 'Hyundai HB20', edition: '2015 • Hatch', credits: 'hyundai_hb20.txt' },
-  golf: { name: 'VW Golf Reels', edition: '2002 • R32 Mk4', credits: 'vw_golf.txt' },
-} satisfies Record<Look['car'], { name: string; edition: string; credits: string | null }>
+  fluence: { name: 'Renault Fluence', credits: 'renault_fluence.txt' },
+  palio: { name: 'Fiat Palio Fire', credits: null },
+  argo: { name: 'Fiat Argo', credits: 'fiat_argo.txt' },
+  hb20: { name: 'Hyundai HB20', credits: 'hyundai_hb20.txt' },
+  golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
+} satisfies Record<Look['car'], { name: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
+const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
 const garageAngle = -2.32
 const defaults: Settings = {
   car: 'fluence',
@@ -160,7 +165,7 @@ function screen() {
       return `<section class="home">${logo}
         <nav aria-label="Menu principal">
           <button class="row" data-action="songs">Iniciar corrida</button>
-          <button class="row" data-action="garage">Garagem</button>
+          <button class="row" data-action="garage">${garageTitle}</button>
           <button class="row" data-action="records">Recordes</button>
           <button class="row" data-action="options">Opções</button>
         </nav>
@@ -176,10 +181,21 @@ function screen() {
         `<div class="note">${icon('Flag')}<span>Selecione uma faixa para largar.${audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.'}</span></div><button class="link" data-action="help">${icon('Gamepad2')} Como jogar</button>`,
       )
     case 'garage':
+      if (experiment)
+        return `<section class="workshop">
+          <header>${button('back', 'Voltar', 'ArrowLeft')}<h1>${garageTitle}</h1></header>
+          <div class="row choice" data-action="car" role="group" aria-label="Escolher carro">
+            ${button('car-', 'Carro anterior', 'ChevronLeft')}
+            <b aria-live="polite"></b>
+            ${button('car+', 'Próximo carro', 'ChevronRight')}
+          </div>
+          <button class="row launch" data-action="songs">${icon('Flag')}Iniciar corrida</button>
+          <a class="credits" target="_blank" rel="noopener">Créditos 3D</a>
+        </section>`
       return panel(
-        'Garagem',
+        garageTitle,
         choice('car', 'Carro', model.name) + row('songs', 'Iniciar corrida', 'Flag'),
-        model.edition,
+        '',
         `<p class="sub">Arraste o carro para girar${model.credits ? ` · <a href="/models/${model.credits}" target="_blank" rel="noopener">Créditos 3D</a>` : ''}</p>`,
       )
     case 'options':
@@ -302,7 +318,16 @@ function renderMenu(dt = 0) {
 }
 function render() {
   document.body.dataset.screen = view
-  ui.innerHTML = screen()
+  if (view === 'garage' && workshop) {
+    // Keep the focused arrow and the live region in place across car changes.
+    if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
+    const { name, credits } = cars[options.car]
+    ui.querySelector('.choice b')!.textContent = name
+    const link = ui.querySelector<HTMLAnchorElement>('.credits')!
+    link.hidden = !credits
+    if (credits) link.href = '/models/' + credits
+    else link.removeAttribute('href')
+  } else ui.innerHTML = screen()
   utility()
   highlight(selected)
   renderMenu()
@@ -311,6 +336,10 @@ function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
   if (next === 'help') helpFrom = view
   if (next === 'options' && (view === 'home' || view === 'pause')) prev = view
+  if (view === 'garage' && workshop) {
+    world!.leaveWorkshop()
+    document.body.classList.remove('switching')
+  }
   view = next
   selected = next === 'songs' ? options.song : n
   keys.clear()
@@ -322,7 +351,10 @@ function go(next: Screen, n = 0) {
   if (next === 'pause') audio.stop(true)
   if (next === 'garage') {
     rotation = garageAngle
-    world!.enterGarage()
+    if (experiment) {
+      workshop ??= new Workshop(display!)
+      workshop.reset()
+    } else world!.enterGarage()
   }
   render()
 }
@@ -546,9 +578,16 @@ let last = performance.now(),
 function loop(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
-  const status = view === 'race' || view === 'garage' ? world!.prepare(options.car) : 'ready'
+  const inWorkshop = view === 'garage' ? workshop : undefined
+  let status = view === 'race' || view === 'garage' ? world!.prepare(options.car) : 'ready'
+  if (
+    inWorkshop &&
+    status === 'ready' &&
+    !inWorkshop.ready(world!.previewCar(options.car), options.quality)
+  )
+    status = 'loading'
   document.body.classList.toggle('loading-car', status === 'loading')
-  if (status === 'loading') {
+  if (status === 'loading' && !inWorkshop) {
     // Wait for the selected car before advancing the countdown or starting the engine.
     requestAnimationFrame(loop)
     return
@@ -582,6 +621,10 @@ function loop(now: number) {
     showHud()
     world!.render(race, options, dt)
     if (race.crash) finish()
+  } else if (inWorkshop) {
+    const target = status === 'ready' ? world!.previewCar(options.car) : undefined
+    const switching = inWorkshop.render(target, options, dt)
+    document.body.classList.toggle('switching', switching)
   } else if (view === 'garage') {
     if (!options.reduced && drag === undefined) rotation += dt * 0.095
     world!.render(race, options, dt, true, rotation)
@@ -612,7 +655,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('pointerdown', (e) => {
   audio.unlock()
   const el = e.target as Element
-  if (view === 'garage' && !el.closest('a,button,.row')) drag = e.clientX
+  if (view === 'garage' && !workshop && !el.closest('a,button,.row')) drag = e.clientX
   const key = el.closest<HTMLElement>('[data-key]')
   if (key && view === 'race') {
     key.setPointerCapture(e.pointerId)
@@ -661,7 +704,8 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
-    if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
+    if (view === 'garage' && workshop) change('car', delta)
+    else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
     const focus = document.activeElement as HTMLElement
@@ -695,7 +739,11 @@ document.addEventListener('visibilitychange', () => {
 })
 save()
 try {
-  menu?.startOpening(options)
+  if (experiment) {
+    void import('./workshop.css')
+    document.body.classList.add('experiment')
+    if (loadWorld()) go('garage')
+  } else menu?.startOpening(options)
   if (menu?.playingOpening) {
     ui.inert = true
     document.body.classList.add('opening')

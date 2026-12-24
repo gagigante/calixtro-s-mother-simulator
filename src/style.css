@@ -167,6 +167,16 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
     color 0.13s,
     text-shadow 0.13s;
 }
+.garage-name {
+  font-size: 0.56em;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+}
+.panel h1 .garage-name {
+  display: block;
+  margin-top: 0.25em;
+  font-size: 0.48em;
+}
 .home .row.active {
   color: #ffc361;
   text-shadow:
@@ -754,6 +764,12 @@ body.still *:before {
   }
   #ui {
     padding: 0 var(--side);
+  }
+  .home .garage-name {
+    display: block;
+    width: fit-content;
+    margin: 0.26em auto 0;
+    font-size: 0.62em;
   }
   .home .row {
     transform: scaleX(1.36);

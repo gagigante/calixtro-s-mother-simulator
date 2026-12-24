@@ -97,7 +97,7 @@ function playerCar(name: string, url: string, radius: number) {
 }
 
 export function palio() {
-  const car = playerCar('Fiat Palio Fire 2008 5P Celebration', '/models/palio.glb', 0.3)
+  const car = playerCar('Fiat Palio Fire', '/models/palio.glb', 0.3)
   const { node, fx, flare, lamps } = car
   node.scale.setScalar(1.06)
   box(node, flat(0x211e26), 0.516, 0.164, 0.022, 0, 0.786, 1.911).rotation.x = -0.12
@@ -161,7 +161,7 @@ export function fluence() {
 }
 
 export function argo() {
-  const car = playerCar('Fiat Argo HGT', '/models/fiat_argo.glb', 0.319)
+  const car = playerCar('Fiat Argo', '/models/fiat_argo.glb', 0.319)
   const { node, fx, flare, lamps } = car
   const reflected = glow(0xff1527, 0.61)
   // The rear plate sits on a sloped recess low in the bumper.
@@ -186,7 +186,7 @@ export function argo() {
 }
 
 export function hb20() {
-  const car = playerCar('Hyundai HB20 2015', '/models/hyundai_hb20.glb', 0.3123)
+  const car = playerCar('Hyundai HB20', '/models/hyundai_hb20.glb', 0.3123)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x20202b)
   const reflected = glow(0xff1527, 0.61)
