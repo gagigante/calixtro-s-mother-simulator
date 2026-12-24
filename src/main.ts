@@ -1,7 +1,7 @@
 import './style.css'
 import { logo, icon, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
-import { AudioDeck, songs } from './audio'
+import { AudioDeck, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
 import { World, type Look } from './world'
@@ -102,6 +102,7 @@ let countdown = 0,
 let keys = new Set<string>(),
   touches = new Map<number, string>()
 let message = 0
+let waiting = false
 const format = new Intl.NumberFormat('pt-BR')
 const num = (n: number) => format.format(Math.floor(n))
 const distance = (n: number) =>
@@ -259,7 +260,25 @@ function highlight(n: number) {
       (audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
   }
 }
+// The opening holds its first frame until sound is allowed, so the theme can start on arrival.
+function holdOpening() {
+  audio.stop(true)
+  if (options.mute) return
+  waiting = true
+  const ask = () => document.body.classList.toggle('gate', waiting)
+  void soundAllowed().then((allowed) => (allowed ? beginOpening() : ask()))
+  // Loading the scene can delay the answer, but never leave the visitor without a way in.
+  setTimeout(ask, 3000)
+}
+function beginOpening() {
+  if (!waiting) return false
+  waiting = false
+  document.body.classList.remove('gate')
+  audio.prime()
+  return true
+}
 function renderMenu(dt = 0) {
+  if (waiting) dt = 0
   if (
     view === 'home' ||
     view === 'songs' ||
@@ -278,6 +297,7 @@ function renderMenu(dt = 0) {
   if (ui.inert && !menu?.playingOpening) {
     ui.inert = false
     document.body.classList.remove('opening')
+    audio.stop()
   }
 }
 function render() {
@@ -581,7 +601,7 @@ document.addEventListener('pointermove', (e) => {
   if (el && e.pointerType === 'mouse' && rows().indexOf(el) !== selected) highlight(rows().indexOf(el))
 })
 document.addEventListener('click', (e) => {
-  if (menu?.playingOpening) return
+  if (beginOpening() || menu?.playingOpening) return
   const el = (e.target as Element).closest<HTMLElement>('[data-action]')
   if (el && view !== 'crash') {
     const r = el.closest<HTMLElement>('.row')
@@ -610,7 +630,7 @@ document.addEventListener('pointercancel', release)
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || view === 'crash') return
   audio.unlock()
-  if (menu?.playingOpening) {
+  if (beginOpening() || menu?.playingOpening) {
     e.preventDefault()
     return
   }
@@ -665,6 +685,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (view === 'race') go('pause')
     audio.stop(true)
+  } else if (ui.inert) {
+    // The theme waits for the opening to finish.
   } else if (
     ['home', 'garage', 'records', 'songs'].includes(view) ||
     (['help', 'options', 'files'].includes(view) && prev === 'home')
@@ -672,16 +694,17 @@ document.addEventListener('visibilitychange', () => {
     audio.stop()
 })
 save()
-audio.select(4)
 try {
   menu?.startOpening(options)
   if (menu?.playingOpening) {
     ui.inert = true
     document.body.classList.add('opening')
+    holdOpening()
   }
 } catch (error) {
   console.warn('Abertura indisponível', error)
 }
+audio.select(4)
 render()
 last = performance.now()
 requestAnimationFrame(loop)

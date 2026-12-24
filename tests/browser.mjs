@@ -15,6 +15,17 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
+  // Stand in for the hosted theme and expose the player to check when it starts.
+  await page.route('**/music/', (route) => route.fulfill({ json: ['menu.mp3'] }))
+  await page.route('**/music/menu.mp3', (route) => route.fulfill({ path: 'public/audio/engine.wav' }))
+  await page.addInitScript(() => {
+    const Native = window.Audio
+    window.Audio = function (src) {
+      if (src) return new Native(src)
+      return (window.theme = new Native())
+    }
+  })
+  const themePlaying = () => page.evaluate(() => !window.theme.paused)
   await page.goto(server.resolvedUrls.local[0])
   const press = (k) => page.keyboard.press(k)
   const click = async (a) => {
@@ -25,17 +36,27 @@ try {
   }
   const screen = (name) => page.waitForSelector('body[data-screen=' + name + ']', { timeout: 15000 })
   const opening = page.locator('body.opening[data-screen=home]')
-  const menuReady = () =>
-    page.waitForSelector('body[data-screen=home]:not(.opening)', { timeout: 15000 })
+  const start = page.locator('#start')
+  const menuReady = async () => {
+    // Chromium may keep the permission to play after a reload, and then the opening starts by itself.
+    await page.waitForSelector('body.gate, body[data-screen=home]:not(.opening)', { timeout: 15000 })
+    if (await start.isVisible()) await start.click()
+    await page.waitForSelector('body[data-screen=home]:not(.opening)', { timeout: 15000 })
+  }
   await opening.waitFor({ timeout: 5000 })
   assert.equal(await page.locator('#skip-intro').count(), 0)
   assert.equal(await page.locator('#ui').evaluate((el) => el.inert), true)
+  await start.waitFor({ timeout: 5000 })
+  await press('Enter')
+  assert.equal(await start.isVisible(), false)
   await press('Enter')
   assert.equal(await opening.count(), 1)
   await page.mouse.click(480, 270)
   assert.equal(await opening.count(), 1)
+  assert.equal(await themePlaying(), false)
   // Let the first flight reach the interactive menu naturally.
   await menuReady()
+  await page.waitForFunction(() => !window.theme.paused && window.theme.currentTime > 0)
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')))
   assert.equal((await settings()).car, 'fluence')
   const title = page.locator('.home nav')
@@ -290,6 +311,8 @@ try {
   await phone.goto(server.resolvedUrls.local[0])
   const phoneOpening = phone.locator('body.opening[data-screen=home]')
   await phoneOpening.waitFor({ timeout: 5000 })
+  await phone.locator('#start').tap()
+  assert.equal(await phone.locator('#start').isVisible(), false)
   await phone.touchscreen.tap(195, 420)
   assert.equal(await phoneOpening.count(), 1)
   await phoneOpening.waitFor({ state: 'detached', timeout: 15000 })

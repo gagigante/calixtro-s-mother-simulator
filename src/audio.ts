@@ -7,6 +7,16 @@ export const songs = [
   'Menu principal',
 ]
 const paths = ['eu-queria-mudar', 'carro-de-malandro', 'estilo-cachorro', 'chevette-com-nitro', 'menu']
+const silence =
+  'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' +
+  'gICA'.repeat(133)
+// Browsers refuse to play sound until the visitor interacts with the page or trusts the site.
+export function soundAllowed() {
+  return new Audio(silence).play().then(
+    () => true,
+    () => false,
+  )
+}
 export class AudioDeck {
   private effects = Object.fromEntries(
     ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [
@@ -18,7 +28,6 @@ export class AudioDeck {
   private files = new Map<number, string>()
   private music = new Audio()
   private active = -1
-  private enabled = false
   private muted = false
   private volume = 0.75
   private fx = 0.75
@@ -52,11 +61,14 @@ export class AudioDeck {
       // The Vite dev server has no Worker, so there is no hosted soundtrack.
     }
   }
+  // Safari only lets an element start by itself later if it has already played during a gesture.
+  prime() {
+    this.music.src = silence
+    this.music.play().catch(() => {})
+    this.select(this.active)
+  }
   unlock() {
-    if (!this.enabled || this.music.paused) {
-      this.enabled = true
-      this.select(this.active)
-    }
+    if (this.music.paused) this.select(this.active)
   }
   setLevels(muted: boolean, music: number, fx: number) {
     this.muted = muted
@@ -89,7 +101,7 @@ export class AudioDeck {
       return
     }
     if (this.music.getAttribute('src') !== src) this.music.src = src
-    if (!this.paused && this.enabled) this.music.play().catch(() => {})
+    if (!this.paused) this.music.play().catch(() => {})
   }
   update(r: Race) {
     const { engine, skid } = this.effects

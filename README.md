@@ -8,7 +8,9 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Menu principal
 
-Ao abrir o jogo, a câmera percorre a avenida até o prédio do menu. O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
+O navegador só libera som depois de uma interação com a página. Quando ele bloqueia o áudio, o jogo mostra **Começar** antes da abertura; com o som liberado ou desligado nas opções, a abertura começa sozinha. A música do menu entra assim que ela termina.
+
+Em seguida, a câmera percorre a avenida até o prédio do menu. O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
 
 O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
 
@@ -77,7 +79,7 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 
 ## Trilha sonora
 
-O projeto inclui os efeitos sonoros. As músicas do jogo original ainda precisam ser fornecidas. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. O navegador só começa a tocar depois da primeira interação.
+O projeto inclui os efeitos sonoros. As músicas do jogo original ainda precisam ser fornecidas. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. Se o navegador bloquear o som e a abertura estiver desativada, a música começa na primeira interação.
 
 No site publicado, o Worker entrega as músicas do bucket `calixtro-musicas` do Cloudflare R2 em `/music/`. Suba os MP3 na raiz do bucket com os nomes da tabela. Não é preciso compilar nem publicar de novo: o jogo encontra os arquivos ao abrir, e a troca de uma faixa pode levar até uma hora para aparecer por causa do cache.
 
