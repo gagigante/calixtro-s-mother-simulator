@@ -2,7 +2,7 @@ import './style.css'
 import './workshop.css'
 import { logo, icon, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
-import { AudioDeck, songs, soundAllowed } from './audio'
+import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
 import { createPlayers, World, type Look } from './world'
@@ -172,7 +172,7 @@ function screen() {
       return panel(
         'Escolha a música',
         songs
-          .slice(0, 4)
+          .slice(0, raceSongCount)
           .map((s, i) => row('start' + i, s, 'Disc3'))
           .join(''),
         'Corrida infinita',
@@ -267,7 +267,10 @@ function highlight(n: number) {
       (audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
   }
 }
-// The opening holds its first frame until sound is allowed, so the theme can start on arrival.
+// Follow the camera clock, including any wait for the browser to allow sound.
+function beforeMenuTheme() {
+  return (menu?.openingRemaining ?? 0) > 0.8
+}
 function holdOpening() {
   audio.stop(true)
   if (options.mute) return
@@ -286,6 +289,7 @@ function beginOpening() {
 }
 function renderMenu(dt = 0) {
   if (waiting) dt = 0
+  const pendingTheme = beforeMenuTheme()
   if (
     view === 'home' ||
     view === 'songs' ||
@@ -301,10 +305,10 @@ function renderMenu(dt = 0) {
       menu.render(options, true)
     }
   }
+  if (pendingTheme && !beforeMenuTheme() && !document.hidden) audio.stop()
   if (ui.inert && !menu?.playingOpening) {
     ui.inert = false
     document.body.classList.remove('opening')
-    audio.stop()
   }
 }
 function render() {
@@ -335,8 +339,8 @@ function go(next: Screen, n = 0) {
   selected = next === 'songs' ? options.song : n
   keys.clear()
   touches.clear()
-  if (next === 'home' || next === 'songs') {
-    audio.select(4)
+  if (next === 'home' || next === 'songs' || next === 'garage') {
+    audio.select(next === 'garage' ? garageTheme : menuTheme)
     audio.stop()
   }
   if (next === 'pause') audio.stop(true)
@@ -371,7 +375,7 @@ function change(cmd: string, delta: number) {
       options[cmd] = clamp(options[cmd] + delta * 5, 0, 100)
       break
     case 'song':
-      options.song = cycle(options.song, 4)
+      options.song = cycle(options.song, raceSongCount)
       if (view === 'race' || view === 'pause') {
         audio.select(options.song)
         trackTime = 3
@@ -698,9 +702,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (view === 'race') go('pause')
     audio.stop(true)
-  } else if (ui.inert) {
-    // The theme waits for the opening to finish.
-  } else if (
+  } else if (beforeMenuTheme()) return
+  else if (
     ['home', 'garage', 'records', 'songs'].includes(view) ||
     (['help', 'options', 'files'].includes(view) && prev === 'home')
   )
@@ -717,7 +720,7 @@ try {
 } catch (error) {
   console.warn('Abertura indisponível', error)
 }
-audio.select(4)
+audio.select(menuTheme)
 render()
 last = performance.now()
 requestAnimationFrame(loop)

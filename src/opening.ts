@@ -2,6 +2,7 @@ import * as T from 'three'
 import { buildAvenue } from './city'
 import type { buildFacade } from './facade'
 
+const duration = 4.02
 const rad = Math.PI / 180
 const mix = T.MathUtils.lerp
 const ramp = T.MathUtils.smoothstep
@@ -180,12 +181,12 @@ export class Opening {
     const style = document.body.style
     style.setProperty('--title-opacity', String(ramp(this.time, 3.47, 3.82)))
     style.setProperty('--choices-opacity', String(ramp(this.time, 3.34, 3.61)))
-    style.setProperty('--footer-opacity', String(ramp(this.time, 3.75, 4.02)))
+    style.setProperty('--footer-opacity', String(ramp(this.time, 3.75, duration)))
     return this.camera
   }
 
-  get finished() {
-    return this.time >= 4.02
+  get remaining() {
+    return Math.max(0, duration - this.time)
   }
 
   dispose() {
