@@ -38,6 +38,19 @@ export class AudioDeck {
       const src = tracks['./music/' + name + '.mp3']
       if (src) this.files.set(i, src)
     })
+    void this.loadHosted()
+  }
+  // Tracks bundled from src/music win; the rest come from the bucket when the Worker lists them.
+  private async loadHosted() {
+    try {
+      const hosted: string[] = await (await fetch('/music/')).json()
+      paths.forEach((name, i) => {
+        if (!this.files.has(i) && hosted.includes(name + '.mp3')) this.files.set(i, `/music/${name}.mp3`)
+      })
+      if (this.active >= 0 && !this.music.getAttribute('src')) this.select(this.active)
+    } catch {
+      // The Vite dev server has no Worker, so there is no hosted soundtrack.
+    }
   }
   unlock() {
     if (!this.enabled || this.music.paused) {
