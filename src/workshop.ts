@@ -1,18 +1,17 @@
 import * as T from 'three'
 import type { Display } from './display'
-import type { Look, World } from './world'
+import type { Look, PlayerCar } from './world'
 import { buildWorkshop } from './workshop-scene'
 
-type Car = ReturnType<World['previewCar']>
 const lane = -0.68
 const facing = lane - Math.PI / 2
 
 export class Workshop {
   private scene = buildWorkshop()
   private camera = new T.PerspectiveCamera(32, 1, 0.05, 80)
-  private prepared = new Map<Car, boolean>()
-  private current?: Car
-  private incoming?: Car
+  private prepared = new Map<PlayerCar, boolean>()
+  private current?: PlayerCar
+  private incoming?: PlayerCar
   private elapsed = 0
   private dirty = true
   private width = 0
@@ -21,13 +20,15 @@ export class Workshop {
   constructor(private display: Display) {}
 
   reset() {
+    this.current?.node.removeFromParent()
+    this.incoming?.node.removeFromParent()
     this.dirty = true
     this.current = this.incoming = undefined
   }
 
   // The first draw can block while WebGL compiles a model's materials.
   // Do that while the previous car is still parked, once per model.
-  private async precompile(car: Car, quality: number) {
+  private async precompile(car: PlayerCar, quality: number) {
     try {
       const renderer = this.display.prepare(quality)
       await renderer.compileAsync(car.node, this.camera, this.scene)
@@ -38,19 +39,19 @@ export class Workshop {
     this.prepared.set(car, true)
   }
 
-  ready(car: Car, quality: number) {
-    if (this.current === car) return true
+  prepare(car: PlayerCar, quality: number) {
+    const status = car.prepare()
+    if (status !== 'ready') return status
     if (!this.prepared.has(car)) {
       this.prepared.set(car, false)
       void this.precompile(car, quality)
     }
-    return this.prepared.get(car)
+    return this.prepared.get(car) ? 'ready' : 'loading'
   }
 
-  private pose(car: Car, distance: number, braking = false) {
+  private pose(car: PlayerCar, distance: number, braking = false) {
     const { node } = car
     if (node.parent !== this.scene) this.scene.add(node)
-    node.visible = true
     node.position.set(Math.cos(lane) * distance - 0.22, 0, -Math.sin(lane) * distance)
     node.rotation.set(0, facing, 0)
     car.drive(distance / node.scale.x, 0, braking)
@@ -58,7 +59,7 @@ export class Workshop {
     car.lamps.opacity = braking ? 1.8 : 0.42
   }
 
-  render(target: Car | undefined, { reduced, quality }: Look, dt: number) {
+  render(target: PlayerCar | undefined, { reduced, quality }: Look, dt: number) {
     if (
       !this.dirty &&
       !this.incoming &&
@@ -82,7 +83,7 @@ export class Workshop {
     // handoff, subsequent presses only change the next requested destination.
     if (target && target !== this.current && !this.incoming) {
       if (!this.current || reduced) {
-        if (this.current) this.current.node.visible = false
+        this.current?.node.removeFromParent()
         this.current = target
       } else {
         this.incoming = target
@@ -99,9 +100,9 @@ export class Workshop {
       // so the approaching car must travel farther than the departing one.
       const remaining = (1 - into) ** 2
       const approach = (-8.8 * remaining) / (1 - 0.75 * remaining)
-      this.pose(car, 9.2 * out ** 2)
+      if (out < 1) this.pose(car, 9.2 * out ** 2)
+      else car.node.removeFromParent()
       this.pose(this.incoming, approach, into > 0.4 && into < 0.97)
-      car.node.visible = out < 1
       if (into === 1) {
         this.current = this.incoming
         this.incoming = undefined

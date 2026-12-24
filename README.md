@@ -18,11 +18,11 @@ Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada 
 
 ## Garagem
 
-Em **Garagem (Valdecyr's custom)**, use ← e → ou toque nas setas para alternar entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20 e o VW Golf Reels. O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. O navegador salva o carro selecionado. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20 e o VW Golf Reels. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
-### Experimento da oficina
+A câmera fixa mostra o carro no centro da oficina. Assim que o próximo modelo carrega, o carro atual acelera para a direita e o novo entra pela esquerda, freando no centro. Em **Opções → Movimento → Reduzido**, a troca acontece sem animação.
 
-Com `npm run dev`, abra `/?oficina` na URL local do Vite para entrar direto na oficina **Valdecyr's customs**. Use ← e → ou toque nas setas para trocar de carro. A câmera mantém o carro centralizado em vista de três quartos. Com **Movimento → Reduzido**, a troca é imediata após o carregamento. A prévia usa a mesma seleção salva do jogo. A garagem padrão continua disponível em `/` e no build de produção.
+O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. Os cinco têm a mesma dirigibilidade e as mesmas regras de colisão.
 
 ### Modelo 3D do Fluence
 

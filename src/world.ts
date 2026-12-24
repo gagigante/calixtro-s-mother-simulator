@@ -2,16 +2,17 @@ import type { Display } from './display'
 import { argo, fluence, golf, hb20, palio } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
-import { box, flat, vehicle, trafficPaints, glow, plane, texture } from './models'
+import { vehicle, trafficPaints, glow } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
-function createPlayers() {
+export function createPlayers() {
   return { fluence: fluence(), palio: palio(), argo: argo(), hb20: hb20(), golf: golf() }
 }
-type CarId = keyof ReturnType<typeof createPlayers>
+type Players = ReturnType<typeof createPlayers>
+export type PlayerCar = Players[keyof Players]
 export type Look = {
-  car: CarId
+  car: keyof Players
   reduced: boolean
   quality: number
   camera: number
@@ -25,26 +26,11 @@ export class World {
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)
-  private players = createPlayers()
-  previewCar(car: Look['car']) {
-    return this.players[car]
-  }
-  leaveWorkshop() {
-    for (const { node } of Object.values(this.players)) this.scene.add(node)
-  }
-  prepare(car: Look['car']) {
-    return this.players[car].prepare()
-  }
+  private driver = new T.Group()
   private road = road()
   private effects = new Particles()
   private impact = 0
   private ambient = new T.HemisphereLight(0xffeaff, 0x9c72ae, 1.64)
-  private garage = new T.Group()
-  private garageIntro = 0
-  enterGarage() {
-    this.garageIntro = 1
-  }
-  private highway = new T.Group()
   private scenery = new T.Group()
   private signs = Array.from({ length: 4 }, (_, i) => gantry(i))
   private pieces = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => tile(i, j)))
@@ -55,7 +41,10 @@ export class World {
   private fov = 58
   private roll = 0
   private lastTile = -1
-  constructor(private display: Display) {
+  constructor(
+    private display: Display,
+    private players: Players,
+  ) {
     this.sky.colorSpace = T.SRGBColorSpace
     const env = this.sky.clone()
     env.mapping = T.EquirectangularReflectionMapping
@@ -76,41 +65,21 @@ export class World {
       this.ambient,
       sun,
       rim,
-      ...Object.values(this.players).map((player) => player.node),
-      this.highway,
-      this.garage,
+      this.driver,
+      this.effects.lines,
+      this.road.strip,
+      this.scenery,
+      ...this.signs,
     )
-    this.highway.add(this.effects.lines, this.road.strip, this.scenery, ...this.signs)
     const smokeMap = glow('white').map
     for (let i = 0; i < 28; i++) {
       const p = new T.Sprite(
         new T.SpriteMaterial({ map: smokeMap, color: 0xd3caec, depthWrite: false, transparent: true }),
       )
-      this.highway.add(p)
+      this.scene.add(p)
       p.visible = false
       this.smoke.push(p)
     }
-    const floor = texture(512, 512, (c) => {
-      for (let i = 0; i < 110000; i++) {
-        const v = Math.floor(Math.random() * 32) + 15
-        c.fillStyle = 'rgb(' + v + ',' + v + ',' + (v + 15) + ')'
-        c.fillRect(Math.random() * 512, Math.random() * 512, 3, 2)
-      }
-    })
-    floor.wrapS = floor.wrapT = T.RepeatWrapping
-    floor.repeat.set(4, 4)
-    plane(this.garage, new T.MeshBasicMaterial({ map: floor }), 30, 30, 0, 0, 0, true)
-    const pool = glow(0xe568cc, 0.28)
-    plane(this.garage, pool, 17, 20, 2, 0.006, 2, true)
-    const rail = flat(0x1a1426),
-      trim = flat(0x835374)
-    for (const y of [0.32, 0.71]) {
-      box(this.garage, rail, 34, 0.115, 0.09, 0, y, -12)
-      box(this.garage, trim, 34, 0.018, 0.096, 0, y + 0.062, -12)
-    }
-    for (let i = -16; i <= 16; i += 2) box(this.garage, rail, 0.105, 0.77, 0.105, i, 0.38, -12)
-    const lines = new T.MeshBasicMaterial({ color: 0xc69cc1, transparent: true, opacity: 0.52 })
-    for (const x of [-2.5, 2.5]) plane(this.garage, lines, 0.094, 19, x, 0.01, 0, true)
   }
   private place(o: T.Object3D, d: number, s: number, tangent: number) {
     o.matrixAutoUpdate = false
@@ -149,7 +118,7 @@ export class World {
     this.road.update(s, this.dark, this.fog.color, tangent)
     for (const [id, o] of this.traffic)
       if (!r.traffic.some((t) => t.id === id)) {
-        this.highway.remove(o)
+        this.scene.remove(o)
         this.traffic.delete(id)
       }
     for (const t of r.traffic) {
@@ -157,7 +126,7 @@ export class World {
       let car = this.traffic.get(t.id)
       if (!car) {
         car = this.templates[t.color * 3 + t.model].clone()
-        this.highway.add(car)
+        this.scene.add(car)
         this.traffic.set(t.id, car)
       }
       car.position.set(center(t.s) - center(s) - (t.s - s) * tangent + t.x, 0, s - t.s)
@@ -178,94 +147,52 @@ export class World {
       }
     })
   }
-  render(r: Race, settings: Look, dt: number, garage = false, angle = 0) {
+  render(r: Race, settings: Look, dt: number) {
     const { camera, sky, players } = this
     camera.aspect = innerWidth / innerHeight
     const player = players[settings.car]
-    for (const id in players) players[id as CarId].node.visible = id === settings.car
-    player.drive(
-      garage ? 0 : r.s,
-      garage ? 0 : r.vx * (r.drifting ? 0.019 : -0.011),
-      !garage && r.braking,
-    )
-    this.highway.visible = !garage
-    this.garage.visible = garage
-    player.flare.opacity = garage || !r.boosting ? 0 : 0.8 + 0.2 * Math.random()
-    player.lamps.opacity = !garage && r.braking ? 1.95 : 0.76
+    if (player.node.parent !== this.driver) this.driver.clear().add(player.node)
+    player.drive(r.s, r.vx * (r.drifting ? 0.019 : -0.011), r.braking)
+    player.flare.opacity = r.boosting ? 0.8 + 0.2 * Math.random() : 0
+    player.lamps.opacity = r.braking ? 1.95 : 0.76
     const portrait = camera.aspect < 1
     const skyWidth = clamp(camera.aspect * 0.405, 0.3, 0.97)
     sky.repeat.set(skyWidth, (skyWidth * 2.5) / camera.aspect)
-    sky.offset.x = (1 - skyWidth) * (0.5 + (garage ? 0.1 * Math.sin(angle) : 0.6 * slope(r.s)))
-    if (garage) {
-      this.fog.density = 0.032
-      this.fog.color.copy(this.night)
-      this.scene.backgroundIntensity = 0.68
-      this.ambient.intensity = 1.83
-      player.node.position.set(0, 0, 0)
-      player.node.rotation.set(0, angle, 0)
-      camera.position.set(
-        0,
-        1.76,
-        portrait ? Math.max(9, 6.68 / camera.aspect) : Math.max(7.75, 11.65 / camera.aspect),
-      )
-      this.garageIntro = settings.reduced ? 0 : Math.max(0, this.garageIntro - dt / 0.65)
-      camera.fov = (portrait ? 46 : 39) + 6 * this.garageIntro ** 3
-      camera.lookAt(0, 0.67, 0)
-      camera.updateProjectionMatrix()
-      camera.setViewOffset(
-        innerWidth,
-        innerHeight,
-        portrait ? 0 : -innerWidth * 0.17,
-        portrait ? innerHeight * 0.18 : 0,
-        innerWidth,
-        innerHeight,
-      )
-      sky.offset.y = 0.17 - sky.repeat.y * 0.55
-    } else {
-      camera.clearViewOffset()
-      this.track(r, dt)
-      const still = settings.reduced
-      const high = settings.camera === 1
-      if (r.crash) this.impact = clamp(this.impact + dt / 0.72, 0, 1)
-      this.effects.render(r, still, this.impact)
-      const hit = still ? 0 : this.impact
-      const shake = still
-        ? 0
-        : r.crash
-          ? 0.23 * (1 - hit)
-          : r.scrape > 0
-            ? 0.085
-            : r.boosting
-              ? 0.019
-              : 0
-      player.node.position.set(r.x, 0.005, 0)
-      player.node.rotation.set(
-        r.braking ? -0.022 : r.boosting ? 0.013 : 0,
-        r.yaw + hit * 0.28,
-        r.vx * 0.0033,
-      )
-      this.fov = approach(
-        this.fov,
-        (portrait ? 68 : 56) + (still ? 0 : (r.speed - 120) * 0.029 + (r.boosting ? 6 : 0)),
-        5,
-        dt,
-      )
-      this.roll = approach(this.roll, still ? 0 : r.vx * 0.003, 5, dt)
-      camera.fov = this.fov - hit * 5
-      camera.position.set(
-        r.x * 0.963 - r.vx * 0.041 + shake * Math.random() - hit * 0.85,
-        (high ? 4.1 : 2.67) + shake * Math.random() + hit * 1.6,
-        (high ? 8.75 : 7.22) + (portrait ? 1.85 : 0),
-      )
-      camera.lookAt(r.x * 0.78 + r.vx * 0.065, high ? 0.33 : -0.26, -16)
-      camera.rotateZ(this.roll)
-      camera.updateProjectionMatrix()
-      sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
-    }
+    sky.offset.x = (1 - skyWidth) * (0.5 + 0.6 * slope(r.s))
+    this.track(r, dt)
+    const still = settings.reduced
+    const high = settings.camera === 1
+    if (r.crash) this.impact = clamp(this.impact + dt / 0.72, 0, 1)
+    this.effects.render(r, still, this.impact)
+    const hit = still ? 0 : this.impact
+    const shake = still ? 0 : r.crash ? 0.23 * (1 - hit) : r.scrape > 0 ? 0.085 : r.boosting ? 0.019 : 0
+    player.node.position.set(r.x, 0.005, 0)
+    player.node.rotation.set(
+      r.braking ? -0.022 : r.boosting ? 0.013 : 0,
+      r.yaw + hit * 0.28,
+      r.vx * 0.0033,
+    )
+    this.fov = approach(
+      this.fov,
+      (portrait ? 68 : 56) + (still ? 0 : (r.speed - 120) * 0.029 + (r.boosting ? 6 : 0)),
+      5,
+      dt,
+    )
+    this.roll = approach(this.roll, still ? 0 : r.vx * 0.003, 5, dt)
+    camera.fov = this.fov - hit * 5
+    camera.position.set(
+      r.x * 0.963 - r.vx * 0.041 + shake * Math.random() - hit * 0.85,
+      (high ? 4.1 : 2.67) + shake * Math.random() + hit * 1.6,
+      (high ? 8.75 : 7.22) + (portrait ? 1.85 : 0),
+    )
+    camera.lookAt(r.x * 0.78 + r.vx * 0.065, high ? 0.33 : -0.26, -16)
+    camera.rotateZ(this.roll)
+    camera.updateProjectionMatrix()
+    sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
     this.display.draw(this.scene, camera, settings.quality)
   }
   reset() {
-    for (const o of this.traffic.values()) this.highway.remove(o)
+    for (const o of this.traffic.values()) this.scene.remove(o)
     this.traffic.clear()
     this.smoke.forEach((p) => (p.visible = false))
     this.fov = 58

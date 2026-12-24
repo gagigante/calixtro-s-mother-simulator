@@ -1,18 +1,20 @@
-body.experiment[data-screen='garage'] {
+body[data-screen='garage'] {
   --gold: #ffc350;
   --cyan: var(--gold);
   --pink: var(--gold);
 }
-body.experiment[data-screen='garage'] #shade {
+body[data-screen='garage'] #shade {
+  backdrop-filter: none;
   background:
     radial-gradient(ellipse, transparent 54%, #070a151a 78%, #03061168),
     linear-gradient(180deg, #04071063, transparent 17% 72%, #0508139c 88%, #050711de);
 }
-body.experiment[data-screen='garage'] #world canvas {
-  visibility: visible;
-  animation: none;
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
 }
-body.experiment[data-screen='garage'].loading-car #world::after {
+body[data-screen='garage'].loading-car #world::after {
   inset: 74% 0 auto;
   font-size: clamp(15px, 2.2vh, 26px);
   text-shadow: 0 2px 4px black;
@@ -53,6 +55,7 @@ body.experiment[data-screen='garage'].loading-car #world::after {
   transform: translateX(-50%);
   width: min(43vw, 73vh);
   padding: 0;
+  gap: 0;
   height: auto;
   text-align: center;
 }
