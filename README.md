@@ -8,7 +8,7 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Menu principal
 
-Ao abrir o jogo, a câmera percorre a avenida até o prédio do menu. Para pular a abertura, pressione uma tecla, clique ou toque na tela. A animação não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
+Ao abrir o jogo, a câmera percorre a avenida até o prédio do menu. O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
 
 O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
 

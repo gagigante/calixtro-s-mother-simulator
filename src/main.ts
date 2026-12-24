@@ -258,12 +258,6 @@ function highlight(n: number) {
       (audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
   }
 }
-function skipOpening() {
-  if (!menu?.playingOpening) return false
-  menu.finishOpening()
-  renderMenu()
-  return true
-}
 function renderMenu(dt = 0) {
   if (
     view === 'home' ||
@@ -586,7 +580,7 @@ document.addEventListener('pointermove', (e) => {
   if (el && e.pointerType === 'mouse' && rows().indexOf(el) !== selected) highlight(rows().indexOf(el))
 })
 document.addEventListener('click', (e) => {
-  if (skipOpening()) return
+  if (menu?.playingOpening) return
   const el = (e.target as Element).closest<HTMLElement>('[data-action]')
   if (el && view !== 'crash') {
     const r = el.closest<HTMLElement>('.row')
@@ -615,7 +609,7 @@ document.addEventListener('pointercancel', release)
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || view === 'crash') return
   audio.unlock()
-  if (skipOpening()) {
+  if (menu?.playingOpening) {
     e.preventDefault()
     return
   }
