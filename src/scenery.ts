@@ -3,16 +3,18 @@ import { batch, box, flat, glow, mesh, plane, texture } from './models'
 import { center } from './simulation'
 
 export function road() {
-  const grain = texture(512, 512, (c) => {
-    const img = c.createImageData(512, 512)
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = Math.random() * 255
-      img.data.set([v, v, v, 255], i)
-    }
-    c.putImageData(img, 0, 0)
-  })
+  // The shader samples only red. getRandomValues accepts up to 64 KiB per call.
+  const size = 512
+  const noise = new Uint8Array(size * size)
+  const chunk = 64 * 1024
+  for (let i = 0; i < noise.length; i += chunk) crypto.getRandomValues(noise.subarray(i, i + chunk))
+  const grain = new T.DataTexture(noise, size, size, T.RedFormat)
   grain.wrapS = grain.wrapT = T.RepeatWrapping
-  grain.colorSpace = T.NoColorSpace
+  grain.magFilter = T.LinearFilter
+  grain.minFilter = T.LinearMipmapLinearFilter
+  grain.anisotropy = 4
+  grain.generateMipmaps = true
+  grain.needsUpdate = true
   const mat = new T.ShaderMaterial({
     uniforms: { grain: { value: grain }, dark: { value: 0 }, fogTint: { value: new T.Color() } },
     vertexShader: `
@@ -125,6 +127,7 @@ function palmTexture() {
 }
 const palm = new T.MeshBasicMaterial({ map: palmTexture(), alphaTest: 0.4, side: T.DoubleSide })
 const steel = flat(0x252137),
+  trim = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
   steel2 = flat(0x443654),
   edge = flat(0x9f7495),
   stripe = flat(0xffae52)
@@ -132,6 +135,7 @@ const violet = flat(0x956fff),
   pink = flat(0xff1c77),
   ice = flat(0x8eeaff),
   bulb = flat(0xffedcc)
+const trimColors = new Set([steel2, edge, stripe, violet, pink])
 const light = glow(0xff9752),
   magenta = glow(0xff1485),
   blue = glow(0x55aaff)
@@ -349,6 +353,22 @@ export function tile(section: number, id: number) {
       }
       box(g, violet, 0.11, 0.08, 24, s * 8.34, 0.9, 0)
     }
+  }
+  // Keep the original paint order for overlapping trim. Rails and lights stay separate.
+  const boxes = g.children.filter(
+    (o): o is T.Mesh<T.BoxGeometry, T.MeshBasicMaterial> =>
+      o instanceof T.Mesh && trimColors.has(o.material),
+  )
+  boxes.sort((a, b) => a.material.id - b.material.id)
+  for (const box of boxes) {
+    const geometry = box.geometry
+    const colors = new Float32Array(geometry.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) box.material.color.toArray(colors, i)
+    geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+    geometry.deleteAttribute('normal')
+    geometry.deleteAttribute('uv')
+    box.material = trim
+    g.add(box)
   }
   return batch(g)
 }

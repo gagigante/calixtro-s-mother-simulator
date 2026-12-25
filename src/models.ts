@@ -93,6 +93,8 @@ export const glow = (color: T.ColorRepresentation, opacity = 1) =>
     blending: T.AdditiveBlending,
     depthWrite: false,
     side: T.DoubleSide,
+    // Flat additive glows need no separate back-face pass for transparency sorting.
+    forceSinglePass: true,
     fog: false,
   })
 export function plane(
