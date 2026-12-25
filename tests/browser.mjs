@@ -140,6 +140,8 @@ try {
   await press('Escape')
   await screen('home')
   assert.equal((await settings()).quality, 0)
+  // Adjusting preferences before the first race must not write an empty scoreboard.
+  assert.equal(await page.evaluate(() => localStorage.getItem('calix.records')), null)
   await page.reload()
   await screen('home')
   assert.equal(await page.evaluate(() => window.wind.played.length), 0)
