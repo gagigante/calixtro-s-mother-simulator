@@ -140,9 +140,11 @@ try {
   await press('Escape')
   await screen('home')
   assert.equal((await settings()).quality, 0)
+  // Adjusting preferences before the first race must not write an empty scoreboard.
+  assert.equal(await page.evaluate(() => localStorage.getItem('calix.records')), null)
   await page.reload()
   await screen('home')
-  assert.equal(await page.evaluate(() => window.wind.played.length), 0)
+  assert.equal(await page.evaluate(() => 'wind' in window), false)
   await checkTitle()
   const still = await projection()
   await page.evaluate(
@@ -488,6 +490,10 @@ try {
   assert.equal(await phoneOpening.count(), 0)
   await phone.locator('.home [data-action=options]').tap({ force: true })
   await phone.locator('[data-action="reduced+"]').tap()
+  const windRequests = []
+  phone.on('request', (r) => {
+    if (r.url().endsWith('/audio/wind.wav')) windRequests.push(r.url())
+  })
   await phone.reload()
   await phone.waitForSelector('body.still[data-screen=home]', { timeout: 5000 })
   assert.equal(await phoneOpening.count(), 0)
@@ -506,6 +512,7 @@ try {
   await phone.locator('[data-action="car+"]').tap()
   await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
   assert.equal(await phone.locator('body.switching').count(), 0)
+  assert.deepEqual(windRequests, [])
   // Compare each traffic variant with the standalone geometry used by the opening.
   const traffic = await phone.evaluate(async () => {
     const { trafficPaints, trafficTemplates, vehicle } = await import('/src/models.ts')
