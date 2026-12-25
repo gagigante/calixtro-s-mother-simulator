@@ -127,6 +127,7 @@ function palmTexture() {
 }
 const palm = new T.MeshBasicMaterial({ map: palmTexture(), alphaTest: 0.4, side: T.DoubleSide })
 const steel = flat(0x252137),
+  trim = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
   steel2 = flat(0x443654),
   edge = flat(0x9f7495),
   stripe = flat(0xffae52)
@@ -134,6 +135,7 @@ const violet = flat(0x956fff),
   pink = flat(0xff1c77),
   ice = flat(0x8eeaff),
   bulb = flat(0xffedcc)
+const trimColors = new Set([steel2, edge, stripe, violet, pink])
 const light = glow(0xff9752),
   magenta = glow(0xff1485),
   blue = glow(0x55aaff)
@@ -330,6 +332,22 @@ export function tile(section: number, id: number) {
       }
       box(g, violet, 0.11, 0.08, 24, s * 8.34, 0.9, 0)
     }
+  }
+  // Keep the original paint order for overlapping trim. Rails and lights stay separate.
+  const boxes = g.children.filter(
+    (o): o is T.Mesh<T.BoxGeometry, T.MeshBasicMaterial> =>
+      o instanceof T.Mesh && trimColors.has(o.material),
+  )
+  boxes.sort((a, b) => a.material.id - b.material.id)
+  for (const box of boxes) {
+    const geometry = box.geometry
+    const colors = new Float32Array(geometry.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) box.material.color.toArray(colors, i)
+    geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+    geometry.deleteAttribute('normal')
+    geometry.deleteAttribute('uv')
+    box.material = trim
+    g.add(box)
   }
   return batch(g)
 }
