@@ -475,6 +475,23 @@ try {
   })
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(server.resolvedUrls.local[0])
+  // The road and curb share their random sequence with the rest of the city.
+  await phone.evaluate(async () => {
+    const { addGrain } = await import('/src/city.ts')
+    let seed = 103
+    for (const power of [26, 19]) {
+      const expected = Uint8ClampedArray.from({ length: 256 * 256 * 4 }, (_, i) => i & 255)
+      const pixels = expected.slice()
+      const next = addGrain(pixels, power, seed)
+      for (let i = 0; i < expected.length; i += 4) {
+        seed = (seed * 16807) % 2147483647
+        const offset = power * (seed / 2147483647 - 0.5)
+        for (let k = 0; k < 3; k++) expected[i + k] += offset
+      }
+      if (seed !== next || pixels.some((value, i) => value !== expected[i]))
+        throw new Error('City grain or random sequence changed at power ' + power)
+    }
+  })
   const phoneOpening = phone.locator('body.opening[data-screen=home]')
   await phoneOpening.waitFor({ timeout: 5000 })
   await phone.locator('#start').tap()
@@ -540,23 +557,6 @@ try {
   })
   assert.equal(traffic.count, 21)
   assert.ok(traffic.bytesUsed * 10 <= traffic.originalBytes)
-  // The road and curb share their random sequence with the rest of the city.
-  await phone.evaluate(async () => {
-    const { addGrain } = await import('/src/city.ts')
-    let seed = 103
-    for (const power of [26, 19]) {
-      const expected = Uint8ClampedArray.from({ length: 256 * 256 * 4 }, (_, i) => i & 255)
-      const pixels = expected.slice()
-      const next = addGrain(pixels, power, seed)
-      for (let i = 0; i < expected.length; i += 4) {
-        seed = (seed * 16807) % 2147483647
-        const offset = power * (seed / 2147483647 - 0.5)
-        for (let k = 0; k < 3; k++) expected[i + k] += offset
-      }
-      if (seed !== next || pixels.some((value, i) => value !== expected[i]))
-        throw new Error('City grain or random sequence changed at power ' + power)
-    }
-  })
   await phone.close()
   assert.deepEqual(errors, [])
   console.log(
