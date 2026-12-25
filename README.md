@@ -18,6 +18,20 @@ O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ pa
 
 Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
 
+### Imagens do menu e da corrida
+
+O navegador usa as versões AVIF da capa e da paisagem do Rio quando possível. Os PNGs originais em `public/images` servem de alternativa se o navegador não aceitar AVIF ou a imagem falhar ao carregar. Para gerar os AVIFs de novo, execute na raiz do projeto com Node.js 24 e `sharp` 0.35.2 disponível localmente.
+
+```sh
+node --input-type=module <<'JS'
+import sharp from 'sharp'
+for (const name of ['capa', 'rio']) {
+  const path = 'public/images/' + name
+  await sharp(path + '.png').avif({ quality: 72 }).toFile(path + '.avif')
+}
+JS
+```
+
 ## Garagem
 
 No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
@@ -25,6 +39,8 @@ No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
 O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito têm a mesma dirigibilidade e as mesmas regras de colisão.
+
+Os conversores gravam posições, normais, cores e coordenadas de textura em blocos separados do GLB. Assim, ao enviar as cores de sombreamento à GPU, o Three.js não envia de novo os demais atributos dos vértices.
 
 ### Modelo 3D do Fluence
 
@@ -98,6 +114,18 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 - Emende raspões com intervalos de até 4,5 segundos para chegar ao multiplicador de 8×.
 - Cada trecho de 950 m tem um desafio que concede 500 pontos antes do multiplicador e até 40 unidades de nitro. A orla, o centro, o túnel e a ponte se repetem, com trânsito gerado durante a corrida.
 - As cinco melhores pontuações, a personalização e as preferências ficam no armazenamento local do navegador.
+
+## Efeitos sonoros
+
+Os efeitos usam Opus em Ogg a 96 kb/s. O navegador usa os WAV originais quando não aceita Opus em Ogg ou ocorre um erro ao carregar o arquivo. Ao alterar um efeito em `public/audio`, atualize também sua versão compactada. Para gerar todos com FFmpeg e libopus, execute na raiz do projeto.
+
+```sh
+for file in public/audio/*.wav; do
+  ffmpeg -y -i "$file" -c:a libopus -b:a 96k -bitexact "${file%.wav}.ogg"
+done
+```
+
+Use `node tests/effects.mjs` para verificar a reprodução e a recuperação de falhas no Chromium.
 
 ## Trilha sonora
 

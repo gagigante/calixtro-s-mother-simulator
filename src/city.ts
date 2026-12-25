@@ -2,11 +2,31 @@ import * as T from 'three'
 import { blockBatch } from './blocks'
 import { plane, texture, vehicleFactory, gradient, halo } from './models'
 
+const modulus = 0x7fffffff
+function nextSeed(seed: number) {
+  // Park–Miller modulo 2^31 - 1. Each high bit folds back 31 places, so
+  // adding the low and high parts needs at most one subtraction.
+  const product = seed * 16807
+  const folded = (product & modulus) + Math.floor(product / 0x80000000)
+  return folded >= modulus ? folded - modulus : folded
+}
+
+export function addGrain(pixels: Uint8ClampedArray, power: number, seed: number) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    seed = nextSeed(seed)
+    const offset = power * (seed / modulus - 0.5)
+    pixels[i] += offset
+    pixels[i + 1] += offset
+    pixels[i + 2] += offset
+  }
+  return seed
+}
+
 // The fly-through is built once and released before the player can enter the garage.
 export function buildAvenue() {
   const root = new T.Group()
   let seed = 103
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const rand = () => (seed = nextSeed(seed)) / modulus
   const pick = <T>(a: T[]) => a[Math.floor(rand() * a.length)]
   const blocks = blockBatch()
   const block = (
@@ -21,10 +41,7 @@ export function buildAvenue() {
   const mat = (map: T.Texture) => new T.MeshBasicMaterial({ map })
   function grain(c: CanvasRenderingContext2D, w: number, h: number, power: number) {
     const data = c.getImageData(0, 0, w, h)
-    for (let i = 0; i < data.data.length; i += 4) {
-      const a = power * (rand() - 0.5)
-      for (let k = 0; k < 3; k++) data.data[i + k] += a
-    }
+    seed = addGrain(data.data, power, seed)
     c.putImageData(data, 0, 0)
   }
   const flare = texture(128, 128, (c) => {

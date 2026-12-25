@@ -13,6 +13,7 @@ export class Workshop {
   private current?: PlayerCar
   private incoming?: PlayerCar
   private elapsed = 0
+  private repeatUntil = 0
   private dirty = true
   private width = 0
   private height = 0
@@ -20,6 +21,7 @@ export class Workshop {
   constructor(private display: Display) {}
 
   reset() {
+    this.repeatUntil = 0
     this.current?.node.removeFromParent()
     this.incoming?.node.removeFromParent()
     this.dirty = true
@@ -39,7 +41,13 @@ export class Workshop {
     this.prepared.set(car, true)
   }
 
+  setRepeating(repeat: boolean) {
+    // Keep the label moving, but skip intermediate downloads. Bound the wait if keyup is lost.
+    this.repeatUntil = repeat ? performance.now() + 120 : 0
+  }
+
   prepare(car: PlayerCar, quality: number) {
+    if (this.repeatUntil > performance.now() && !this.prepared.has(car)) return 'loading'
     const status = car.prepare()
     if (status !== 'ready') return status
     if (!this.prepared.has(car)) {

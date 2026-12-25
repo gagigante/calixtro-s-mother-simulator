@@ -1,4 +1,5 @@
 import type { Display } from './display'
+import { illustration } from './art'
 import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
@@ -6,22 +7,39 @@ import { trafficTemplates, glow } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
-export function createPlayers() {
-  return {
-    fluence: fluence(),
-    palio: palio(),
-    palioMordeFronha: palio('mordeFronha'),
-    argo: argo(),
-    hb20: hb20(),
-    golf: golf(),
-    creta: creta(),
-    weekend: weekend(),
+const factories = {
+  fluence,
+  palio,
+  palioMordeFronha: () => palio('mordeFronha'),
+  argo,
+  hb20,
+  golf,
+  creta,
+  weekend,
+}
+type CarId = keyof typeof factories
+export type PlayerCar = ReturnType<(typeof factories)[CarId]>
+
+// The garage and race share the same node and loading state for each selected car.
+export class Players {
+  private cache = new Map<CarId, PlayerCar | undefined>()
+
+  get(id: CarId) {
+    if (!this.cache.has(id)) {
+      try {
+        this.cache.set(id, factories[id]())
+      } catch (error) {
+        // Let the normal fallback skip a failed constructor on subsequent frames.
+        console.error('Falha ao construir ' + id, error)
+        this.cache.set(id, undefined)
+      }
+    }
+    return this.cache.get(id)
   }
 }
-type Players = ReturnType<typeof createPlayers>
-export type PlayerCar = Players[keyof Players]
+
 export type Look = {
-  car: keyof Players
+  car: CarId
   reduced: boolean
   quality: number
   camera: number
@@ -29,13 +47,62 @@ export type Look = {
 
 let skyline: T.Texture | undefined
 export function preloadSkyline() {
-  return (skyline ??= new T.TextureLoader().load('/images/rio.png'))
+  if (skyline) return skyline
+  // Keep the same source for the background and its reflection, including PNG recovery.
+  const texture = new T.Texture()
+  loadSkyline((image) => {
+    texture.image = image
+    texture.needsUpdate = true
+  })
+  skyline = texture
+  return texture
+}
+
+async function loadSkyline(ready: (image: ImageBitmap | HTMLImageElement) => void) {
+  // Keep <picture> selection on browsers without a known AVIF bitmap decoder.
+  if (
+    typeof ImageDecoder === 'undefined' ||
+    typeof createImageBitmap !== 'function' ||
+    typeof OffscreenCanvas === 'undefined' ||
+    !(await ImageDecoder.isTypeSupported('image/avif').catch(() => false))
+  ) {
+    illustration('rio', ready)
+    return
+  }
+  const loader = new T.ImageBitmapLoader().setOptions({
+    imageOrientation: 'flipY',
+    premultiplyAlpha: 'none',
+  })
+  try {
+    const image = await loader.loadAsync('/images/rio.avif')
+    ready(stageSkyline(image))
+  } catch {
+    new T.ImageLoader().load('/images/rio.png', ready)
+  }
+}
+
+// WebGL uploads the background and its reflection with different filters. Stage the
+// decoded pixels once so both can copy the same surface without decoding again.
+function stageSkyline(image: ImageBitmap) {
+  try {
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    if (!context) return image
+    context.drawImage(image, 0, 0)
+    const surface = canvas.transferToImageBitmap()
+    image.close()
+    return surface
+  } catch {
+    return image
+  }
 }
 
 export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
   private sky = preloadSkyline()
+  private backdrop?: T.Mesh
+  private skyIntensity = new T.Uniform(1)
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)
@@ -48,6 +115,7 @@ export class World {
   private signs = Array.from({ length: 4 }, (_, i) => gantry(i))
   private pieces = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => tile(i, j)))
   private templates: T.Group[]
+  private copies = new Map<T.Group, T.Group[]>()
   private traffic = new Map<number, T.Group>()
   private smoke: T.Sprite[] = []
   private dark = 0
@@ -66,7 +134,6 @@ export class World {
         env.needsUpdate = true
         this.sky.onUpdate = null
       }
-    this.scene.background = this.sky
     this.scene.fog = this.fog
     this.templates = trafficTemplates(env)
     const sun = new T.DirectionalLight(0xffb278, 2.3)
@@ -93,6 +160,20 @@ export class World {
       this.smoke.push(p)
     }
   }
+  // Only the root pose changes. Removing a tile or car releases it for its next appearance.
+  private instance(template: T.Group) {
+    if (!template.parent) return template
+    let copies = this.copies.get(template)
+    if (!copies) {
+      copies = []
+      this.copies.set(template, copies)
+    }
+    for (const copy of copies) if (!copy.parent) return copy
+    const copy = template.clone()
+    // No more than five of a given tile can be visible. Cap cars at the same limit.
+    if (copies.length < 4) copies.push(copy)
+    return copy
+  }
   private place(o: T.Object3D, d: number, s: number, tangent: number) {
     o.matrixAutoUpdate = false
     o.matrix.makeShear(0, 0, 0, 0, tangent - slope(d), 0)
@@ -110,7 +191,7 @@ export class World {
       else this.scenery.remove(this.scenery.children[0])
       for (let i = this.scenery.children.length; i < count; i++) {
         const k = index + i - 1
-        this.scenery.add(this.pieces[district(k * 24)][(k + 4) % 4].clone())
+        this.scenery.add(this.instance(this.pieces[district(k * 24)][(k + 4) % 4]))
       }
       this.lastTile = index
     }
@@ -126,7 +207,7 @@ export class World {
     this.fog.color.copy(this.skyColor).lerp(this.night, this.dark)
     this.fog.density = 0.0056 + this.dark * 0.003
     this.ambient.intensity = 1.55 - 0.41 * this.dark
-    this.scene.backgroundIntensity = 1 - this.dark * 0.72
+    this.skyIntensity.value = 1 - this.dark * 0.72
     this.road.update(s, this.dark, this.fog.color, tangent)
     for (const [id, o] of this.traffic)
       if (!r.traffic.some((t) => t.id === id)) {
@@ -137,7 +218,7 @@ export class World {
       if (t.s > s + 325) continue
       let car = this.traffic.get(t.id)
       if (!car) {
-        car = this.templates[t.color * 3 + t.model].clone()
+        car = this.instance(this.templates[t.color * 3 + t.model])
         this.scene.add(car)
         this.traffic.set(t.id, car)
       }
@@ -162,7 +243,8 @@ export class World {
   render(r: Race, settings: Look, dt: number) {
     const { camera, sky, players } = this
     camera.aspect = innerWidth / innerHeight
-    const player = players[settings.car]
+    const player = players.get(settings.car)
+    if (!player) return
     if (player.node.parent !== this.driver) this.driver.clear().add(player.node)
     player.drive(r.s, r.vx * (r.drifting ? 0.019 : -0.011), r.braking)
     player.flare.opacity = r.boosting ? 0.8 + 0.2 * Math.random() : 0
@@ -201,7 +283,42 @@ export class World {
     camera.rotateZ(this.roll)
     camera.updateProjectionMatrix()
     sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
-    this.display.draw(this.scene, camera, settings.quality)
+    const renderer = this.display.prepare(settings.quality)
+    const { width, height } = renderer.domElement
+    // Keep the ordinary background up to the low-quality pixel budget. At
+    // small resolutions the extra depth test can cost more than it saves.
+    if (width * height > 1.1e6) {
+      this.scene.background = null
+      this.backdrop ??= this.createBackdrop()
+      this.backdrop.visible = true
+      sky.updateMatrix()
+    } else {
+      if (this.backdrop) this.backdrop.visible = false
+      this.scene.background = sky
+      this.scene.backgroundIntensity = this.skyIntensity.value
+    }
+    renderer.render(this.scene, camera)
+  }
+  private createBackdrop() {
+    // Three's background shader places its quad at the far plane. Draw it after
+    // opaque scenery so depth testing can skip hidden sky, before glass and lights.
+    const { vertexShader, fragmentShader } = T.ShaderLib.background
+    const background = new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: {
+        t2D: { value: this.sky },
+        uvTransform: { value: this.sky.matrix },
+        backgroundIntensity: this.skyIntensity,
+      },
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const backdrop = new T.Mesh(new T.PlaneGeometry(2, 2), background)
+    backdrop.frustumCulled = false
+    backdrop.renderOrder = 1
+    this.scene.add(backdrop)
+    return backdrop
   }
   reset() {
     for (const o of this.traffic.values()) this.scene.remove(o)

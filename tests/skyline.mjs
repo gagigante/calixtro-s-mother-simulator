@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const skyline = '/images/rio.png'
+const skyline = '/images/rio.avif'
 const bytes = (await stat('public' + skyline)).size
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
 await server.listen()
@@ -18,7 +18,8 @@ try {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname === skyline) requests.push(request)
+      const path = new URL(request.url()).pathname
+      if (path === skyline || path === '/images/rio.png') requests.push(request)
     })
     await page.route('**/music/**', (route) => route.fulfill({ json: [] }))
     await page.addInitScript((fail) => {
