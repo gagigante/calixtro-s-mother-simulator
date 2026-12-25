@@ -3,16 +3,18 @@ import { batch, box, flat, glow, mesh, plane, texture } from './models'
 import { center } from './simulation'
 
 export function road() {
-  const grain = texture(512, 512, (c) => {
-    const img = c.createImageData(512, 512)
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = Math.random() * 255
-      img.data.set([v, v, v, 255], i)
-    }
-    c.putImageData(img, 0, 0)
-  })
+  // The shader samples only red. getRandomValues accepts up to 64 KiB per call.
+  const size = 512
+  const noise = new Uint8Array(size * size)
+  const chunk = 64 * 1024
+  for (let i = 0; i < noise.length; i += chunk) crypto.getRandomValues(noise.subarray(i, i + chunk))
+  const grain = new T.DataTexture(noise, size, size, T.RedFormat)
   grain.wrapS = grain.wrapT = T.RepeatWrapping
-  grain.colorSpace = T.NoColorSpace
+  grain.magFilter = T.LinearFilter
+  grain.minFilter = T.LinearMipmapLinearFilter
+  grain.anisotropy = 4
+  grain.generateMipmaps = true
+  grain.needsUpdate = true
   const mat = new T.ShaderMaterial({
     uniforms: { grain: { value: grain }, dark: { value: 0 }, fogTint: { value: new T.Color() } },
     vertexShader: `
