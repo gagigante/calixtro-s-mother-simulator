@@ -540,6 +540,17 @@ try {
   })
   assert.equal(traffic.count, 21)
   assert.ok(traffic.bytesUsed * 10 <= traffic.originalBytes)
+  // Selecting one car must not build the other cars or rebuild it when revisited.
+  const playerCache = await phone.evaluate(async () => {
+    const { Players } = await import('/src/world.ts')
+    const players = new Players()
+    const initial = players.cache.size
+    const first = players.get('fluence')
+    const selected = [...players.cache.keys()]
+    const other = players.get('palio')
+    return { initial, selected, distinct: first !== other, reused: first === players.get('fluence') }
+  })
+  assert.deepEqual(playerCache, { initial: 0, selected: ['fluence'], distinct: true, reused: true })
   await phone.close()
   assert.deepEqual(errors, [])
   console.log(
