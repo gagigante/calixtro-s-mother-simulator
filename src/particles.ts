@@ -3,14 +3,13 @@ import type { Race } from './simulation'
 
 const count = 90
 export class Particles {
-  private paths = new T.BufferGeometry()
   private positions = new T.BufferAttribute(new Float32Array(count * 6), 3)
   private material = new T.LineBasicMaterial({
     blending: T.AdditiveBlending,
     transparent: true,
     depthWrite: false,
   })
-  lines = new T.LineSegments(this.paths, this.material)
+  lines = new T.LineSegments(new T.BufferGeometry(), this.material)
   private seeds = Array.from({ length: count }, () => ({
     x: Math.random() * 2 - 1,
     y: Math.random(),
@@ -18,7 +17,7 @@ export class Particles {
     age: Math.random(),
   }))
   constructor() {
-    this.paths.setAttribute('position', this.positions)
+    this.lines.geometry.setAttribute('position', this.positions)
     this.lines.frustumCulled = false
   }
   render(r: Race, still: boolean, crashProgress: number, yaw: number) {
@@ -34,7 +33,7 @@ export class Particles {
     const front = flash ? strike.ahead : 0
     const dx = r.x + side * Math.cos(yaw) - front * Math.sin(yaw)
     const dz = -front * Math.cos(yaw) - side * Math.sin(yaw)
-    this.paths.setDrawRange(0, flash ? 2 * Math.ceil(count * (0.14 + force * 0.86)) : 2 * count)
+    this.lines.geometry.setDrawRange(0, flash ? 2 * Math.ceil(count * (0.14 + force * 0.86)) : 2 * count)
     this.material.color.set(speed ? 0x82dcff : 0xffb843)
     this.material.opacity = speed ? 0.38 : flash ? (1 - progress) * (0.44 + force * 0.56) : 0.83
     for (const [i, seed] of this.seeds.entries()) {

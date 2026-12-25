@@ -4,4 +4,6 @@ dist
 *.mp4
 *.local
 .DS_Store
+# 100 MB original, see the README
+/hyundai_creta.glb
 src/music/*.mp3

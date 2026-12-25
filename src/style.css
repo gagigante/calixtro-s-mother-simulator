@@ -11,6 +11,7 @@
   --u: min(1vh, 0.61vw);
   --side: 6.2vw;
   --motor: 'Barlow Condensed', sans-serif;
+  --menu-font: 'Russo One', sans-serif;
   color: #fff;
   background: #070612;
   font:
@@ -61,10 +62,20 @@ svg {
   inset: 0;
   overflow: hidden;
 }
-.flat-menu #world:empty {
-  background:
-    linear-gradient(#0706124d, #070612bc),
-    url(/images/capa.png) center / cover no-repeat;
+#world picture:not(:only-child) {
+  display: none;
+}
+#world picture img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#world picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0706124d, #070612bc);
 }
 #shade {
   background:
@@ -94,7 +105,7 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   display: block;
   position: absolute;
   inset: 0;
-  font: 800 italic clamp(30px, 7vh, 80px) var(--motor);
+  font: 400 clamp(30px, 7vh, 80px) var(--menu-font);
   text-transform: uppercase;
   color: #fff9e9;
   background: #0a091899;
@@ -141,9 +152,7 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   padding: 0;
   text-align: center;
   color: #eeeae1;
-  font:
-    400 88px/1 'Russo One',
-    sans-serif;
+  font: 400 88px/1 var(--menu-font);
   letter-spacing: 0.086em;
   transform: scaleX(1.17);
   text-shadow:
@@ -169,14 +178,13 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
     0 0 46px #ff8219b0;
 }
 .home .row:focus-visible {
-  outline: 2px solid #ffcf7a;
   outline-offset: -7px;
 }
 [data-screen='home'] {
   --cyan: #ffcf7a;
 }
 [data-screen='home'] .hints {
-  font-family: 'Russo One', sans-serif;
+  font-family: var(--menu-font);
   font-weight: 400;
 }
 [data-screen='home'] .song i,
@@ -349,7 +357,6 @@ kbd:last-of-type {
   text-align: left;
 }
 .song i {
-  color: var(--pink);
   gap: 0.085em;
   font-size: clamp(24px, 3.6vh, 48px);
 }
@@ -358,17 +365,12 @@ kbd:last-of-type {
   width: 0.115em;
   transform: skew(-6deg);
 }
-.song:hover strong,
-.radio .square:hover {
-  color: var(--pink);
-}
 .song strong {
   display: block;
   font: 700 italic clamp(20px, 2.8vh, 36px) var(--motor);
   letter-spacing: 0.025em;
 }
 small,
-.sub,
 .link {
   font: 800 clamp(12px, 1.65vh, 22px) Barlow;
   letter-spacing: 0.12em;
@@ -430,8 +432,7 @@ h1 {
   align-items: center;
 }
 .note,
-.sub,
-.empty {
+.sub {
   margin: calc(3.5 * var(--u)) 0 0 0.8em;
 }
 .note svg,
@@ -460,7 +461,6 @@ h1 {
 .choice > div b {
   display: flex;
   align-items: center;
-  gap: 0.45em;
   font-size: 0.73em;
 }
 .choice .square:hover {
@@ -549,7 +549,6 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
 }
 .metric,
 .instruments,
-#zone,
 #count,
 .controls,
 #track,
@@ -575,7 +574,6 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   margin-top: 0.3em;
   font-size: 0.82em;
 }
-#zone,
 #count {
   left: 50%;
   transform: translateX(-50%);
@@ -583,7 +581,7 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   text-align: center;
 }
 #zone {
-  top: 4.5vh;
+  white-space: nowrap;
   letter-spacing: 0.1em;
   font: 800 clamp(12px, 1.8vh, 26px) Barlow;
 }
@@ -641,6 +639,16 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   border-radius: 4px;
   background: #080414b3;
   margin: 0 0.38em 0 1.1vw;
+}
+.controls svg,
+#mission svg,
+#track svg {
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+#mission svg,
+#track svg {
+  margin-right: 0.25em;
 }
 .controls span:first-child {
   margin-left: 0;
@@ -782,6 +790,9 @@ body.still *:before {
   .choice > div {
     width: 60%;
   }
+  .choice > div b {
+    font-size: 0.68em;
+  }
   .choice .square {
     font-size: 0.8em;
   }
@@ -805,9 +816,6 @@ body.still *:before {
   .fuel small,
   #zone {
     font-size: 2.6vw;
-  }
-  #zone {
-    top: 5vh;
   }
   .instruments {
     bottom: 15vh;
@@ -874,22 +882,12 @@ body.still *:before {
 #world {
   background: #251231;
 }
-@media (max-aspect-ratio: 1/1) {
-  .choice > div b {
-    font-size: 0.68em;
-  }
-}
 .route {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
   top: 4.55vh;
-}
-.route #zone {
-  position: static;
-  transform: none;
-  color: #fff;
 }
 #mission {
   font-size: clamp(14px, 2.25vh, 28px);
@@ -917,9 +915,7 @@ body.still *:before {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  #mission {
-    font-size: 3.5vw;
-  }
+  #mission,
   .result span {
     font-size: 3.5vw;
   }

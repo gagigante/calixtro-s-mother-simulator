@@ -1,7 +1,7 @@
 // Build two lightweight levels from the published garage models. No runtime
 // simplification, image decoding or extra copies for different paint colours.
 import { mkdir } from 'node:fs/promises'
-import { Document, NodeIO } from '@gltf-transform/core'
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { Color } from 'three'
 
@@ -11,6 +11,8 @@ const sources = {
   argo: 'fiat_argo',
   hb20: 'hyundai_hb20',
   golf: 'vw_golf',
+  creta: 'hyundai_creta',
+  weekend: 'palio_weekend',
 }
 
 // Keep the garage paint material. Its vertex colours carry only the original shading.
@@ -100,7 +102,7 @@ function combine(doc, mesh, material, parts, far) {
   return indices.length / 3
 }
 
-const io = new NodeIO()
+const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE)
 await MeshoptSimplifier.ready
 await mkdir('public/models/rivals', { recursive: true })
 for (const [id, file] of Object.entries(sources)) {

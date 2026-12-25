@@ -1,7 +1,7 @@
 // Offline conversion only. Group names and material assignments belong to palio.skp.
 import { bakeOcclusion } from './occlusion.mjs'
 import { SkpFile, worldPositions } from 'openskp'
-import { Document, NodeIO } from '@gltf-transform/core'
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core'
 import * as T from 'three'
 import {
   mergeGeometries,
@@ -61,10 +61,10 @@ material('housing', 0x353545, 0.35, 0.26)
 
 function finish(group, name) {
   if (group.includes('Agrupar#33')) return name === '[Color A07]' ? 'badge' : 'chrome'
+  if (name === 'Material#17') return 'headlight'
   if (group.includes('Agrupar#21')) {
     if (name === 'Material#10') return 'lens'
     if (name === '[Color B01]') return 'chrome'
-    if (name === 'Material#17') return 'headlight'
     return 'housing'
   }
   if (group.includes('Agrupar#14')) {
@@ -74,7 +74,6 @@ function finish(group, name) {
   }
   if (name === '[Translucent Glass Gray]') return 'glass'
   if (name === 'Material#26') return 'lens'
-  if (name === 'Material#17') return 'headlight'
   if (name === '[Color A06]') return 'reflector'
   if (name === 'w1') return 'wheel'
   if (name === 'w2' || !name) return 'rim'
@@ -144,5 +143,5 @@ for (const [name, parts] of groups) {
   }
 }
 await mkdir('public/models', { recursive: true })
-await new NodeIO().write('public/models/palio.glb', doc)
+await new NodeIO().setVertexLayout(VertexLayout.SEPARATE).write('public/models/palio.glb', doc)
 console.log(triangles, 'triangles,', groups.size, 'groups')

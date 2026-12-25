@@ -25,24 +25,45 @@ export function soundAllowed() {
     () => false,
   )
 }
+
+function effect(name: string) {
+  const path = '/audio/' + name
+  if (!document.createElement('audio').canPlayType('audio/ogg; codecs="opus"'))
+    return new Audio(path + '.wav')
+
+  const audio = new Audio(path + '.ogg')
+  // Keep the same element, including loop and volume settings, if the Ogg fails.
+  audio.addEventListener(
+    'error',
+    () => {
+      const playing = !audio.paused
+      audio.src = path + '.wav'
+      if (playing) audio.play().catch(() => {})
+    },
+    { once: true },
+  )
+  return audio
+}
+
 export class AudioDeck {
   private effects = Object.fromEntries(
-    ['boost', 'engine', 'skid', 'crash', 'click', 'wind'].map((key) => [
-      key,
-      new Audio('/audio/' + key + '.wav'),
-    ]),
+    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [key, effect(key)]),
   )
   private custom = new Map<number, string>()
   private files = new Map<number, string>()
   private music = new Audio()
+  private deferHosted = true
   private active = -1
   private muted = false
   private volume = 0.75
   private fx = 0.75
   private turbo = false
   private paused = false
+  private pendingSong?: number
   constructor() {
     this.music.loop = true
+    // setLevels enables eager loading the first time effects are audible.
+    for (const a of Object.values(this.effects)) a.preload = 'none'
     this.effects.engine.loop = true
     this.effects.engine.preservesPitch = false
     this.effects.skid.loop = true
@@ -57,6 +78,9 @@ export class AudioDeck {
     })
     void this.loadHosted()
   }
+  prepareOpening() {
+    if (!this.muted && this.fx) this.effects.wind = effect('wind')
+  }
   // Tracks bundled from src/music win; the rest come from the bucket when the Worker lists them.
   private async loadHosted() {
     try {
@@ -69,24 +93,37 @@ export class AudioDeck {
       // The Vite dev server has no Worker, so there is no hosted soundtrack.
     }
   }
+  waitForGesture() {
+    // prime() replaces the music source, so skip the download while waiting.
+    this.music.preload = 'none'
+  }
   // Safari only lets an element start by itself later if it has already played during a gesture.
   prime() {
     this.music.src = silence
+    this.music.preload = 'auto'
     this.music.play().catch(() => {})
     this.select(this.active)
   }
   unlock() {
-    if (this.music.paused) this.select(this.active)
+    if (!this.paused && this.music.paused) this.select(this.active)
   }
   setLevels(muted: boolean, music: number, fx: number) {
     this.muted = muted
+    if (!muted && fx > 0 && this.effects.engine.preload === 'none')
+      for (const a of Object.values(this.effects)) a.preload = 'auto'
     this.fx = fx / 100
     this.volume = music / 100
     this.music.volume = this.muted ? 0 : this.volume
+    // Once sound has been enabled, keep tracks running through subsequent mutes.
+    if (this.deferHosted && !muted && music > 0) {
+      this.deferHosted = false
+      if (this.active >= 0 && !this.music.hasAttribute('src')) this.select(this.active)
+    }
     for (const a of Object.values(this.effects)) a.muted = muted
   }
   play(key: string, gain = 1) {
     const a = this.effects[key]
+    if (a.preload === 'none') return
     a.currentTime = 0
     a.volume = this.fx * gain
     if (!this.muted) a.play().catch(() => {})
@@ -98,13 +135,15 @@ export class AudioDeck {
   }
   syncWind(remaining: number, start = false) {
     const { wind } = this.effects
+    if (!wind) return
     if (!remaining || document.hidden || this.muted || !this.fx) {
       wind.pause()
       return
     }
-    // The clip spans the entire flight. Slow frames can advance the camera less than real time.
+    // An Ogg served without byte ranges can report Infinity. Play it, but only seek to a finite time.
     const time = wind.duration - remaining
-    if (Math.abs(wind.currentTime - time) > 0.25) wind.currentTime = Math.max(0, time)
+    if (Number.isFinite(time) && Math.abs(wind.currentTime - time) > 0.25)
+      wind.currentTime = Math.max(0, time)
     if (start) {
       wind.volume = this.fx
       wind.play().catch(() => {})
@@ -119,10 +158,19 @@ export class AudioDeck {
     this.custom.set(i, URL.createObjectURL(file))
     if (i === this.active) this.select(i)
   }
+  chooseSong(i: number) {
+    if (!this.paused) return this.select(i)
+    // Browsers download paused audio as soon as src changes. Preload only the
+    // settled choice. Resume still selects the latest track in the user gesture.
+    this.active = i
+    clearTimeout(this.pendingSong)
+    this.pendingSong = window.setTimeout(() => this.select(i), 120)
+  }
   select(i: number) {
+    clearTimeout(this.pendingSong)
     this.active = i
     const src = this.custom.get(i) ?? this.files.get(i)
-    if (!src) {
+    if (!src || (this.deferHosted && src.startsWith('/music/'))) {
       this.music.pause()
       this.music.removeAttribute('src')
       return
@@ -131,8 +179,10 @@ export class AudioDeck {
     if (!this.paused) this.music.play().catch(() => {})
   }
   update(r: Race) {
+    if (!this.fx && this.effects.engine.preload === 'none') return
     const { engine, skid } = this.effects
-    if (!this.muted && engine.paused) engine.play().catch(() => {})
+    // A failed source stays in error until reloaded. Gesture rejections leave error clear.
+    if (!this.muted && engine.paused && !engine.error) engine.play().catch(() => {})
     const speed = Math.abs(r.speed)
     const gear = Math.min(5, Math.floor(speed / 48))
     const coasting = r.mode === 'street' && !r.throttle && !(r.braking && r.speed < 0)
@@ -140,7 +190,7 @@ export class AudioDeck {
     engine.volume = this.fx * (r.boosting ? 0.72 : coasting ? 0.21 : 0.49)
     const slip = Math.abs(r.slideAngle)
     if (r.drifting || (slip > 0.13 && speed > 30) || (r.scrape && speed > 12)) {
-      if (!this.muted && skid.paused) this.play('skid')
+      if (!this.muted && skid.paused && !skid.error) this.play('skid')
       skid.volume = this.fx * (r.scrape ? 0.65 : Math.min(0.82, 0.18 + 1.3 * slip))
     } else skid.pause()
     if (r.boosting && !this.turbo) this.play('boost')

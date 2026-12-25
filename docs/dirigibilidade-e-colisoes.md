@@ -47,7 +47,7 @@ A escolha desse episódio aproxima a comparação da época de Midnight Club 3. 
 
 A simulação roda a 120 Hz. O [controle compartilhado](../src/simulation.ts) filtra o esterço e estima a carga pela aceleração longitudinal. Na [rua](../src/street.ts), a resposta cresce com o ângulo do volante, perde sensibilidade em alta e inverte na ré. O carro conserva o rumo escolhido após o giro residual. O drift entra acima de 92 km/h e sai ao cair para 89 km/h ou menos. A pequena diferença evita oscilar entre os dois estados. Nitro e drift continuam mutuamente exclusivos.
 
-Os cinco carros mantêm a curva de potência e os limites de velocidade. O comprimento de colisão acompanha os modelos publicados, incluindo a escala de 1,06 do Palio. A largura útil exclui os retrovisores. Massa, resposta e aderência são valores relativos de jogabilidade. Os [perfis](../src/contact.ts) não representam especificações de fábrica.
+Os sete modelos mantêm a curva de potência e os limites de velocidade. O comprimento de colisão acompanha os modelos publicados, incluindo as escalas de 1,06 do Palio Fire e de 1,04 da Palio Weekend. A largura útil exclui os retrovisores. Massa, resposta e aderência são valores relativos de jogabilidade. Os [perfis](../src/contact.ts) não representam especificações de fábrica.
 
 ### Colisões
 
@@ -95,29 +95,24 @@ A quina permite continuar a ultrapassagem, com uma correção de volante. A tras
 
 | Perfil | Conclusões | Tempo médio | Vitórias | Batidas por prova | Maior intervalo lento |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Freio | 20/20 | 147,6 s | 6 | 22,9 | 1,33 s |
-| Drift | 20/20 | 139,1 s | 9 | 17,9 | 3,26 s |
-| Drift e nitro na largada | 20/20 | 136,1 s | 9 | 13,9 | 1,98 s |
-| Erro na primeira saída | 20/20 | 148,0 s | 0 | 11,5 | 1,81 s |
-| Erro na última saída | 19/20 | 151,3 s | 0 | 17,8 | 100,17 s |
+| Freio | 20/20 | 146,9 s | 4 | 25,0 | 3,02 s |
+| Drift | 20/20 | 138,7 s | 8 | 17,4 | 2,11 s |
+| Drift e nitro na largada | 20/20 | 136,4 s | 10 | 13,1 | 2,64 s |
+| Erro na primeira saída | 20/20 | 148,4 s | 0 | 12,1 | 2,19 s |
+| Erro na última saída | 20/20 | 150,6 s | 0 | 17,4 | 2,11 s |
 
-Nas provas com freio, drift e nitro, pelo menos um rival ainda em prova estava a menos de 50 m do jogador em 98%, 99% e 97% das amostras, respectivamente. Com os mesmos 20 padrões de trânsito e sem comandos do jogador, os nove rivais passaram pelos sete checkpoints nas 20 provas.
-
-No teste de erro na última saída com a semente 4004, o piloto de teste ficou acelerando contra a barreira até o limite de 220 s. Esse piloto não dá ré. Os nove rivais terminaram a prova. O tempo médio considera apenas as provas concluídas.
+Nas provas com freio, drift e nitro, pelo menos um rival ainda em prova estava a menos de 50 m do jogador em 100%, 99% e 98% das amostras, respectivamente. Com os mesmos 20 padrões de trânsito e sem comandos do jogador, os nove rivais passaram pelos sete checkpoints nas 20 provas.
 
 O piloto antecipa o giro residual, reencontra o acelerador após uma pancada e não tenta desviar dos civis. A contagem de batidas mudou por causa da proteção por par e da geometria. Compare a saída de curva e as perdas de velocidade pelos ensaios controlados. As provas completas medem o conjunto de física, trânsito e piloto.
 
 ### Custo do grid
 
-Comparei o grid original de três rivais com o de nove em duas colunas. Em duas medições locais com Node 24, alternei as versões nas oito primeiras sementes de drift, após uma prova de aquecimento. Medi o tempo de simulação de cada bloco de 12 passos, dividido por 12.
+O protótipo inicial tinha três rivais. A versão com nove usa seis modelos da garagem e três carros genéricos, todos com dois níveis de detalhe.
 
-| Rivais | Mediana por passo | Percentil 95 por passo |
-| --- | ---: | ---: |
-| 3 | 27,2 a 27,6 µs | 32,0 a 40,3 µs |
-| 9 | 26,0 a 26,5 µs | 34,5 a 35,6 µs |
+Em uma medição local com Node 24, alternei as duas versões nas oito primeiras sementes de drift, após uma prova de aquecimento. Medi o tempo de simulação de cada bloco de 12 passos, dividido por 12. Na execução isolada, a mediana passou de 27,1 para 25,9 µs por passo e o percentil 95 passou de 29,6 para 29,9 µs. Em outra execução com os testes de navegador em paralelo, a mediana passou de 34,2 para 34,0 µs por passo e o percentil 95 subiu de 65,8 para 73,0 µs. Esses tempos variam com a carga da máquina.
 
-Na largada com o Fluence, em 1280 × 720 e qualidade intermediária, o contador do Three.js passou de 516 para 494 chamadas de desenho por quadro. A geometria da cena passou de 152.282 para 163.410 triângulos. Em uma comparação consecutiva de 80 quadros por versão, após 10 de aquecimento, a mediana do intervalo entre quadros foi de 133,3 ms em ambas. O Chromium de teste usa renderização por software. Os tempos variam com a carga da máquina e não estimam o desempenho de um celular físico.
+Na largada com o Fluence, em 1280 × 720 e qualidade intermediária, o contador do Three.js registrou 400 chamadas de desenho e 165.620 triângulos por quadro. O protótipo anterior registrava 516 chamadas e 152.282 triângulos. A versão atual inclui também as otimizações de cenário e materiais incorporadas da branch principal. A medição no Chromium com renderização por software não estima a taxa de quadros de um celular físico.
 
 ### Limites da validação
 
-Os [testes de contato](../tests/contact.test.mjs) e de [direção](../tests/street.test.mjs) cobrem a recuperação, a ré, pancadas em cadeia, contravolante e os cinco carros. O [teste no Chromium](../tests/browser.mjs) verifica também os mesmos veículos a 3,2 m e 5,5 m atrás do jogador, a chegada e a troca de modo. A simulação de colisão é plana e os rivais retomam trajetórias programadas. O ensaio em tela vertical usa emulação. O conforto em aparelhos físicos e a preferência de jogadores ainda exigem teste humano.
+Os [testes de contato](../tests/contact.test.mjs) e de [direção](../tests/street.test.mjs) cobrem a recuperação, a ré, pancadas em cadeia, contravolante e os sete modelos. O [teste no Chromium](../tests/browser.mjs) verifica também os mesmos veículos a 3,2 m e 5,5 m atrás do jogador, a chegada e a troca de modo. A simulação de colisão é plana e os rivais retomam trajetórias programadas. O ensaio em tela vertical usa emulação. O conforto em aparelhos físicos e a preferência de jogadores ainda exigem teste humano.

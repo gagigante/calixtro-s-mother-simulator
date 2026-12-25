@@ -25,6 +25,7 @@ function levels(node: T.Group, near: T.Object3D, far: T.Object3D, drive?: (bot: 
 export class RivalCars {
   private models = new Map<Bot['model'], RivalCar>()
   private player?: Model
+  private pending = new EventTarget()
   private status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
 
   constructor(
@@ -38,22 +39,19 @@ export class RivalCars {
       this.status = 'idle'
       return 'error'
     }
-    if (this.status === 'loading' || (this.status === 'ready' && this.player === race.model))
-      return this.status
+    if (this.status === 'loading') return this.pending
+    if (this.status === 'ready' && this.player === race.model) return 'ready'
     this.player = race.model
     this.status = 'loading'
     const loader = new GLTFLoader()
     const load = async ({ model }: Bot) => {
       if (this.models.has(model)) return
       if (typeof model === 'number') {
-        const color = [0, 3, 1, 5, 4][model]
-        const near =
-          model < 3
-            ? this.templates[color * 3 + model].clone()
-            : vehicle(this.env, model, trafficPaints[color])
+        const color = [0, 3, 1][model]
+        const near = this.templates[color * 3 + model].clone()
         const far = vehicle(this.env, model, trafficPaints[color], true)
         const node = new T.Group()
-        node.name = ['coupe', 'suv', 'hatch', 'pickup', 'van'][model]
+        node.name = ['coupe', 'suv', 'hatch'][model]
         node.add(near, far)
         this.models.set(model, levels(node, near, far))
         return
@@ -61,14 +59,17 @@ export class RivalCars {
       const { scene } = await loader.loadAsync('/models/rivals/' + model + '.glb')
       if (!scene.getObjectByName('near') || !scene.getObjectByName('far'))
         throw Error('Modelo de rival inválido: ' + model)
-      this.models.set(model, this.garageCar(scene, this.players[model]))
+      const garage = this.players.get(model)
+      if (!garage) throw Error('Carro indisponível: ' + model)
+      this.models.set(model, this.garageCar(scene, garage))
     }
     Promise.allSettled(race.bots.map(load)).then((results) => {
       const failure = results.find((r) => r.status === 'rejected')
       if (failure) console.warn('Falha ao carregar os rivais', failure.reason)
       this.status = failure ? 'error' : 'ready'
+      this.pending.dispatchEvent(new Event('settled'))
     })
-    return this.status
+    return this.pending
   }
 
   get(model: Bot['model']) {
@@ -92,7 +93,8 @@ export class RivalCars {
     // Reuse the calibrated plates, tyre shadows and light positions. Never
     // reparent the player's parts or change their materials while racing.
     garage.node.traverse((obj) => {
-      if (obj instanceof T.Mesh && obj.material === plate) near.add(obj.clone())
+      if (obj.name === 'cabin' || (obj instanceof T.Mesh && obj.material === plate))
+        near.add(obj.clone())
     })
     const lamps = garage.lamps.clone()
     const flare = garage.flare.clone()

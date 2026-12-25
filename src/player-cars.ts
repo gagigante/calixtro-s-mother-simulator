@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { crew } from './crew'
 import { batch, box, glow, matte, mesh, plane, shadow, flat, plate, texture } from './models'
 
 // A dark horizon and long highlights keep the silver paint neutral at sunset.
@@ -47,7 +48,27 @@ function lettering(text: string) {
   })
 }
 const env = reflections()
-function playerCar(name: string, url: string, radius: number) {
+const palioModel = '/models/palio.glb'
+let palioTemplate: Promise<T.Group> | undefined
+function loadModel(url: string) {
+  const load = () => new GLTFLoader().loadAsync(url).then(({ scene }) => scene)
+  if (url !== palioModel) return load()
+  // The two Palios share one GLB. Keep the original scene unpainted, including during a handoff.
+  palioTemplate ??= load()
+  return palioTemplate.then((template) => {
+    const scene = template.clone()
+    const materials = new Map<T.Material, T.Material>()
+    scene.traverse((obj) => {
+      if (!(obj instanceof T.Mesh)) return
+      const mat = obj.material
+      if (!materials.has(mat)) materials.set(mat, mat.clone())
+      obj.material = materials.get(mat)!
+    })
+    return scene
+  })
+}
+
+function playerCar(name: string, url: string, radius: number, paintColor?: number) {
   const node = new T.Group(),
     fx = new T.Group()
   const suspension = new T.Group()
@@ -57,17 +78,19 @@ function playerCar(name: string, url: string, radius: number) {
     lamps = glow(0xff1525, 0.9)
   const wheels: T.Object3D[] = []
   let tail: T.MeshStandardMaterial | undefined
+  // Repeated prepares share a single completion signal, even across garage and race.
+  const pending = new EventTarget()
   let status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
   function prepare() {
-    if (status !== 'idle') return status
+    if (status !== 'idle') return status === 'loading' ? pending : status
     status = 'loading'
-    new GLTFLoader()
-      .loadAsync(url)
-      .then(({ scene }) => {
+    loadModel(url)
+      .then((scene) => {
         scene.traverse((obj) => {
           if (obj.name.startsWith('wheel_') && !(obj instanceof T.Mesh)) wheels.push(obj)
           if (!(obj instanceof T.Mesh)) return
           const mat = obj.material as T.MeshStandardMaterial
+          if (mat.name === 'paint' && paintColor !== undefined) mat.color.setHex(paintColor)
           mat.envMap = env
           mat.envMapIntensity =
             mat.name === 'paint' || mat.name === 'roof' ? 0.86 : mat.name === 'glass' ? 0.51 : 0.6
@@ -83,10 +106,12 @@ function playerCar(name: string, url: string, radius: number) {
         status = 'ready'
       })
       .catch((error) => {
+        if (url === palioModel) palioTemplate = undefined
         console.error('Falha ao carregar ' + name, error)
         status = 'error'
       })
-    return status
+      .finally(() => pending.dispatchEvent(new Event('settled')))
+    return pending
   }
   function drive(distance: number, steering: number, brake: boolean, pitch = 0, roll = 0) {
     suspension.rotation.set(pitch, 0, roll)
@@ -102,8 +127,14 @@ function playerCar(name: string, url: string, radius: number) {
   return { node, fx, flare, lamps, drive, prepare, radius, env }
 }
 
-export function palio() {
-  const car = playerCar('Fiat Palio Fire', '/models/palio.glb', 0.3)
+export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
+  const white = version === 'mordeFronha'
+  const car = playerCar(
+    white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio Fire',
+    palioModel,
+    0.3,
+    white ? 0xffffff : undefined,
+  )
   const { node, fx, flare, lamps } = car
   node.scale.setScalar(1.06)
   box(node, flat(0x211e26), 0.516, 0.164, 0.022, 0, 0.786, 1.911).rotation.x = -0.12
@@ -129,11 +160,15 @@ export function palio() {
   return car
 }
 
+let sharedReflection: T.MeshBasicMaterial | undefined
+function tailLightReflection() {
+  return (sharedReflection ??= glow(0xff1527, 0.61))
+}
+
 export function fluence() {
   const car = playerCar('Renault Fluence', '/models/renault_fluence.glb', 0.314)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x1d1b28)
-  const reflected = glow(0xff1527, 0.61)
   // The recess at the back slopes inwards towards the boot lid.
   box(node, graphite, 0.492, 0.126, 0.026, 0, 0.834, 2.195).rotation.x = -0.105
   plane(node, plate, 0.472, 0.115, 0, 0.834, 2.21).rotation.x = -0.105
@@ -145,7 +180,7 @@ export function fluence() {
       plane(fx, shadow, 0.85, 0.77, side * 0.762, 0.015, z, true)
     }
     plane(fx, lamps, 0.68, 0.4, side * 0.61, 0.905, 2.119).rotation.y = side * 0.43
-    plane(fx, reflected, 1.2, 4.1, side * 0.635, 0.032, 2.6, true)
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.635, 0.032, 2.6, true)
   }
   // Follow the slanted lip of the GLB's single left exhaust, inset under the bumper.
   const outlet = new T.Vector3(-0.397, 0.347, 2.215)
@@ -169,7 +204,6 @@ export function fluence() {
 export function argo() {
   const car = playerCar('Fiat Argo', '/models/fiat_argo.glb', 0.319)
   const { node, fx, flare, lamps } = car
-  const reflected = glow(0xff1527, 0.61)
   // The rear plate sits on a sloped recess low in the bumper.
   plane(node, plate, 0.396, 0.117, 0, 0.502, 1.975).rotation.x = -0.312
   plane(node, plate, 0.396, 0.117, 0, 0.487, -2.017).rotation.set(-0.012, Math.PI, 0)
@@ -180,7 +214,7 @@ export function argo() {
       plane(fx, shadow, 0.85, 0.77, side * 0.759, 0.015, z, true)
     }
     plane(fx, lamps, 0.66, 0.32, side * 0.581, 0.938, 1.886).rotation.y = side * 0.42
-    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.32, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.61, 0.03, 2.32, true)
   }
   fx.renderOrder = 1
   plane(fx, shadow, 5.2, 8.6, 0, 0.012, 0, true)
@@ -195,7 +229,6 @@ export function hb20() {
   const car = playerCar('Hyundai HB20', '/models/hyundai_hb20.glb', 0.3123)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x20202b)
-  const reflected = glow(0xff1527, 0.61)
 
   // The rear recess is shallow. The front bracket spans the curve above the lower grille.
   box(node, graphite, 0.423, 0.132, 0.025, 0, 0.453, 1.947).rotation.x = -0.06
@@ -212,7 +245,7 @@ export function hb20() {
       plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
     }
     plane(fx, lamps, 0.61, 0.293, side * 0.56, 0.951, 1.848).rotation.y = side * 0.39
-    plane(fx, reflected, 1.12, 4, side * 0.59, 0.03, 2.32, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.59, 0.03, 2.32, true)
   }
 
   // No exhaust mesh in the source. Tuck a single outlet under the right bumper lip.
@@ -246,7 +279,6 @@ export function golf() {
   const car = playerCar('VW Golf Reels', '/models/vw_golf.glb', 0.3069)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x191923)
-  const reflected = glow(0xff1527, 0.61)
 
   // The rear bumper has a narrow, sloping recess below the hatch.
   box(node, graphite, 0.328, 0.132, 0.015, 0, 0.45, 2.032).rotation.x = -0.225
@@ -283,7 +315,7 @@ export function golf() {
       plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
     }
     plane(fx, lamps, 0.57, 0.31, side * 0.604, 0.835, 1.929).rotation.y = side * 0.36
-    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.36, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.61, 0.03, 2.36, true)
   }
   plane(fx, flare, 0.66, 2.25, -0.448, 0.256, 2.585, true)
   plane(fx, flare, 0.58, 0.44, -0.448, 0.256, 2.027)
@@ -292,4 +324,115 @@ export function golf() {
   plane(fx, shadow, 3.81, 6.23, 0, 0.015, 0, true)
   batch(fx)
   return car
+}
+
+export function creta() {
+  const car = playerCar('Hyundai Creta', '/models/hyundai_creta.glb', 0.3404)
+  const { node, fx, flare, lamps } = car
+  const graphite = matte(0x191a22)
+
+  // The source leaves an opening behind its rear plate, so the bracket fills the whole recess.
+  box(node, graphite, 0.62, 0.17, 0.02, 0, 0.69, 2.082).rotation.x = -0.14
+  plane(node, plate, 0.44, 0.128, 0, 0.69, 2.0945).rotation.x = -0.14
+  box(node, graphite, 0.45, 0.138, 0.03, 0, 0.49, -2.128)
+  plane(node, plate, 0.43, 0.125, 0, 0.49, -2.1445).rotation.y = Math.PI
+
+  for (const side of [-1, 1]) {
+    for (const z of [-1.295, 1.295]) {
+      plane(fx, shadow, 1, 1.45, side * 0.765, 0.014, z, true)
+      plane(fx, shadow, 0.88, 0.85, side * 0.765, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.62, 0.34, side * 0.66, 1.02, 1.985).rotation.y = side * 0.5
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.64, 0.03, 2.5, true)
+  }
+  // No exhaust in the source. The nitro leaves from under the left of the bumper.
+  const outlet = new T.Vector3(-0.43, 0.27, 2.0)
+  mesh(
+    node,
+    new T.CylinderGeometry(0.033, 0.033, 0.2, 24, 1, true),
+    matte(0x595860),
+    outlet.x,
+    outlet.y,
+    outlet.z - 0.1,
+  ).rotation.x = Math.PI / 2
+  mesh(node, new T.CircleGeometry(0.031, 24), flat(0x09070a), outlet.x, outlet.y, outlet.z - 0.004)
+  plane(fx, flare, 0.68, 2.25, outlet.x, outlet.y, outlet.z + 0.58, true)
+  plane(fx, flare, 0.63, 0.46, outlet.x, outlet.y, outlet.z + 0.025)
+  fx.renderOrder = 1
+  plane(fx, shadow, 5.3, 8.9, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.95, 6.5, 0, 0.015, 0, true)
+  batch(fx)
+  return car
+}
+
+export function weekend() {
+  const car = playerCar('Fiat Palio Weekend', '/models/palio_weekend.glb', 0.294)
+  const { node, fx, flare, lamps, drive } = car
+  node.scale.setScalar(1.04)
+  // The 1998 car carries its rear plate on the bumper, clear of the open tailgate.
+  box(node, matte(0x191a22), 0.43, 0.13, 0.02, 0, 0.525, 2.036)
+  plane(node, plate, 0.41, 0.118, 0, 0.525, 2.047)
+  plane(node, plate, 0.41, 0.108, 0, 0.466, -2.068).rotation.y = Math.PI
+
+  // The source is an empty shell. Fit a floor, seats and a dashboard inside it.
+  const cabin = new T.Group(),
+    carpet = matte(0x1b1922),
+    fabric = matte(0x34313d)
+  cabin.name = 'cabin'
+  node.add(cabin)
+  box(cabin, carpet, 1.1, 0.05, 1.2, 0, 0.585, 1.4)
+  box(cabin, carpet, 1.3, 0.05, 1.75, 0, 0.36, -0.08)
+  box(cabin, carpet, 1.24, 0.36, 0.3, 0, 0.77, -0.82)
+  box(cabin, fabric, 1.16, 0.2, 0.5, 0, 0.51, 0.56)
+  box(cabin, fabric, 1.16, 0.34, 0.1, 0, 0.7, 0.84)
+  for (const side of [-1, 1]) {
+    box(cabin, fabric, 0.44, 0.2, 0.46, side * 0.31, 0.5, -0.24)
+    box(cabin, fabric, 0.43, 0.55, 0.11, side * 0.31, 0.83, 0.02).rotation.x = 0.16
+    box(cabin, fabric, 0.23, 0.13, 0.08, side * 0.31, 1.17, 0.08)
+  }
+  batch(cabin)
+
+  const createRiders = () =>
+    crew([
+      { who: 'bluecap', at: [-0.37, 0.65, 1.87], legs: 'hanging' },
+      { who: 'longhair', at: [0.37, 0.65, 1.87], legs: 'hanging' },
+      // The middle seat stays further in, so the plate and the back seat remain visible.
+      { who: 'thumbs', at: [0, 0.66, 1.62], legs: 'crossed' },
+      { who: 'whitecap', at: [-0.34, 0.67, 1.4] },
+      { who: 'bun', at: [0.34, 0.67, 1.4] },
+      { who: 'beard', at: [-0.38, 0.65, 0.58], turn: -0.55 },
+      { who: 'navy', at: [0, 0.65, 0.6] },
+      { who: 'blackcap', at: [0.38, 0.65, 0.58], turn: 0.55 },
+    ])
+  let riders: ReturnType<typeof crew> | undefined
+
+  for (const side of [-1, 1]) {
+    for (const z of [-1.307, 1.154]) {
+      plane(fx, shadow, 0.95, 1.3, side * 0.655, 0.014, z, true)
+      plane(fx, shadow, 0.82, 0.74, side * 0.655, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.36, 0.5, side * 0.69, 0.825, 1.93).rotation.y = side * 0.5
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.64, 0.03, 2.35, true)
+  }
+  plane(fx, flare, 0.6, 2.15, -0.355, 0.29, 2.55, true)
+  plane(fx, flare, 0.56, 0.42, -0.355, 0.29, 2.02)
+  fx.renderOrder = 1
+  plane(fx, shadow, 5.1, 8.7, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.7, 6.3, 0, 0.015, 0, true)
+  batch(fx)
+  return {
+    ...car,
+    prepare() {
+      // The lightweight rival uses the cabin but never needs the full crew.
+      if (!riders) {
+        riders = createRiders()
+        node.add(riders.node)
+      }
+      return car.prepare()
+    },
+    drive(distance: number, steering: number, brake: boolean, pitch = 0, roll = 0) {
+      drive(distance, steering, brake, pitch, roll)
+      riders?.sway(distance * 0.03, steering)
+    },
+  }
 }

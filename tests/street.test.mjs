@@ -41,7 +41,7 @@ test('two columns of five put the player last and never repeat a model, even aft
     assert.equal(r.position, 10)
     assert.equal(new Set(r.bots.map((b) => b.name)).size, 9)
     assert.equal(new Set(r.bots.map((b) => b.marker)).size, 9)
-    assert.deepEqual(new Set(grid.map((d) => d.model)), new Set([...garage, 0, 1, 2, 3, 4]))
+    assert.deepEqual(new Set(grid.map((d) => d.model)), new Set([...garage, 0, 1, 2]))
     assert.ok(r.bots.every((b) => b.pos.z < r.pos.z))
     for (const column of [1, 2]) {
       const cars = grid.filter((d) => Math.abs(d.pos.x - 2 * span - lane(column)) < 1e-6)
@@ -487,7 +487,7 @@ test('reversing behind another vehicle never charges nitro from slipstream', () 
 
 test('countersteering catches a powered slide faster than centring the wheel in every garage car', () => {
   const angles = {}
-  for (const model of ['fluence', 'palio', 'argo', 'hb20', 'golf']) {
+  for (const model of Object.keys(chassis)) {
     const release = emptyRace(),
       counter = emptyRace()
     for (const r of [release, counter]) {

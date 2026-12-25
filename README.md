@@ -8,7 +8,7 @@ Use Node.js 24 e npm. Rode `npm ci` e `npm run dev`, depois abra a URL local que
 
 ## Menu principal
 
-Quando o navegador bloqueia o áudio, o jogo mostra **Começar** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha.
+Quando o navegador bloqueia o áudio, o jogo mostra **JOGAR** antes da abertura. Com o som liberado ou desligado nas opções, a abertura começa sozinha.
 
 A câmera percorre a avenida até o prédio do menu. O vento acompanha a aceleração e diminui na chegada, quando a música do menu entra, 800 ms antes do fim da animação. Ajuste o volume do vento em **Opções → Efeitos**.
 
@@ -17,6 +17,20 @@ O menu fica disponível ao fim da animação, que não se repete ao voltar ao me
 O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
 
 Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
+
+### Imagens do menu e da corrida
+
+O navegador usa as versões AVIF da capa e da paisagem do Rio quando possível. Os PNGs originais em `public/images` servem de alternativa se o navegador não aceitar AVIF ou a imagem falhar ao carregar. Para gerar os AVIFs de novo, execute na raiz do projeto com Node.js 24 e `sharp` 0.35.2 disponível localmente.
+
+```sh
+node --input-type=module <<'JS'
+import sharp from 'sharp'
+for (const name of ['capa', 'rio']) {
+  const path = 'public/images/' + name
+  await sharp(path + '.png').avif({ quality: 72 }).toFile(path + '.avif')
+}
+JS
+```
 
 ## Corrida de rua (protótipo)
 
@@ -30,7 +44,7 @@ Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa 
 - **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
 - **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
 
-Cada modelo da garagem aparece uma vez, com a pintura original. Você escolhe um e os quatro rivais mais próximos usam os demais. Um cupê, um hatch, um SUV, uma picape e uma van gerados pelo jogo completam a largada.
+Cada modelo da garagem aparece uma vez, com a pintura original. Você escolhe um e seis rivais usam os demais. O Palio Fire e sua versão branca compartilham a mesma carroceria e ocupam uma única vaga. Um cupê, um hatch e um SUV gerados pelo jogo completam a largada.
 
 Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
 
@@ -38,17 +52,19 @@ Veja a [análise da direção e das colisões, com referências e medições](do
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Argo, o Hyundai HB20 e o VW Golf Reels. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio e o Golf são prata. O Argo é preto e o HB20 é branco com teto preto. Os cinco compartilham potência e velocidade máxima. O Fluence é mais pesado, o Palio entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
 ### Modelos dos rivais
 
-Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. A corrida carrega apenas os quatro modelos de rival necessários e os reaproveita nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os cinco carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
+Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. A corrida carrega apenas os seis modelos de rival necessários e os reaproveita nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os três carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
 
-Apenas a Corrida de rua carrega esses arquivos. Carros do mesmo modelo compartilham a geometria, inclusive nas novas tentativas. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
+Apenas a Corrida de rua carrega esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
+
+Os conversores gravam posições, normais, cores e coordenadas de textura em blocos separados do GLB. Assim, ao enviar as cores de sombreamento à GPU, o Three.js não envia de novo os demais atributos dos vértices.
 
 ### Modelo 3D do Fluence
 
@@ -58,7 +74,9 @@ Modelo [Renault Fluence](https://sketchfab.com/3d-models/renault-fluence-473adbb
 
 ### Modelo 3D do Palio
 
-O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` ao selecionar o Palio. A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. Ela centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
+O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para as duas versões do Palio Fire. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria.
+
+A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. O material `Material#17` identifica os faróis em vários grupos. O grupo `Agrupar#33` tem sua própria regra para o emblema e os cromados. O conversor centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
 
 ### Modelo 3D do Argo
 
@@ -81,6 +99,22 @@ O Golf R32 Mk4 de 2002 tem teto inteiriço, sem teto solar. Traz a inscrição v
 Para gerar `public/models/vw_golf.glb`, execute `npm run convert:golf` com o original `vw_golf.glb` na raiz e a textura `scripts/golf-glass.png`. A conversão ajusta escala e orientação, separa as quatro rodas, simplifica as malhas, aplica a pintura prata, integra o antigo painel do teto solar à carroceria, remove as inscrições R32, fecha o recorte do escape direito e calcula o sombreamento dos vértices.
 
 Modelo [2002 Volkswagen Golf R32 Mk4](https://sketchfab.com/3d-models/2002-volkswagen-golf-r32-mk4-57fa4f06ba3e4eb09572796a4d76f546) de [Ddiaz Design](https://sketchfab.com/ddiaz-design). O original e a adaptação do Golf estão sob a licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (Atribuição-NãoComercial-CompartilhaIgual). Os créditos estão disponíveis na garagem e em `public/models/vw_golf.txt`.
+
+### Modelo 3D do Hyundai Creta
+
+O jogo carrega `public/models/hyundai_creta.glb` ao selecionar o Creta. O original tem 100 MB e fica fora do repositório. Para recriar o modelo, baixe no Sketchfab o GLB com texturas de 1k, salve-o como `hyundai_creta.glb` na raiz e execute `npm run convert:creta`. A conversão ajusta a escala e a orientação, separa as quatro rodas e alinha as dianteiras, que vêm esterçadas, simplifica as malhas, aplica a pintura preta, remove as placas originais e calcula o sombreamento dos vértices.
+
+O original não tem cabine nem ponteira de escape. Por isso, os vidros são opacos e o jogo acrescenta uma saída discreta sob o lado esquerdo do para-choque para posicionar o nitro. As placas CALIX também são montadas no jogo.
+
+Modelo [Hyundai Creta 2016](https://sketchfab.com/3d-models/hyundai-creta-2016-46b66ddb3cf846f88f7348e0daec2604) de [marcianozx](https://sketchfab.com/marcianozx), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/hyundai_creta.txt`.
+
+### Modelo 3D da Palio Weekend
+
+O jogo carrega `public/models/palio_weekend.glb` ao selecionar a Palio Weekend. Para recriar o modelo a partir de `palio_weekend.glb` na raiz, execute `npm run convert:weekend`. O original é uma casca única, feita para impressão 3D, sem materiais nem interior. A conversão simplifica a casca inteira e só depois a recorta pelos contornos definidos em `scripts/convert-weekend.mjs`, para que vidros, lanternas, faróis, frisos e rodas continuem encaixados. Também abre a tampa do porta-malas, cria o forro interno, aplica a pintura vermelha e calcula o sombreamento dos vértices.
+
+O jogo monta o assoalho, os bancos, as placas CALIX e os oito passageiros: cinco no porta-malas e três no banco de trás. Eles são desenhados por código em `src/crew.ts` e balançam conforme o carro anda.
+
+Modelo [Fiat+palio+sw_stls](https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c2f8518125498d95488c6ded44d24a) de [grupogreen](https://sketchfab.com/grupogreen), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/palio_weekend.txt`.
 
 ## Controles
 
@@ -108,6 +142,18 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 - Emende raspões com intervalos de até 4,5 segundos para chegar ao multiplicador de 8×.
 - Cada trecho de 950 m tem um desafio que concede 500 pontos antes do multiplicador e até 40 unidades de nitro. A orla, o centro, o túnel e a ponte se repetem, com trânsito gerado durante a corrida.
 - As cinco melhores pontuações, a personalização e as preferências ficam no armazenamento local do navegador.
+
+## Efeitos sonoros
+
+Os efeitos usam Opus em Ogg a 96 kb/s. O navegador usa os WAV originais quando não aceita Opus em Ogg ou ocorre um erro ao carregar o arquivo. Ao alterar um efeito em `public/audio`, atualize também sua versão compactada. Para gerar todos com FFmpeg e libopus, execute na raiz do projeto.
+
+```sh
+for file in public/audio/*.wav; do
+  ffmpeg -y -i "$file" -c:a libopus -b:a 96k -bitexact "${file%.wav}.ogg"
+done
+```
+
+Use `node tests/effects.mjs` para verificar a reprodução e a recuperação de falhas no Chromium.
 
 ## Trilha sonora
 

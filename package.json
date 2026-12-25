@@ -13,6 +13,8 @@
     "convert:argo": "node scripts/convert-argo.mjs",
     "convert:hb20": "node scripts/convert-hb20.mjs",
     "convert:golf": "node scripts/convert-golf.mjs",
+    "convert:creta": "node scripts/convert-creta.mjs",
+    "convert:weekend": "node scripts/convert-weekend.mjs",
     "convert:rivals": "node scripts/convert-rivals.mjs"
   },
   "type": "module",
@@ -20,7 +22,6 @@
     "@fontsource/anton": "^5.3.1",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/permanent-marker": "^5.3.1",
     "@fontsource/russo-one": "^5.3.1",
     "lucide": "^1.96.0",
     "three": "^0.188.0"

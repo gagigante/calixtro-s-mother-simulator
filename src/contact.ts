@@ -7,12 +7,14 @@ export const chassis = {
   palio: { halfLength: 2.1, halfWidth: 0.9, mass: 1.04, response: 1.12, grip: 0.91 },
   argo: { halfLength: 2.01, halfWidth: 0.88, mass: 1.15, response: 1.06, grip: 1.02 },
   hb20: { halfLength: 1.97, halfWidth: 0.86, mass: 1.09, response: 1.09, grip: 0.96 },
+  creta: { halfLength: 2.12, halfWidth: 0.92, mass: 1.38, response: 1, grip: 1 },
+  weekend: { halfLength: 2.15, halfWidth: 0.86, mass: 1.22, response: 1, grip: 1 },
   golf: { halfLength: 2.07, halfWidth: 0.9, mass: 1.22, response: 1.04, grip: 1.1 },
 }
 export type Model = keyof typeof chassis
 type Shape = { halfLength: number; halfWidth: number; mass: number }
-// Coupé, SUV and hatchback, then the race-only pickup and panel van.
-export const trafficShapes = [1.16, 1.56, 0.98, 1.43, 1.58].map((mass) => ({
+// Coupé, SUV and hatchback.
+export const trafficShapes = [1.16, 1.56, 0.98].map((mass) => ({
   halfLength: 2.3,
   halfWidth: 1,
   mass,

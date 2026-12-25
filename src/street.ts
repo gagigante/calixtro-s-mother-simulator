@@ -68,8 +68,8 @@ export const rivals = [
   { name: 'Davi', model: 0, marker: '#c9a1ff', cruise: 226, preference: 3 },
   { name: 'Maya', model: 2, marker: '#ff9959', cruise: 219, preference: 0 },
   { name: 'Ivo', model: 1, marker: '#68f4ec', cruise: 232, preference: 3 },
-  { name: 'Rafa', model: 3, marker: '#ff6861', cruise: 234, preference: 0 },
-  { name: 'Bia', model: 4, marker: '#d4ff67', cruise: 224, preference: 1 },
+  { name: 'Rafa', model: 'creta', marker: '#ff6861', cruise: 234, preference: 0 },
+  { name: 'Bia', model: 'weekend', marker: '#d4ff67', cruise: 224, preference: 1 },
 ] as const
 
 function rival(spec: (typeof rivals)[number], index: number): Bot {
