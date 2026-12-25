@@ -443,7 +443,6 @@ function loadScene(scene: 'garage' | 'race') {
   }
 }
 function act(cmd: string) {
-  if (!cmd) return
   audio.unlock()
   if (cmd !== 'mute') audio.play('click', 0.6)
   if (cmd.startsWith('file') && cmd !== 'files') return addFile(+cmd.slice(-1))
@@ -578,8 +577,8 @@ function read(): Controls {
     nitro: has('ShiftLeft', 'ShiftRight'),
   }
 }
-let last = performance.now(),
-  lag = 0
+let last: number
+let lag = 0
 function loop(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
@@ -712,8 +711,6 @@ window.addEventListener('resize', () => {
 })
 window.addEventListener('blur', () => {
   if (view === 'race') go('pause')
-  keys.clear()
-  touches.clear()
 })
 document.addEventListener('visibilitychange', () => {
   if (menu?.playingOpening && !waiting) audio.syncWind(menu.openingRemaining, true)

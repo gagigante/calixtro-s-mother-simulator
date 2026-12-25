@@ -37,7 +37,6 @@ export class AudioDeck {
   private music = new Audio()
   private active = -1
   private muted = false
-  private volume = 0.75
   private fx = 0.75
   private turbo = false
   private paused = false
@@ -81,8 +80,7 @@ export class AudioDeck {
   setLevels(muted: boolean, music: number, fx: number) {
     this.muted = muted
     this.fx = fx / 100
-    this.volume = music / 100
-    this.music.volume = this.muted ? 0 : this.volume
+    this.music.volume = muted ? 0 : music / 100
     for (const a of Object.values(this.effects)) a.muted = muted
   }
   play(key: string, gain = 1) {

@@ -26,7 +26,6 @@ const path = [
 function sample(t: number) {
   const j = path.findIndex((r) => r[0] > t)
   if (j < 0) return path[path.length - 1]
-  if (j === 0) return path[0]
   const a = path[j - 1],
     b = path[j],
     d = b[0] - a[0],
