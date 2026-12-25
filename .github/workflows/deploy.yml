@@ -18,6 +18,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The game uses public/models. Only the conversion scripts need the originals.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*.glb
+            !/*.skp
       - uses: actions/setup-node@v7
         with:
           node-version: 24
