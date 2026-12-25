@@ -125,6 +125,8 @@ try {
   await click('quality-')
   await press('Escape')
   await screen('home')
+  // Adjusting preferences before the first race must not write an empty scoreboard.
+  assert.equal(await page.evaluate(() => localStorage.getItem('calix.records')), null)
   // A save with an unknown car should fall back without resetting other preferences.
   await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('calix.settings'))
@@ -135,7 +137,7 @@ try {
   const migrated = await settings()
   assert.equal(migrated.car, 'fluence')
   assert.equal(migrated.quality, 0)
-  assert.equal(await page.evaluate(() => window.wind.played.length), 0)
+  assert.equal(await page.evaluate(() => 'wind' in window), false)
   const still = await projection()
   await page.evaluate(
     () =>
@@ -346,6 +348,10 @@ try {
   await phone.locator('[data-action=back]').tap()
   await phone.locator('.home [data-action=options]').tap({ force: true })
   await phone.locator('[data-action="reduced+"]').tap()
+  const windRequests = []
+  phone.on('request', (r) => {
+    if (r.url().endsWith('/audio/wind.wav')) windRequests.push(r.url())
+  })
   await phone.reload()
   await phone.waitForSelector('body.still[data-screen=home]')
   assert.equal(await phone.locator('#ui').evaluate((el) => el.inert), false)
@@ -360,6 +366,8 @@ try {
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence')
+  assert.equal(await phone.locator('body.switching').count(), 0)
+  assert.deepEqual(windRequests, [])
   // Compare each traffic variant with the standalone geometry used by the opening.
   const traffic = await phone.evaluate(async () => {
     const { trafficPaints, trafficTemplates, vehicle } = await import('/src/models.ts')
