@@ -2,7 +2,7 @@ import type { Display } from './display'
 import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
-import { vehicle, trafficPaints, glow } from './models'
+import { trafficTemplates, glow } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
@@ -43,7 +43,7 @@ export class World {
   private scenery = new T.Group()
   private signs = Array.from({ length: 4 }, (_, i) => gantry(i))
   private pieces = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => tile(i, j)))
-  private templates: ReturnType<typeof vehicle>[] = []
+  private templates: T.Group[]
   private traffic = new Map<number, T.Group>()
   private smoke: T.Sprite[] = []
   private dark = 0
@@ -64,8 +64,7 @@ export class World {
       }
     this.scene.background = this.sky
     this.scene.fog = this.fog
-    for (let j = 0; j < 7; j++)
-      for (let k = 0; k < 3; k++) this.templates.push(vehicle(env, k, trafficPaints[j]))
+    this.templates = trafficTemplates(env)
     const sun = new T.DirectionalLight(0xffb278, 2.3)
     sun.position.set(6, 4, -8)
     const rim = new T.DirectionalLight(0xa2baff, 1.6)
