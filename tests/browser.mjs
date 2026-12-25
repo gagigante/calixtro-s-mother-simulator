@@ -32,6 +32,10 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
+  const menuRequests = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/music/menu.mp3')) menuRequests.push(r.url())
+  })
   // Stand in for R2 and keep the original player when uploads create validation elements.
   await page.route('**/music/', (route) => route.fulfill({ json: ['menu.mp3', 'garagem.mp3'] }))
   await page.route(
@@ -93,6 +97,7 @@ try {
     return { idle, resized: clears > idle }
   })
   assert.deepEqual(gateDraws, { idle: 0, resized: true })
+  assert.deepEqual(menuRequests, [])
   await press('Enter')
   assert.equal(await themePlaying(), false)
   await page.waitForFunction(() => !window.wind.paused && window.wind.currentTime > 0)
@@ -102,6 +107,7 @@ try {
   await opening.waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => window.wind.paused), true)
   await waitForTheme('menu.mp3')
+  assert.equal(menuRequests.length, 1)
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')))
   assert.equal((await settings()).car, 'fluence')
   const title = page.locator('.home nav')

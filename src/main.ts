@@ -295,6 +295,7 @@ function beforeMenuTheme() {
 function holdOpening() {
   audio.stop(true)
   if (options.mute) return
+  audio.waitForGesture()
   waiting = true
   // The street signs can finish loading after the first, stationary frame.
   void document.fonts.ready.then(() => {
