@@ -178,7 +178,6 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
     0 0 46px #ff8219b0;
 }
 .home .row:focus-visible {
-  outline: 2px solid #ffcf7a;
   outline-offset: -7px;
 }
 [data-screen='home'] {
@@ -358,7 +357,6 @@ kbd:last-of-type {
   text-align: left;
 }
 .song i {
-  color: var(--pink);
   gap: 0.085em;
   font-size: clamp(24px, 3.6vh, 48px);
 }
@@ -367,17 +365,12 @@ kbd:last-of-type {
   width: 0.115em;
   transform: skew(-6deg);
 }
-.song:hover strong,
-.radio .square:hover {
-  color: var(--pink);
-}
 .song strong {
   display: block;
   font: 700 italic clamp(20px, 2.8vh, 36px) var(--motor);
   letter-spacing: 0.025em;
 }
 small,
-.sub,
 .link {
   font: 800 clamp(12px, 1.65vh, 22px) Barlow;
   letter-spacing: 0.12em;
@@ -439,8 +432,7 @@ h1 {
   align-items: center;
 }
 .note,
-.sub,
-.empty {
+.sub {
   margin: calc(3.5 * var(--u)) 0 0 0.8em;
 }
 .note svg,
@@ -469,7 +461,6 @@ h1 {
 .choice > div b {
   display: flex;
   align-items: center;
-  gap: 0.45em;
   font-size: 0.73em;
 }
 .choice .square:hover {
@@ -558,7 +549,6 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
 }
 .metric,
 .instruments,
-#zone,
 #count,
 #cue,
 #combo,
@@ -586,7 +576,6 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   margin-top: 0.3em;
   font-size: 0.82em;
 }
-#zone,
 #count,
 #cue,
 #combo {
@@ -596,17 +585,17 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   text-align: center;
 }
 #zone {
-  top: 4.5vh;
+  white-space: nowrap;
   letter-spacing: 0.1em;
   font: 800 clamp(12px, 1.8vh, 26px) Barlow;
 }
 #combo {
-  top: 10%;
-  font-size: 6vh;
+  top: 12.5%;
+  font-size: 5vh;
   color: var(--cyan);
 }
 #cue {
-  top: 17%;
+  top: 19%;
   font-size: 3.9vh;
 }
 #count {
@@ -811,6 +800,9 @@ body.still *:before {
   .choice > div {
     width: 60%;
   }
+  .choice > div b {
+    font-size: 0.68em;
+  }
   .choice .square {
     font-size: 0.8em;
   }
@@ -834,9 +826,6 @@ body.still *:before {
   .fuel small,
   #zone {
     font-size: 2.6vw;
-  }
-  #zone {
-    top: 5vh;
   }
   #cue {
     font-size: 6vw;
@@ -906,22 +895,12 @@ body.still *:before {
 #world {
   background: #251231;
 }
-@media (max-aspect-ratio: 1/1) {
-  .choice > div b {
-    font-size: 0.68em;
-  }
-}
 .route {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
   top: 4.55vh;
-}
-.route #zone {
-  position: static;
-  transform: none;
-  color: #fff;
 }
 #mission {
   font-size: clamp(14px, 2.25vh, 28px);
@@ -940,13 +919,6 @@ body.still *:before {
   height: 100%;
   transform-origin: left;
 }
-#combo {
-  top: 12.5%;
-  font-size: 5vh;
-}
-#cue {
-  top: 19%;
-}
 @media (max-height: 540px) {
   #mission {
     font-size: 3.4vh;
@@ -962,9 +934,7 @@ body.still *:before {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  #mission {
-    font-size: 3.5vw;
-  }
+  #mission,
   .result span {
     font-size: 3.5vw;
   }
