@@ -8,7 +8,6 @@ function run(race, seconds, input = {}) {
 function obstacle(race, offset = 0, z = 8) {
   return {
     ...race.traffic[0],
-    id: -1,
     s: race.s + z,
     x: race.x + offset,
     passed: false,
@@ -85,7 +84,6 @@ test('repeated sectors, tunnel and bridge bonuses are awarded once', () => {
   run(r, 3.4, { nitro: true })
   assert.equal(r.wins, 1)
   r.s = sectorLength * 3
-  r.traffic = []
   r.fuel = 100
   run(r, 1.3, { nitro: true })
   assert.equal(r.wins, 2)
