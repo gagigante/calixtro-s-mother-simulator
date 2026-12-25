@@ -153,8 +153,17 @@ function windows(k: number) {
   return new T.MeshBasicMaterial({ map: t })
 }
 const city = [0, 1, 2].map(windows)
+// Only deterministic maps can wait. Keep palm and window randomness in its original order.
+const paints: (() => void)[] = []
+function raceTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  return texture(w, h, draw, paints)
+}
+function prepareArt() {
+  for (const paint of paints) paint()
+  paints.length = 0
+}
 const boardwalk = new T.MeshBasicMaterial({
-  map: texture(256, 256, (c) => {
+  map: raceTexture(256, 256, (c) => {
     c.fillStyle = '#393144'
     c.fillRect(0, 0, 256, 256)
     for (let i = -2; i < 10; i++) {
@@ -167,7 +176,7 @@ const boardwalk = new T.MeshBasicMaterial({
   }),
 })
 const wall = new T.MeshBasicMaterial({
-  map: texture(512, 256, (c) => {
+  map: raceTexture(512, 256, (c) => {
     c.fillStyle = '#191528'
     c.fillRect(0, 0, 512, 256)
     for (let j = 0; j < 4; j++) {
@@ -183,7 +192,7 @@ const wall = new T.MeshBasicMaterial({
 const messages = ['CALIX, ATENDE!', 'É A SUA MÃE', 'SEM FREIO', 'DUB  //  REMIX'].map(
   (label, i) =>
     new T.MeshBasicMaterial({
-      map: texture(512, 170, (c) => {
+      map: raceTexture(512, 170, (c) => {
         c.fillStyle = i % 2 ? '#161229' : '#f51264'
         c.fillRect(0, 0, 512, 170)
         c.strokeStyle = i % 2 ? '#14d7ff' : '#ffcbd9'
@@ -198,7 +207,7 @@ const messages = ['CALIX, ATENDE!', 'É A SUA MÃE', 'SEM FREIO', 'DUB  //  REMI
 )
 function board(label: string, bg: string) {
   return new T.MeshBasicMaterial({
-    map: texture(1024, 180, (c) => {
+    map: raceTexture(1024, 180, (c) => {
       c.fillStyle = '#100b21'
       c.fillRect(0, 0, 1024, 180)
       c.fillStyle = bg
@@ -232,6 +241,7 @@ const signs = [
   board('PONTE DA BAÍA', '#00e6ff'),
 ]
 export function gantry(d: number) {
+  prepareArt()
   const g = new T.Group()
   for (const s of [-1, 1]) {
     box(g, steel, 0.26, 8, 0.36, 8 * s, 4, 0)
@@ -243,6 +253,7 @@ export function gantry(d: number) {
 }
 
 export function tile(section: number, id: number) {
+  prepareArt()
   const g = new T.Group()
   for (const s of [-1, 1]) {
     const x = s * 8.36
