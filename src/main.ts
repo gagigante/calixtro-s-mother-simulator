@@ -5,7 +5,7 @@ import { Race, challenges, district, districts, clamp, type Controls } from './s
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
-import { createPlayers, World, type Look } from './world'
+import { createPlayers, prepareSkyline, World, type Look } from './world'
 import { Workshop } from './workshop'
 
 type Screen =
@@ -349,6 +349,11 @@ function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs' || next === 'garage') {
     audio.select(next === 'garage' ? garageTheme : menuTheme)
     audio.stop()
+  }
+  // Start race downloads while the player chooses a track.
+  if (next === 'songs') {
+    prepareSkyline()
+    audio.prepareRace()
   }
   if (next === 'pause') audio.stop(true)
   render()
@@ -721,6 +726,7 @@ save()
 try {
   menu?.startOpening(options)
   if (menu?.playingOpening) {
+    audio.prepareOpening()
     ui.inert = true
     document.body.classList.add('opening')
     holdOpening()

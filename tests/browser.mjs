@@ -34,6 +34,18 @@ try {
       return audio
     }
   })
+  const raceAssets = [
+    '/images/rio.png',
+    '/audio/engine.wav',
+    '/audio/skid.wav',
+    '/audio/boost.wav',
+    '/audio/crash.wav',
+  ]
+  const raceRequests = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (raceAssets.includes(path)) raceRequests.push(path)
+  })
   const themePlaying = () => page.evaluate(() => !window.theme.paused)
   const waitForTheme = (file) =>
     page.waitForFunction((name) => {
@@ -125,7 +137,7 @@ try {
   assert.equal((await settings()).quality, 0)
   await page.reload()
   await screen('home')
-  assert.equal(await page.evaluate(() => window.wind.played.length), 0)
+  assert.equal(await page.evaluate(() => window.wind), undefined)
   await checkTitle()
   const still = await projection()
   await page.evaluate(
@@ -230,9 +242,12 @@ try {
   assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
   assert.equal(await page.locator('body.switching').count(), 0)
   await checkTitle()
+  assert.deepEqual(raceRequests, [])
+  const preloads = raceAssets.map((path) => page.waitForResponse((r) => r.url().endsWith(path)))
   await press('ArrowUp')
   await press('Enter')
   await screen('songs')
+  for (const response of await Promise.all(preloads)) assert.ok(response.ok())
   assert.equal(await page.locator('[data-action^=start]').count(), 4)
   await press('Enter')
   await screen('race')
