@@ -229,6 +229,10 @@ try {
   )
   const legacySettings = await settings()
   for (const key of ['paint', 'neon', 'wing']) assert.equal(key in legacySettings, false)
+  let palioRequests = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/models/palio.glb')) palioRequests++
+  })
   const model = page.waitForResponse((r) => r.url().endsWith('/models/palio.glb'))
   await click('car+')
   assert.equal((await model).status(), 200)
@@ -242,6 +246,7 @@ try {
   await press('ArrowRight')
   await waitForArrival()
   assert.equal(await garageCar.textContent(), 'Fiat Palio Morde Fronha')
+  assert.equal(palioRequests, 1)
   await press('Escape')
   await screen('home')
   assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
@@ -287,6 +292,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => new Promise(requestAnimationFrame))
   await checkTitle()
+  palioRequests = 0
   const savedPalio = page.waitForResponse((r) => r.url().endsWith('/models/palio.glb'))
   await click('garage')
   assert.equal((await savedPalio).status(), 200)
@@ -299,6 +305,7 @@ try {
   await waitForArrival()
   assert.equal(await garageCar.textContent(), 'Fiat Palio Fire')
   assert.notDeepEqual(await page.screenshot({ clip: palioBody }), whitePalio)
+  assert.equal(palioRequests, 1)
   await click('car+')
   await waitForArrival()
   assert.equal(await garageCar.textContent(), 'Fiat Palio Morde Fronha')
