@@ -50,12 +50,51 @@ export function preloadSkyline() {
   if (skyline) return skyline
   // Keep the same source for the background and its reflection, including PNG recovery.
   const texture = new T.Texture()
-  illustration('rio', (image) => {
+  loadSkyline((image) => {
     texture.image = image
     texture.needsUpdate = true
   })
   skyline = texture
   return texture
+}
+
+async function loadSkyline(ready: (image: ImageBitmap | HTMLImageElement) => void) {
+  // Keep <picture> selection on browsers without a known AVIF bitmap decoder.
+  if (
+    typeof ImageDecoder === 'undefined' ||
+    typeof createImageBitmap !== 'function' ||
+    typeof OffscreenCanvas === 'undefined' ||
+    !(await ImageDecoder.isTypeSupported('image/avif').catch(() => false))
+  ) {
+    illustration('rio', ready)
+    return
+  }
+  const loader = new T.ImageBitmapLoader().setOptions({
+    imageOrientation: 'flipY',
+    premultiplyAlpha: 'none',
+  })
+  try {
+    const image = await loader.loadAsync('/images/rio.avif')
+    ready(stageSkyline(image))
+  } catch {
+    new T.ImageLoader().load('/images/rio.png', ready)
+  }
+}
+
+// WebGL uploads the background and its reflection with different filters. Stage the
+// decoded pixels once so both can copy the same surface without decoding again.
+function stageSkyline(image: ImageBitmap) {
+  try {
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    if (!context) return image
+    context.drawImage(image, 0, 0)
+    const surface = canvas.transferToImageBitmap()
+    image.close()
+    return surface
+  } catch {
+    return image
+  }
 }
 
 export class World {
