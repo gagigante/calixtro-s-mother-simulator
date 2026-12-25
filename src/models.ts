@@ -1,11 +1,18 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function texture(
+  w: number,
+  h: number,
+  draw: (c: CanvasRenderingContext2D) => void,
+  pending?: (() => void)[],
+) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  draw(canvas.getContext('2d')!)
+  const paint = () => draw(canvas.getContext('2d')!)
+  if (pending) pending.push(paint)
+  else paint()
   const t = new T.CanvasTexture(canvas)
   t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4
@@ -86,6 +93,8 @@ export const glow = (color: T.ColorRepresentation, opacity = 1) =>
     blending: T.AdditiveBlending,
     depthWrite: false,
     side: T.DoubleSide,
+    // Flat additive glows need no separate back-face pass for transparency sorting.
+    forceSinglePass: true,
     fog: false,
   })
 export function plane(
@@ -187,7 +196,7 @@ export function disk(
   else o.rotation.x = Math.PI / 2
   return o
 }
-export function vehicle(env: T.Texture, model: number, paint: string) {
+function buildVehicle(env: T.Texture, model: number, paint: string) {
   const node = new T.Group(),
     body = new T.Group()
   node.add(body)
@@ -313,6 +322,51 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
     plane(fx, brake, 1.53, 5, side * 0.67, 0.036, 2.61, true)
   }
   batch(fx)
-  return node
+  return { node, finish }
 }
+
+export function vehicle(env: T.Texture, model: number, paint: string) {
+  return buildVehicle(env, model, paint).node
+}
+
+function paintedCopy(node: T.Group, finish: T.MeshPhongMaterial, paint: string) {
+  const car = node.clone()
+  const painted = finish.clone()
+  painted.color.set(paint)
+  car.traverse((part) => {
+    if (part instanceof T.Mesh && part.material === finish) part.material = painted
+  })
+  return car
+}
+
+// Keep a pristine template separate from each sedan's lights and transform.
+export function vehicleFactory(env: T.Texture, model: number) {
+  const { node, finish } = buildVehicle(env, model, trafficPaints[0])
+  return (paint: string) => paintedCopy(node, finish, paint)
+}
+
+export function trafficTemplates(env: T.Texture) {
+  // Each model has the same tires, rims, underbody and trim. Share those
+  // batches within this race, separate from the disposable opening scene.
+  const shared = new Map<T.Material, T.BufferGeometry>()
+  const models = [0, 1, 2].map((model) => {
+    const car = buildVehicle(env, model, trafficPaints[0])
+    car.node.traverse((o) => {
+      if (!(o instanceof T.Mesh) || (o.material !== rubber && o.material !== silver)) return
+      const geometry = shared.get(o.material)
+      if (geometry) o.geometry = geometry
+      else shared.set(o.material, o.geometry)
+    })
+    return car
+  })
+  // World indexes by color first, then model. Clones keep the geometry and
+  // non-paint materials while each finish gets its own color.
+  return trafficPaints.flatMap((paint, index) =>
+    models.map(({ node, finish }) => {
+      if (index === 0) return node
+      return paintedCopy(node, finish, paint)
+    }),
+  )
+}
+
 const flatRing = flat(0xffdfaf)

@@ -31,9 +31,7 @@ body[data-screen='garage'].loading-car #world::after {
   gap: min(2vw, 3vh);
 }
 .workshop h1 {
-  font:
-    400 min(3.7vw, 3.7vh)/1 'Russo One',
-    sans-serif;
+  font: 400 min(3.7vw, 3.7vh)/1 var(--menu-font);
   transform: skew(-9deg);
   letter-spacing: 0.04em;
 }

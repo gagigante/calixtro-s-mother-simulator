@@ -3,16 +3,18 @@ import { batch, box, flat, glow, mesh, plane, texture } from './models'
 import { center } from './simulation'
 
 export function road() {
-  const grain = texture(512, 512, (c) => {
-    const img = c.createImageData(512, 512)
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = Math.random() * 255
-      img.data.set([v, v, v, 255], i)
-    }
-    c.putImageData(img, 0, 0)
-  })
+  // The shader samples only red. getRandomValues accepts up to 64 KiB per call.
+  const size = 512
+  const noise = new Uint8Array(size * size)
+  const chunk = 64 * 1024
+  for (let i = 0; i < noise.length; i += chunk) crypto.getRandomValues(noise.subarray(i, i + chunk))
+  const grain = new T.DataTexture(noise, size, size, T.RedFormat)
   grain.wrapS = grain.wrapT = T.RepeatWrapping
-  grain.colorSpace = T.NoColorSpace
+  grain.magFilter = T.LinearFilter
+  grain.minFilter = T.LinearMipmapLinearFilter
+  grain.anisotropy = 4
+  grain.generateMipmaps = true
+  grain.needsUpdate = true
   const mat = new T.ShaderMaterial({
     uniforms: { grain: { value: grain }, dark: { value: 0 }, fogTint: { value: new T.Color() } },
     vertexShader: `
@@ -57,19 +59,27 @@ export function road() {
     uv = geo.attributes.uv
   const strip = new T.Mesh(geo, mat)
   strip.frustumCulled = false
+  let lastBase: number | undefined
   function update(s: number, dark: number, fog: T.Color, slope: number) {
     mat.uniforms.dark.value = dark
     mat.uniforms.fogTint.value.copy(fog)
     const base = Math.floor(s / 4) * 4
+    const origin = center(s)
+    // Texture coordinates only move with the 4 m grid, including the 10 km wrap.
+    const updateUV = base !== lastBase
+    const wrap = Math.floor(s / 10000) * 10032
     for (let i = 0; i <= 120; i++) {
       const d = base + 436 - i * 4
+      const offset = center(d) - origin - slope * (d - s)
       for (let j = 0; j < 2; j++) {
         const x = j === 0 ? -8.5 : 8.5
-        pos.setXYZ(i * 2 + j, center(d) - center(s) - slope * (d - s) + x, 0, s - d)
-        uv.setXY(i * 2 + j, x, d - Math.floor(s / 10000) * 10032)
+        pos.setXYZ(i * 2 + j, offset + x, 0, s - d)
+        if (updateUV) uv.setXY(i * 2 + j, x, d - wrap)
       }
     }
-    pos.needsUpdate = uv.needsUpdate = true
+    pos.needsUpdate = true
+    if (updateUV) uv.needsUpdate = true
+    lastBase = base
   }
   return { strip, update }
 }
@@ -117,6 +127,7 @@ function palmTexture() {
 }
 const palm = new T.MeshBasicMaterial({ map: palmTexture(), alphaTest: 0.4, side: T.DoubleSide })
 const steel = flat(0x252137),
+  trim = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
   steel2 = flat(0x443654),
   edge = flat(0x9f7495),
   stripe = flat(0xffae52)
@@ -124,6 +135,7 @@ const violet = flat(0x956fff),
   pink = flat(0xff1c77),
   ice = flat(0x8eeaff),
   bulb = flat(0xffedcc)
+const trimColors = new Set([steel2, edge, stripe, violet, pink])
 const light = glow(0xff9752),
   magenta = glow(0xff1485),
   blue = glow(0x55aaff)
@@ -145,8 +157,17 @@ function windows(k: number) {
   return new T.MeshBasicMaterial({ map: t })
 }
 const city = [0, 1, 2].map(windows)
+// Only deterministic maps can wait. Keep palm and window randomness in its original order.
+const paints: (() => void)[] = []
+function raceTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  return texture(w, h, draw, paints)
+}
+function prepareArt() {
+  for (const paint of paints) paint()
+  paints.length = 0
+}
 const boardwalk = new T.MeshBasicMaterial({
-  map: texture(256, 256, (c) => {
+  map: raceTexture(256, 256, (c) => {
     c.fillStyle = '#393144'
     c.fillRect(0, 0, 256, 256)
     for (let i = -2; i < 10; i++) {
@@ -159,7 +180,7 @@ const boardwalk = new T.MeshBasicMaterial({
   }),
 })
 const wall = new T.MeshBasicMaterial({
-  map: texture(512, 256, (c) => {
+  map: raceTexture(512, 256, (c) => {
     c.fillStyle = '#191528'
     c.fillRect(0, 0, 512, 256)
     for (let j = 0; j < 4; j++) {
@@ -175,7 +196,7 @@ const wall = new T.MeshBasicMaterial({
 const messages = ['CALIX, ATENDE!', 'É A SUA MÃE', 'SEM FREIO', 'DUB  //  REMIX'].map(
   (label, i) =>
     new T.MeshBasicMaterial({
-      map: texture(512, 170, (c) => {
+      map: raceTexture(512, 170, (c) => {
         c.fillStyle = i % 2 ? '#161229' : '#f51264'
         c.fillRect(0, 0, 512, 170)
         c.strokeStyle = i % 2 ? '#14d7ff' : '#ffcbd9'
@@ -190,7 +211,7 @@ const messages = ['CALIX, ATENDE!', 'É A SUA MÃE', 'SEM FREIO', 'DUB  //  REMI
 )
 function board(label: string, bg: string) {
   return new T.MeshBasicMaterial({
-    map: texture(1024, 180, (c) => {
+    map: raceTexture(1024, 180, (c) => {
       c.fillStyle = '#100b21'
       c.fillRect(0, 0, 1024, 180)
       c.fillStyle = bg
@@ -200,10 +221,20 @@ function board(label: string, bg: string) {
       c.textAlign = 'center'
       c.fillStyle = 'white'
       c.fillText(label, 512, 125, 840)
+      // Match the slanted label without requiring a fallback font for the arrows.
+      c.fillStyle = bg
+      c.beginPath()
       for (const x of [32, 945]) {
-        c.fillStyle = bg
-        c.fillText('↓', x + 18, 123)
+        c.moveTo(x + 33, 43.5)
+        c.lineTo(x + 42, 43.5)
+        c.lineTo(x + 28, 99.5)
+        c.lineTo(x + 47, 99.5)
+        c.lineTo(x + 18, 123)
+        c.lineTo(x, 99.5)
+        c.lineTo(x + 19, 99.5)
+        c.closePath()
       }
+      c.fill()
     }),
   })
 }
@@ -214,6 +245,7 @@ const signs = [
   board('PONTE DA BAÍA', '#00e6ff'),
 ]
 export function gantry(d: number) {
+  prepareArt()
   const g = new T.Group()
   for (const s of [-1, 1]) {
     box(g, steel, 0.26, 8, 0.36, 8 * s, 4, 0)
@@ -225,6 +257,7 @@ export function gantry(d: number) {
 }
 
 export function tile(section: number, id: number) {
+  prepareArt()
   const g = new T.Group()
   for (const s of [-1, 1]) {
     const x = s * 8.36
@@ -320,6 +353,22 @@ export function tile(section: number, id: number) {
       }
       box(g, violet, 0.11, 0.08, 24, s * 8.34, 0.9, 0)
     }
+  }
+  // Keep the original paint order for overlapping trim. Rails and lights stay separate.
+  const boxes = g.children.filter(
+    (o): o is T.Mesh<T.BoxGeometry, T.MeshBasicMaterial> =>
+      o instanceof T.Mesh && trimColors.has(o.material),
+  )
+  boxes.sort((a, b) => a.material.id - b.material.id)
+  for (const box of boxes) {
+    const geometry = box.geometry
+    const colors = new Float32Array(geometry.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) box.material.color.toArray(colors, i)
+    geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+    geometry.deleteAttribute('normal')
+    geometry.deleteAttribute('uv')
+    box.material = trim
+    g.add(box)
   }
   return batch(g)
 }

@@ -116,3 +116,21 @@ function swipe() {
   )
 }
 document.documentElement.style.setProperty('--swipe', swipe())
+
+// Let the browser choose one supported format. Removing a failed AVIF source retries with PNG.
+export function illustration(name: 'rio' | 'capa', onLoad?: (image: HTMLImageElement) => void) {
+  const picture = document.createElement('picture')
+  const avif = document.createElement('source')
+  avif.type = 'image/avif'
+  avif.srcset = `/images/${name}.avif`
+  const image = new Image()
+  image.alt = ''
+  picture.append(avif, image)
+  image.onload = () => onLoad?.(image)
+  image.onerror = () => {
+    if (image.currentSrc.endsWith('.avif')) avif.remove()
+    else image.hidden = true
+  }
+  image.src = `/images/${name}.png`
+  return picture
+}

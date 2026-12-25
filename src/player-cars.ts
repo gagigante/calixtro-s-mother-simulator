@@ -48,6 +48,26 @@ function lettering(text: string) {
   })
 }
 const env = reflections()
+const palioModel = '/models/palio.glb'
+let palioTemplate: Promise<T.Group> | undefined
+function loadModel(url: string) {
+  const load = () => new GLTFLoader().loadAsync(url).then(({ scene }) => scene)
+  if (url !== palioModel) return load()
+  // The two Palios share one GLB. Keep the original scene unpainted, including during a handoff.
+  palioTemplate ??= load()
+  return palioTemplate.then((template) => {
+    const scene = template.clone()
+    const materials = new Map<T.Material, T.Material>()
+    scene.traverse((obj) => {
+      if (!(obj instanceof T.Mesh)) return
+      const mat = obj.material
+      if (!materials.has(mat)) materials.set(mat, mat.clone())
+      obj.material = materials.get(mat)!
+    })
+    return scene
+  })
+}
+
 function playerCar(name: string, url: string, radius: number, paintColor?: number) {
   const node = new T.Group(),
     fx = new T.Group()
@@ -57,13 +77,14 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
     lamps = glow(0xff1525, 0.9)
   const wheels: T.Object3D[] = []
   let tail: T.MeshStandardMaterial | undefined
+  // Repeated prepares share a single completion signal, even across garage and race.
+  const pending = new EventTarget()
   let status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
   function prepare() {
-    if (status !== 'idle') return status
+    if (status !== 'idle') return status === 'loading' ? pending : status
     status = 'loading'
-    new GLTFLoader()
-      .loadAsync(url)
-      .then(({ scene }) => {
+    loadModel(url)
+      .then((scene) => {
         scene.traverse((obj) => {
           if (obj.name.startsWith('wheel_') && !(obj instanceof T.Mesh)) wheels.push(obj)
           if (!(obj instanceof T.Mesh)) return
@@ -80,10 +101,12 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
         status = 'ready'
       })
       .catch((error) => {
+        if (url === palioModel) palioTemplate = undefined
         console.error('Falha ao carregar ' + name, error)
         status = 'error'
       })
-    return status
+      .finally(() => pending.dispatchEvent(new Event('settled')))
+    return pending
   }
   function drive(distance: number, steering: number, brake: boolean) {
     for (const wheel of wheels)
@@ -102,7 +125,7 @@ export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
   const white = version === 'mordeFronha'
   const car = playerCar(
     white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio Fire',
-    '/models/palio.glb',
+    palioModel,
     0.3,
     white ? 0xffffff : undefined,
   )
