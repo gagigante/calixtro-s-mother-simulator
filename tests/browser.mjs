@@ -428,6 +428,20 @@ try {
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence')
+  // Hold left past the cached Weekend and the Creta, then release on the Golf.
+  const downloads = []
+  phone.on('request', (r) => {
+    if (r.url().endsWith('.glb')) downloads.push(new URL(r.url()).pathname)
+  })
+  await phone.keyboard.down('ArrowLeft')
+  await phone.keyboard.down('ArrowLeft')
+  await phone.evaluate(() => new Promise(requestAnimationFrame))
+  await phone.keyboard.down('ArrowLeft')
+  await phone.keyboard.up('ArrowLeft')
+  await phone.evaluate(() => new Promise(requestAnimationFrame))
+  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
+  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'VW Golf Reels')
+  assert.deepEqual(downloads, ['/models/vw_golf.glb'])
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.deepEqual(windRequests, [])
   // Compare each traffic variant with the standalone geometry used by the opening.

@@ -384,10 +384,11 @@ function back() {
   else if (!['home', 'crash'].includes(view))
     go('home', ({ garage: 1, records: 2 } as Record<string, number>)[view] ?? 0)
 }
-function change(cmd: string, delta: number) {
+function change(cmd: string, delta: number, repeat = false) {
   const cycle = (v: number, n: number) => (v + n + delta) % n
   switch (cmd) {
     case 'car':
+      workshop!.setRepeating(repeat)
       options.car = carOrder[cycle(carOrder.indexOf(options.car), carOrder.length)]
       break
     case 'camera':
@@ -733,7 +734,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
-    else if (view === 'garage') change('car', delta)
+    else if (view === 'garage') change('car', delta, e.repeat)
     else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
@@ -742,7 +743,10 @@ document.addEventListener('keydown', (e) => {
     else if (current) act(current.dataset.action!)
   }
 })
-document.addEventListener('keyup', (e) => keys.delete(e.code))
+document.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') workshop?.setRepeating(false)
+})
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
   if (view === 'pause' || view === 'over') world?.render(race, options, 0)
@@ -750,6 +754,7 @@ window.addEventListener('resize', () => {
   else renderMenu()
 })
 window.addEventListener('blur', () => {
+  workshop?.setRepeating(false)
   if (view === 'race') go('pause')
   keys.clear()
   touches.clear()
