@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { batch, box, plane, texture, gradient, halo } from './models'
+import { blockBatch } from './blocks'
+import { plane, texture, gradient, halo } from './models'
 
 function finish(map: T.Texture, transparent = false) {
   return new T.MeshBasicMaterial({ map, transparent, depthWrite: !transparent, fog: !transparent })
@@ -115,11 +116,11 @@ export function buildFacade() {
       halo(c, random() * 512, random() * 512, 150, 10 + random() * 35, '#090c151b')
   })
   scene.fog = new T.FogExp2(0x333346, 0.0039)
-  const buildings = new T.Group()
+  const blocks = blockBatch()
   const finishes = new Map<number, T.Material>()
   function block(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     if (!finishes.has(color)) finishes.set(color, new T.MeshBasicMaterial({ color }))
-    box(buildings, finishes.get(color)!, w, h, d, x, y, z)
+    blocks.box(finishes.get(color)!, w, h, d, x, y, z)
   }
   const lamp = finish(
     texture(128, 128, (c) => {
@@ -139,17 +140,17 @@ export function buildFacade() {
     [-81, 24, -24, 24],
   ]) {
     block(x, y / 2 - 7, z - 9, w, y + 14, 18, 0x0b1119)
-    plane(buildings, office, w - 0.6, y + 14, x, y / 2 - 7, z + 0.02)
+    blocks.plane(office, w - 0.6, y + 14, x, y / 2 - 7, z + 0.02)
     for (const k of [-0.5, -0.31, 0.31, 0.5]) block(x + w * k, y / 2 - 7, z, 0.49, y + 14, 1, 0x3b3b43)
     for (const a of [0, 1.2]) {
       block(x, y + a, z, w + 1, 0.84, 1.9, 0x373843)
       block(x, y + a + 0.46, z, w + 0.9, 0.13, 2, 0xf6ce8b)
     }
     block(x, y + 1, z - 4, w * 0.83, 4.2, 7, 0x242736)
-    for (const k of [-0.46, 0, 0.46]) plane(buildings, lamp, 6, 6, x + k * w, y + 1.7, z + 1.4)
+    for (const k of [-0.46, 0, 0.46]) blocks.plane(lamp, 6, 6, x + k * w, y + 1.7, z + 1.4)
   }
   block(0, 28, -9, 64, 84, 18, 0x141825)
-  plane(buildings, finish(glass(random)), 64, 64, 0, 36, 0.015)
+  blocks.plane(finish(glass(random)), 64, 64, 0, 36, 0.015)
   for (let i = -18; i <= 18; i++) {
     const x = (i * 64) / 36
     block(x, 36, 0.07, 0.077, 64, 0.12, 0x40414a)
@@ -166,8 +167,8 @@ export function buildFacade() {
   const arch = finish(texture(512, 512, entrance))
   for (let i = -6; i < 6; i++) {
     const x = ((i + 0.5) * 64) / 12
-    plane(buildings, arch, 64 / 12, 5.1, x, 1.42, 0.2)
-    plane(buildings, lamp, 3.8, 3.8, x, 3.86, 1.5)
+    blocks.plane(arch, 64 / 12, 5.1, x, 1.42, 0.2)
+    blocks.plane(lamp, 3.8, 3.8, x, 3.86, 1.5)
   }
   block(0, 4, 0.55, 64, 0.5, 1.3, 0x4a3c30)
   block(0, 3.87, 1.24, 64, 0.09, 0.15, 0xd89f61)
@@ -192,9 +193,9 @@ export function buildFacade() {
     [1, 8],
     [33, 8],
   ]) {
-    plane(buildings, rooms[j % 2], 1.6, 2.3, ((i - 17.5) * 64) / 36, 6 + j * 4, 0.03)
+    blocks.plane(rooms[j % 2], 1.6, 2.3, ((i - 17.5) * 64) / 36, 6 + j * 4, 0.03)
   }
-  scene.add(batch(buildings))
+  scene.add(blocks.finish())
 
   // The concrete mullions occlude the reflected lights as the viewpoint moves.
   const reflections = texture(512, 256, (c) => {
