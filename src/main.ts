@@ -5,7 +5,7 @@ import { Race, challenges, district, districts, clamp, type Controls } from './s
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
-import { createPlayers, preloadSkyline, World, type Look } from './world'
+import { Players, preloadSkyline, World, type Look } from './world'
 import { Workshop } from './workshop'
 
 type Screen =
@@ -89,7 +89,7 @@ const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
 let sharedDisplay: Display | undefined
 let menu: MenuScene | undefined
-let players: ReturnType<typeof createPlayers>
+const players = new Players()
 let workshop: Workshop | undefined
 let world: World | undefined
 function getDisplay() {
@@ -443,7 +443,6 @@ function addFile(i: number) {
 function loadScene(scene: 'garage' | 'race') {
   try {
     const display = getDisplay()
-    players ??= createPlayers()
     if (scene === 'garage') workshop ??= new Workshop(display)
     else world ??= new World(display, players)
     return true
@@ -592,14 +591,19 @@ function read(): Controls {
 }
 let last = performance.now(),
   lag = 0
+function prepareCar(id: Look['car'], garage?: Workshop) {
+  const player = players.get(id)
+  if (!player) return 'error'
+  return garage ? garage.prepare(player, options.quality) : player.prepare()
+}
 function loop(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
   const status =
     view === 'garage'
-      ? workshop!.prepare(players[options.car], options.quality)
+      ? prepareCar(options.car, workshop)
       : view === 'race'
-        ? players[options.car].prepare()
+        ? prepareCar(options.car)
         : 'ready'
   document.body.classList.toggle('loading-car', status === 'loading')
   if (status === 'loading' && view === 'race') {
@@ -608,7 +612,7 @@ function loop(now: number) {
     return
   }
   if (status === 'error') {
-    const fallback = carOrder.find((id) => id !== options.car && players[id].prepare() !== 'error')
+    const fallback = carOrder.find((id) => id !== options.car && prepareCar(id) !== 'error')
     if (!fallback) {
       go('home')
       notify('Não foi possível carregar os carros. Recarregue a página para tentar de novo.')
@@ -636,7 +640,7 @@ function loop(now: number) {
     world!.render(race, options, dt)
     if (race.crash) finish()
   } else if (view === 'garage') {
-    const target = status === 'ready' ? players[options.car] : undefined
+    const target = status === 'ready' ? players.get(options.car) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
   } else if (view === 'crash') {
     world!.render(race, options, dt)

@@ -6,22 +6,39 @@ import { trafficTemplates, glow } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
-export function createPlayers() {
-  return {
-    fluence: fluence(),
-    palio: palio(),
-    palioMordeFronha: palio('mordeFronha'),
-    argo: argo(),
-    hb20: hb20(),
-    golf: golf(),
-    creta: creta(),
-    weekend: weekend(),
+const factories = {
+  fluence,
+  palio,
+  palioMordeFronha: () => palio('mordeFronha'),
+  argo,
+  hb20,
+  golf,
+  creta,
+  weekend,
+}
+type CarId = keyof typeof factories
+export type PlayerCar = ReturnType<(typeof factories)[CarId]>
+
+// The garage and race share the same node and loading state for each selected car.
+export class Players {
+  private cache = new Map<CarId, PlayerCar | undefined>()
+
+  get(id: CarId) {
+    if (!this.cache.has(id)) {
+      try {
+        this.cache.set(id, factories[id]())
+      } catch (error) {
+        // Let the normal fallback skip a failed constructor on subsequent frames.
+        console.error('Falha ao construir ' + id, error)
+        this.cache.set(id, undefined)
+      }
+    }
+    return this.cache.get(id)
   }
 }
-type Players = ReturnType<typeof createPlayers>
-export type PlayerCar = Players[keyof Players]
+
 export type Look = {
-  car: keyof Players
+  car: CarId
   reduced: boolean
   quality: number
   camera: number
@@ -162,7 +179,8 @@ export class World {
   render(r: Race, settings: Look, dt: number) {
     const { camera, sky, players } = this
     camera.aspect = innerWidth / innerHeight
-    const player = players[settings.car]
+    const player = players.get(settings.car)
+    if (!player) return
     if (player.node.parent !== this.driver) this.driver.clear().add(player.node)
     player.drive(r.s, r.vx * (r.drifting ? 0.019 : -0.011), r.braking)
     player.flare.opacity = r.boosting ? 0.8 + 0.2 * Math.random() : 0
