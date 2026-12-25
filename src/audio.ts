@@ -27,7 +27,7 @@ export function soundAllowed() {
 }
 export class AudioDeck {
   private effects = Object.fromEntries(
-    ['boost', 'engine', 'skid', 'crash', 'click', 'wind'].map((key) => [
+    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [
       key,
       new Audio('/audio/' + key + '.wav'),
     ]),
@@ -56,6 +56,9 @@ export class AudioDeck {
       if (src) this.files.set(i, src)
     })
     void this.loadHosted()
+  }
+  prepareOpening() {
+    if (!this.muted && this.fx) this.effects.wind = new Audio('/audio/wind.wav')
   }
   // Tracks bundled from src/music win; the rest come from the bucket when the Worker lists them.
   private async loadHosted() {
@@ -93,6 +96,7 @@ export class AudioDeck {
   }
   syncWind(remaining: number, start = false) {
     const { wind } = this.effects
+    if (!wind) return
     if (!remaining || document.hidden || this.muted || !this.fx) {
       wind.pause()
       return
