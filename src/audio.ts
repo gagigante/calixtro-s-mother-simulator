@@ -72,9 +72,14 @@ export class AudioDeck {
       // The Vite dev server has no Worker, so there is no hosted soundtrack.
     }
   }
+  waitForGesture() {
+    // prime() replaces the music source, so skip the download while waiting.
+    this.music.preload = 'none'
+  }
   // Safari only lets an element start by itself later if it has already played during a gesture.
   prime() {
     this.music.src = silence
+    this.music.preload = 'auto'
     this.music.play().catch(() => {})
     this.select(this.active)
   }
