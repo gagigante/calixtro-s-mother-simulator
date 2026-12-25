@@ -17,11 +17,26 @@ export default {
       )
     }
 
-    // Safari only plays media from servers that answer byte ranges.
-    const range = request.headers.has('If-Range') ? undefined : request.headers
+    // R2 rejects malformed validators. Pass only the conditions handled here.
+    const onlyIf = new Headers()
+    const noneMatch = request.headers.get('If-None-Match')
+    if (noneMatch === '*' || /^(?:W\/)?"[^"]*"(?:\s*,\s*(?:W\/)?"[^"]*")*$/.test(noneMatch))
+      onlyIf.set('If-None-Match', noneMatch)
+
+    // Only a strong ETag can validate a resume. We don't serve Last-Modified.
+    const ifRange = request.headers.has('Range') ? request.headers.get('If-Range') : null
+    const resume = /^"[^"]*"$/.test(ifRange)
+    if (resume) onlyIf.set('If-Match', ifRange)
+    const range = ifRange === null || resume ? request.headers : undefined
     let object
     try {
-      object = await env.MUSIC.get(key, { range })
+      object = await env.MUSIC.get(key, { range, onlyIf })
+      // A failed condition returns metadata only. For a changed track, fetch
+      // the full current version and recheck any cache validator atomically.
+      if (resume && object && !object.body && object.httpEtag !== ifRange) {
+        onlyIf.delete('If-Match')
+        object = await env.MUSIC.get(key, { onlyIf })
+      }
     } catch (e) {
       if (!(e instanceof Error && e.message.endsWith('(10039)'))) throw e
       const head = await env.MUSIC.head(key)
@@ -38,6 +53,7 @@ export default {
     headers.set('ETag', object.httpEtag)
     headers.set('Accept-Ranges', 'bytes')
     headers.set('Cache-Control', 'public, max-age=3600')
+    if (!object.body) return new Response(null, { status: 304, headers })
     const { offset = 0, length = object.size } = object.range ?? {}
     if (length < object.size) {
       headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`)
