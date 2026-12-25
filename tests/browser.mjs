@@ -65,6 +65,19 @@ try {
         new URL(player.currentSrc).pathname.endsWith('/' + name)
       )
     }, file)
+  // Workers Assets can return the entire Ogg with HTTP 200 even for a range request.
+  // Click after metadata arrives, when Chromium can report an infinite duration.
+  await page.route('**/audio/wind.ogg', (r) =>
+    r.fulfill({ path: 'public/audio/wind.ogg', contentType: 'audio/ogg' }),
+  )
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForFunction(() => window.wind?.readyState >= 1)
+  await page.locator('#start').click()
+  await page.waitForSelector('body:not(.opening) #ui:not([inert]) .home nav')
+  assert.deepEqual(errors, [])
+  await page.unroute('**/audio/wind.ogg')
+  menuRequests.length = 0
+
   const skyline = page.waitForResponse('**/images/rio.avif')
   await page.goto(server.resolvedUrls.local[0])
   assert.equal((await skyline).status(), 200)

@@ -2,6 +2,23 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AudioDeck } from '../src/audio.ts'
 
+test('opening wind plays without seeking until its duration is known', (t) => {
+  globalThis.document = { hidden: false }
+  t.after(() => delete globalThis.document)
+  const wind = { duration: Infinity, currentTime: 0, play: t.mock.fn(async () => {}) }
+  const deck = Object.assign(Object.create(AudioDeck.prototype), { effects: { wind }, fx: 0.75 })
+
+  deck.syncWind(4.02, true)
+  assert.equal(wind.currentTime, 0)
+  assert.equal(wind.play.mock.callCount(), 1)
+  wind.duration = NaN
+  deck.syncWind(3)
+  assert.equal(wind.currentTime, 0)
+  wind.duration = 4.02
+  deck.syncWind(2)
+  assert.equal(wind.currentTime, wind.duration - 2)
+})
+
 test('failed loops stay quiet until reloaded, but a gesture can retry blocked playback', (t) => {
   const loop = () => ({
     paused: true,
