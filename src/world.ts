@@ -1,4 +1,5 @@
 import type { Display } from './display'
+import { illustration } from './art'
 import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
@@ -27,7 +28,13 @@ export type Look = {
   camera: number
 }
 
-const skyline = new T.TextureLoader().load('/images/rio.png')
+const skyline = new T.Texture()
+// Both the race background and its reflection share this texture source.
+illustration('rio', (image) => {
+  skyline.image = image
+  skyline.needsUpdate = true
+})
+
 export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
