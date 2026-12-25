@@ -72,7 +72,11 @@ export class World {
   private ambient = new T.HemisphereLight(0xffeaff, 0x9c72ae, 1.64)
   private scenery = new T.Group()
   private signs = Array.from({ length: 4 }, (_, i) => gantry(i))
-  private pieces = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => tile(i, j)))
+  private pieces = Array.from({ length: 4 }, (_, i) =>
+    Array.from({ length: 4 }, (_, j) => this.buildTile(i, j)),
+  )
+  private viewPose = new T.Matrix4()
+  private tileGroups = this.pieces.flat()
   private templates: T.Group[]
   private copies = new Map<T.Group, T.Group[]>()
   private traffic = new Map<number, T.Group>()
@@ -101,6 +105,7 @@ export class World {
     const rim = new T.DirectionalLight(0xa2baff, 1.6)
     rim.position.set(-5, 3, 2)
     this.scene.add(
+      this.camera,
       this.ambient,
       sun,
       rim,
@@ -119,6 +124,28 @@ export class World {
       p.visible = false
       this.smoke.push(p)
     }
+  }
+  private buildTile(district: number, variant: number) {
+    const details = tile(district, variant)
+    // Every fourth 24 m stretch repeats. Keep textured structures individually
+    // culled and transparent lights individually depth-sorted.
+    const solids = new T.Group()
+    const meshes: T.InstancedMesh[] = []
+    // At most five of the 17 visible stretches have this variant. Each finish
+    // uses the same transforms, so upload the matrices just once.
+    const poses = new T.InstancedBufferAttribute(new Float32Array(5 * 16), 16)
+    for (const mesh of [...details.children]) {
+      if (!(mesh instanceof T.Mesh) || mesh.material.transparent || mesh.material.map) continue
+      details.remove(mesh)
+      const instances = new T.InstancedMesh(mesh.geometry, mesh.material, 5)
+      instances.instanceMatrix = poses
+      instances.frustumCulled = false
+      meshes.push(instances)
+      solids.add(instances)
+    }
+    this.camera.add(solids)
+    solids.visible = false
+    return { details, solids, meshes, poses, count: 0 }
   }
   // Only the root pose changes. Removing a tile or car releases it for its next appearance.
   private instance(template: T.Group) {
@@ -140,6 +167,24 @@ export class World {
     o.matrix.setPosition(center(d) - center(s) - tangent * (d - s), 0, s - d)
     o.matrixWorldNeedsUpdate = true
   }
+  private updateTiles() {
+    // Keep the solids under the camera and compute each model-view transform in
+    // double precision, just as Three does for the individually sorted details.
+    this.camera.updateMatrixWorld()
+    this.scenery.children.forEach((o, i) => {
+      const k = this.lastTile + i - 1
+      const piece = this.pieces[district(k * 24)][(k + 4) % 4]
+      this.viewPose.multiplyMatrices(this.camera.matrixWorldInverse, o.matrix)
+      this.viewPose.toArray(piece.poses.array, piece.count++ * 16)
+    })
+    for (const piece of this.tileGroups) {
+      piece.solids.visible = piece.count > 0
+      if (!piece.count) continue
+      for (const mesh of piece.meshes) mesh.count = piece.count
+      piece.poses.needsUpdate = true
+      piece.count = 0
+    }
+  }
   private track(r: Race, dt: number) {
     const s = r.s,
       tangent = slope(s)
@@ -151,7 +196,8 @@ export class World {
       else this.scenery.remove(this.scenery.children[0])
       for (let i = this.scenery.children.length; i < count; i++) {
         const k = index + i - 1
-        this.scenery.add(this.instance(this.pieces[district(k * 24)][(k + 4) % 4]))
+        const piece = this.pieces[district(k * 24)][(k + 4) % 4]
+        this.scenery.add(this.instance(piece.details))
       }
       this.lastTile = index
     }
@@ -242,6 +288,7 @@ export class World {
     camera.lookAt(r.x * 0.78 + r.vx * 0.065, high ? 0.33 : -0.26, -16)
     camera.rotateZ(this.roll)
     camera.updateProjectionMatrix()
+    this.updateTiles()
     sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
     this.display.draw(this.scene, camera, settings.quality)
   }
