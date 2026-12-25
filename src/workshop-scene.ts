@@ -3,7 +3,7 @@ import { batch, box, flat, glow, gradient, halo, matte, mesh, plane, shadow, tex
 
 // The wide centre bay is clear all the way across the building.
 function concrete(random: () => number) {
-  const map = texture(2048, 1024, (c) => {
+  return finish(2048, 1024, (c) => {
     gradient(c, 0, 0, 0, 1024, ['#23282c', '#747c77', '#8d958a', '#747e7b', '#323e49'])
     c.fillRect(0, 0, 2048, 1024)
     for (const x of [47, 510, 1480, 1970]) {
@@ -49,7 +49,6 @@ function concrete(random: () => number) {
       c.fillRect(random() * 2048, random() * 1024, 1 + random() * 3, 1 + random() * 1.5)
     }
   })
-  return new T.MeshBasicMaterial({ map })
 }
 
 function finish(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { batch, box, flat, glow, mesh, plane, texture } from './models'
+import { batch, box, flat, glow, plane, texture } from './models'
 import { center } from './simulation'
 
 export function road() {

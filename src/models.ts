@@ -68,7 +68,7 @@ export function batch(group: T.Group) {
   for (const [mat, list] of batches) mesh(group, mergeGeometries(list), mat)
   return group
 }
-const glowTex = texture(128, 128, (c) => {
+export const glowTex = texture(128, 128, (c) => {
   const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
   g.addColorStop(0, '#fff')
   g.addColorStop(0.23, '#ffffff86')
@@ -113,7 +113,6 @@ export const shadow = new T.MeshBasicMaterial({
   color: 0,
   transparent: true,
   depthWrite: false,
-  opacity: 1,
 })
 export const plate = new T.MeshBasicMaterial({
   map: texture(256, 88, (c) => {

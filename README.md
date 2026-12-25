@@ -34,7 +34,9 @@ Modelo [Renault Fluence](https://sketchfab.com/3d-models/renault-fluence-473adbb
 
 ### Modelo 3D do Palio
 
-O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para as duas versões do Palio Fire. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria. A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. Ela centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
+O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para as duas versões do Palio Fire. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria.
+
+A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. O material `Material#17` identifica os faróis em vários grupos. O grupo `Agrupar#33` tem sua própria regra para o emblema e os cromados. O conversor centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
 
 ### Modelo 3D do Argo
 

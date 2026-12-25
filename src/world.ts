@@ -2,7 +2,7 @@ import type { Display } from './display'
 import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
-import { trafficTemplates, glow } from './models'
+import { trafficTemplates, glowTex } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
@@ -27,11 +27,10 @@ export type Look = {
   camera: number
 }
 
-const skyline = new T.TextureLoader().load('/images/rio.png')
+const sky = new T.TextureLoader().load('/images/rio.png')
 export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
-  private sky = skyline
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)
@@ -54,15 +53,15 @@ export class World {
     private display: Display,
     private players: Players,
   ) {
-    this.sky.colorSpace = T.SRGBColorSpace
-    const env = this.sky.clone()
+    sky.colorSpace = T.SRGBColorSpace
+    const env = sky.clone()
     env.mapping = T.EquirectangularReflectionMapping
     if (!env.image)
-      this.sky.onUpdate = () => {
+      sky.onUpdate = () => {
         env.needsUpdate = true
-        this.sky.onUpdate = null
+        sky.onUpdate = null
       }
-    this.scene.background = this.sky
+    this.scene.background = sky
     this.scene.fog = this.fog
     this.templates = trafficTemplates(env)
     const sun = new T.DirectionalLight(0xffb278, 2.3)
@@ -79,10 +78,9 @@ export class World {
       this.scenery,
       ...this.signs,
     )
-    const smokeMap = glow('white').map
     for (let i = 0; i < 28; i++) {
       const p = new T.Sprite(
-        new T.SpriteMaterial({ map: smokeMap, color: 0xd3caec, depthWrite: false, transparent: true }),
+        new T.SpriteMaterial({ map: glowTex, color: 0xd3caec, depthWrite: false, transparent: true }),
       )
       this.scene.add(p)
       p.visible = false
@@ -156,7 +154,7 @@ export class World {
     })
   }
   render(r: Race, settings: Look, dt: number) {
-    const { camera, sky, players } = this
+    const { camera, players } = this
     camera.aspect = innerWidth / innerHeight
     const player = players[settings.car]
     if (player.node.parent !== this.driver) this.driver.clear().add(player.node)
