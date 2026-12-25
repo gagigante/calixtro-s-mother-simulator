@@ -7,6 +7,23 @@ await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const errors = []
 try {
+  // Even a silent click must not force media loading before the first unmute.
+  const silent = await browser.newPage({ reducedMotion: 'reduce' })
+  await silent.addInitScript(() => {
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+  })
+  await silent.route('**/music/', (r) => r.fulfill({ json: [] }))
+  const effects = []
+  silent.on('request', (r) => {
+    if (r.url().includes('/audio/')) effects.push(r.url())
+  })
+  await silent.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
+  await silent.locator('[data-action=options]').click()
+  assert.deepEqual(effects, [])
+  const engine = silent.waitForResponse('**/audio/engine.{ogg,wav}')
+  await silent.locator('[data-action=mute]').click()
+  assert.ok((await engine).ok())
+  await silent.close()
   const page = await browser.newPage({
     viewport: { width: 960, height: 540 },
     reducedMotion: 'no-preference',
@@ -44,7 +61,9 @@ try {
         new URL(player.currentSrc).pathname.endsWith('/' + name)
       )
     }, file)
+  const skyline = page.waitForResponse('**/images/rio.avif')
   await page.goto(server.resolvedUrls.local[0])
+  assert.equal((await skyline).status(), 200)
   const press = (k) => page.keyboard.press(k)
   const click = (action) =>
     page
@@ -122,6 +141,26 @@ try {
   assert.equal(await title.locator('.active').getAttribute('data-action'), 'options')
   await press('Enter')
   await screen('options')
+  // Holding right raises music from 75% to 100% in five steps, then stops writing.
+  const louder = page.locator('[data-action="music+"]')
+  await louder.focus()
+  const writes = await page.evaluate(() => {
+    const set = Storage.prototype.setItem
+    let saves = 0
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'calix.settings') saves++
+      set.call(this, key, value)
+    }
+    for (let i = 0; i < 12; i++)
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', repeat: i > 0 }))
+    Storage.prototype.setItem = set
+    return saves
+  })
+  assert.equal(writes, 5)
+  assert.ok(await louder.evaluate((el) => el === document.activeElement))
+  assert.equal(await page.locator('[data-action=music] b').textContent(), '100%')
+  assert.equal(await page.evaluate(() => window.theme.volume), 1)
+  assert.equal((await settings()).music, 100)
   await click('quality-')
   await press('Escape')
   await screen('home')
@@ -156,6 +195,7 @@ try {
   await checkIdle()
   assert.equal(await projection(), still)
   await click('next')
+  assert.equal(await page.locator('.radio strong').textContent(), 'Carro de malandro')
   await click('options')
   await click('files')
   for (const [i, track] of [
@@ -201,10 +241,15 @@ try {
   assert.ok(await themePlaying())
   await checkGarageTitle(page.locator('.workshop h1'))
   assert.equal(await credits.getAttribute('href'), '/models/renault_fluence.txt')
+  let palioRequests = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/models/palio.glb')) palioRequests++
+  })
   await press('ArrowRight')
   await waitForArrival('Fiat Palio Fire')
   await press('ArrowRight')
   await waitForArrival('Fiat Palio Morde Fronha')
+  assert.equal(palioRequests, 1)
   await press('Escape')
   await screen('home')
   assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
@@ -214,8 +259,12 @@ try {
   assert.equal(await page.locator('[data-action^=start]').count(), 4)
   await press('Enter')
   await screen('race')
+  assert.equal(await page.locator('.controls [aria-label] svg').count(), 4)
   await press('Escape')
   await screen('pause')
+  await click('song+')
+  assert.equal(await page.locator('[data-action=song] b').textContent(), 'Estilo cachorro')
+  await click('song-')
   await click('options')
   await click('camera+')
   await press('Escape')
@@ -227,6 +276,7 @@ try {
   await page.locator('#track').getByText('Carro de malandro').waitFor()
   await press('KeyM')
   await page.locator('#track').getByText('Estilo cachorro').waitFor()
+  assert.equal(await page.locator('#track svg').count(), 1)
   await screen('over')
   await checkIdle()
   await click('retry')
@@ -260,6 +310,7 @@ try {
     still,
   )
   await checkTitle()
+  palioRequests = 0
   const savedPalio = modelResponse('palio')
   await click('garage')
   assert.ok((await savedPalio).ok())
@@ -270,6 +321,7 @@ try {
   await click('car-')
   await waitForArrival('Fiat Palio Fire')
   assert.notDeepEqual(await page.screenshot({ clip: palioBody }), whitePalio)
+  assert.equal(palioRequests, 1)
   await click('car+')
   await waitForArrival('Fiat Palio Morde Fronha')
   for (const [name, model] of [
@@ -343,7 +395,35 @@ try {
   await click('songs')
   await screen('songs')
   await waitForTheme('menu.mp3')
+  // One byte per road texel, with mipmaps for the distant markings.
+  const grain = await page.evaluate(async () => {
+    const { road } = await import('/src/scenery.ts')
+    const texture = road().strip.material.uniforms.grain.value
+    const { data, width, height } = texture.image
+    return { bytes: data.byteLength, texels: width * height, mipmaps: texture.generateMipmaps }
+  })
+  assert.equal(grain.bytes, grain.texels)
+  assert.equal(grain.mipmaps, true)
   await page.close()
+  // An undecodable AVIF should recover both the race sky and the no-WebGL cover.
+  const flat = await browser.newPage({ reducedMotion: 'reduce' })
+  await flat.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' && !window.recovered ? null : get.call(this, type, ...args)
+    }
+  })
+  await flat.route('**/images/*.avif', (r) => r.fulfill({ contentType: 'image/avif', body: 'bad' }))
+  await flat.goto(server.resolvedUrls.local[0])
+  await flat.waitForFunction(() => document.querySelector('.flat-menu #world img')?.naturalWidth > 0)
+  assert.match(await flat.locator('#world img').evaluate((img) => img.currentSrc), /capa\.png$/)
+  await flat.evaluate(() => (window.recovered = true))
+  const fallback = flat.waitForResponse('**/images/rio.png')
+  await flat.locator('.home nav [data-action=songs]').click()
+  await flat.locator('[data-action=start0]').click()
+  assert.equal((await fallback).status(), 200)
+  await flat.waitForSelector('body[data-screen=race] #count:not(:empty)')
+  await flat.close()
 
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -352,6 +432,23 @@ try {
   })
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(server.resolvedUrls.local[0])
+  // The road and curb share their random sequence with the rest of the city.
+  await phone.evaluate(async () => {
+    const { addGrain } = await import('/src/city.ts')
+    let seed = 103
+    for (const power of [26, 19]) {
+      const expected = Uint8ClampedArray.from({ length: 256 * 256 * 4 }, (_, i) => i & 255)
+      const pixels = expected.slice()
+      const next = addGrain(pixels, power, seed)
+      for (let i = 0; i < expected.length; i += 4) {
+        seed = (seed * 16807) % 2147483647
+        const offset = power * (seed / 2147483647 - 0.5)
+        for (let k = 0; k < 3; k++) expected[i + k] += offset
+      }
+      if (seed !== next || pixels.some((value, i) => value !== expected[i]))
+        throw new Error('City grain or random sequence changed at power ' + power)
+    }
+  })
   await phone.locator('#start').tap()
   await phone.waitForSelector('body[data-screen=home]:not(.opening)')
   // These buttons follow the camera, so tap at their current positions.
@@ -374,10 +471,52 @@ try {
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Fiat Palio Weekend')
+  // Identical traffic still needs distinct poses, even beyond the cache limit.
+  const reuse = await phone.evaluate(async () => {
+    const { World } = await import('/src/world.ts')
+    const world = new World(null, null)
+    const traffic = Array.from({ length: 7 }, (_, id) => ({ id, color: 0, model: 0, s: 20 * id, x: 0 }))
+    world.track({ s: 0, traffic }, 0)
+    const first = [...world.traffic.values()]
+    const chunks = [...world.scenery.children]
+    world.track({ s: 24, traffic: [] }, 0)
+    const shifted = chunks.slice(1).every((o, i) => world.scenery.children[i] === o)
+    world.reset()
+    world.track({ s: 0, traffic }, 0)
+    const cars = [...world.traffic.values()]
+    return {
+      shifted,
+      tiles: world.scenery.children.length,
+      distinct: new Set(cars).size,
+      reused: cars.filter((car) => first.includes(car)).length,
+      positions: cars.map((car) => car.position.z),
+    }
+  })
+  assert.deepEqual(reuse, {
+    shifted: true,
+    tiles: 17,
+    distinct: 7,
+    reused: 5,
+    positions: [0, -20, -40, -60, -80, -100, -120],
+  })
   await phone.locator('[data-action="car+"]').tap()
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence')
+  // Hold left past the cached Weekend and the Creta, then release on the Golf.
+  const downloads = []
+  phone.on('request', (r) => {
+    if (r.url().endsWith('.glb')) downloads.push(new URL(r.url()).pathname)
+  })
+  await phone.keyboard.down('ArrowLeft')
+  await phone.keyboard.down('ArrowLeft')
+  await phone.evaluate(() => new Promise(requestAnimationFrame))
+  await phone.keyboard.down('ArrowLeft')
+  await phone.keyboard.up('ArrowLeft')
+  await phone.evaluate(() => new Promise(requestAnimationFrame))
+  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
+  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'VW Golf Reels')
+  assert.deepEqual(downloads, ['/models/vw_golf.glb'])
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.deepEqual(windRequests, [])
   // Compare each traffic variant with the standalone geometry used by the opening.
@@ -414,7 +553,38 @@ try {
   })
   assert.equal(traffic.count, 21)
   assert.ok(traffic.bytesUsed * 10 <= traffic.originalBytes)
+  // Selecting one car must not build the other cars or rebuild it when revisited.
+  const playerCache = await phone.evaluate(async () => {
+    const { Players } = await import('/src/world.ts')
+    const players = new Players()
+    const initial = players.cache.size
+    const first = players.get('fluence')
+    const selected = [...players.cache.keys()]
+    const other = players.get('palio')
+    return { initial, selected, distinct: first !== other, reused: first === players.get('fluence') }
+  })
+  assert.deepEqual(playerCache, { initial: 0, selected: ['fluence'], distinct: true, reused: true })
   await phone.close()
+  // A saved mute should still list hosted tracks without downloading them.
+  const quiet = await browser.newPage({ reducedMotion: 'reduce' })
+  await quiet.addInitScript(() => {
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+  })
+  const tracks = []
+  await quiet.route('**/music/', (r) => r.fulfill({ json: ['menu.mp3'] }))
+  await quiet.route('**/music/menu.mp3', (r) => {
+    tracks.push(r.request().url())
+    return r.fulfill({ path: 'public/audio/engine.wav' })
+  })
+  await quiet.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
+  await quiet.locator('[data-action=options]').click()
+  await quiet.locator('[data-action=files]').click()
+  await quiet.locator('[data-action=file4]').getByText('Trocar').waitFor()
+  assert.equal(tracks.length, 0)
+  const firstTrack = quiet.waitForResponse('**/music/menu.mp3')
+  await quiet.locator('[data-action=mute]').click()
+  assert.equal((await firstTrack).status(), 200)
+  await quiet.close()
   assert.deepEqual(errors, [])
   console.log(
     'Menu, local audio files, garage, race, pause, collision, restart, persistence and mobile controls OK',

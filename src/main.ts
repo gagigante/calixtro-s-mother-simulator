@@ -1,11 +1,11 @@
 import './style.css'
 import './workshop.css'
-import { logo, icon, type Icon } from './art'
+import { logo, icon, illustration, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
-import { createPlayers, preloadSkyline, World, type Look } from './world'
+import { Players, preloadSkyline, World, type Look } from './world'
 import { Workshop } from './workshop'
 
 type Screen =
@@ -89,7 +89,7 @@ const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
 let sharedDisplay: Display | undefined
 let menu: MenuScene | undefined
-let players: ReturnType<typeof createPlayers>
+const players = new Players()
 let workshop: Workshop | undefined
 let world: World | undefined
 function getDisplay() {
@@ -106,6 +106,7 @@ try {
   // Leave the HTML controls available even on browsers without WebGL 2.
   console.warn('Menu 3D indisponível', error)
   document.body.classList.add('flat-menu')
+  if (!$('world').firstChild) $('world').append(illustration('capa'))
 }
 let view: Screen = 'home',
   prev: Screen = 'home',
@@ -384,10 +385,11 @@ function back() {
   else if (!['home', 'crash'].includes(view))
     go('home', ({ garage: 1, records: 2 } as Record<string, number>)[view] ?? 0)
 }
-function change(cmd: string, delta: number) {
+function change(cmd: string, delta: number, repeat = false) {
   const cycle = (v: number, n: number) => (v + n + delta) % n
   switch (cmd) {
     case 'car':
+      workshop!.setRepeating(repeat)
       options.car = carOrder[cycle(carOrder.indexOf(options.car), carOrder.length)]
       break
     case 'camera':
@@ -400,9 +402,12 @@ function change(cmd: string, delta: number) {
       options.reduced = !options.reduced
       break
     case 'music':
-    case 'fx':
-      options[cmd] = clamp(options[cmd] + delta * 5, 0, 100)
+    case 'fx': {
+      const level = clamp(options[cmd] + delta * 5, 0, 100)
+      if (level === options[cmd]) return
+      options[cmd] = level
       break
+    }
     case 'song':
       options.song = cycle(options.song, raceSongCount)
       if (view === 'race' || view === 'pause') {
@@ -416,7 +421,12 @@ function change(cmd: string, delta: number) {
       return
   }
   save()
-  if (view !== 'race') render()
+  if (view === 'race') return
+  if (cmd === 'song' || cmd === 'music' || cmd === 'fx') {
+    // Keep the focused control and the current 3D frame when only the label changes.
+    const selector = view === 'home' ? '.radio strong' : `.choice[data-action="${cmd}"] b`
+    ui.querySelector(selector)!.textContent = cmd === 'song' ? songs[options.song] : options[cmd] + '%'
+  } else render()
 }
 function addFile(i: number) {
   const input = document.createElement('input')
@@ -444,7 +454,6 @@ function addFile(i: number) {
 function loadScene(scene: 'garage' | 'race') {
   try {
     const display = getDisplay()
-    players ??= createPlayers()
     if (scene === 'garage') workshop ??= new Workshop(display)
     else world ??= new World(display, players)
     return true
@@ -523,13 +532,15 @@ function hud() {
  <div class="instruments"><div class="speed"><strong id="speed"></strong><small>km/h</small></div>
  <div class="fuel"><small>${icon('Flame')} Nitro</small><div><i id="fuel"></i></div></div></div>
  <div id="track"></div>
- <div class="controls"><span>← →</span> Virar <span>↑ ↓</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
+ <div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
  <div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>
  </div>`
 }
-function hudText(id: string, text: string) {
+function hudText(id: string, text: string, symbol?: Icon) {
   const el = $(id)
-  if (el.textContent !== text) el.textContent = text
+  if (el.textContent === text) return
+  el.textContent = text
+  if (text && symbol) el.insertAdjacentHTML('afterbegin', icon(symbol))
 }
 function showHud() {
   const r = race
@@ -539,7 +550,11 @@ function showHud() {
   const index = district(r.s),
     challenge = challenges[index]
   hudText('zone', districts[index])
-  hudText('mission', r.challengeWon ? '✓ Desafio completo' : challenge.label)
+  hudText(
+    'mission',
+    r.challengeWon ? 'Desafio completo' : challenge.label,
+    r.challengeWon ? 'Check' : undefined,
+  )
   $('progress').style.transform = 'scaleX(' + Math.min(r.challengeProgress / challenge.target, 1) + ')'
 
   $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
@@ -559,7 +574,7 @@ function showHud() {
               : '',
   )
   hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : r.time < 0.7 ? 'Vai!' : '')
-  hudText('track', trackTime > 0 && audio.has(options.song) ? '♫  ' + songs[options.song] : '')
+  hudText('track', trackTime > 0 && audio.has(options.song) ? songs[options.song] : '', 'Music2')
   $('hud').classList.toggle('boost', r.boosting && !options.reduced)
 }
 function finish() {
@@ -601,6 +616,11 @@ function startLoop() {
 }
 let last = performance.now(),
   lag = 0
+function prepareCar(id: Look['car'], garage?: Workshop) {
+  const player = players.get(id)
+  if (!player) return 'error'
+  return garage ? garage.prepare(player, options.quality) : player.prepare()
+}
 function loop(now: number) {
   if (document.hidden) {
     running = false
@@ -610,9 +630,9 @@ function loop(now: number) {
   last = now
   const status =
     view === 'garage'
-      ? workshop!.prepare(players[options.car], options.quality)
+      ? prepareCar(options.car, workshop)
       : view === 'race'
-        ? players[options.car].prepare()
+        ? prepareCar(options.car)
         : 'ready'
   const fetching = status instanceof EventTarget
   document.body.classList.toggle('loading-car', fetching || status === 'loading')
@@ -624,7 +644,7 @@ function loop(now: number) {
     return
   }
   if (status === 'error') {
-    const fallback = carOrder.find((id) => id !== options.car && players[id].prepare() !== 'error')
+    const fallback = carOrder.find((id) => id !== options.car && prepareCar(id) !== 'error')
     if (!fallback) {
       go('home')
       notify('Não foi possível carregar os carros. Recarregue a página para tentar de novo.')
@@ -652,7 +672,7 @@ function loop(now: number) {
     world!.render(race, options, dt)
     if (race.crash) finish()
   } else if (view === 'garage') {
-    const target = status === 'ready' ? players[options.car] : undefined
+    const target = status === 'ready' ? players.get(options.car) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
     // Workshop preparation can need another frame, but the network wakes us itself.
     running = status === 'loading' || document.body.classList.contains('switching')
@@ -725,7 +745,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
-    else if (view === 'garage') change('car', delta)
+    else if (view === 'garage') change('car', delta, e.repeat)
     else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
@@ -734,7 +754,10 @@ document.addEventListener('keydown', (e) => {
     else if (current) act(current.dataset.action!)
   }
 })
-document.addEventListener('keyup', (e) => keys.delete(e.code))
+document.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') workshop?.setRepeating(false)
+})
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
   if (view === 'pause' || view === 'over') world?.render(race, options, 0)
@@ -742,6 +765,7 @@ window.addEventListener('resize', () => {
   else renderMenu()
 })
 window.addEventListener('blur', () => {
+  workshop?.setRepeating(false)
   if (view === 'race') go('pause')
   keys.clear()
   touches.clear()

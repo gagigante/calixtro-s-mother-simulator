@@ -29,6 +29,7 @@ function project(
 
 export class MenuScene {
   private facade = buildFacade()
+  private sky = this.facade.scene.background
   private camera = new T.PerspectiveCamera(47, 1, 0.5, 350)
   private time = 0
   private elapsed = 0
@@ -96,6 +97,9 @@ export class MenuScene {
     }
     const opening = this.opening
     const renderer = this.display.prepare(settings.quality)
+    // In narrow portrait the opaque 64 m facade covers the viewport throughout
+    // the menu sway and pan. The opening flies outside that footprint.
+    scene.background = opening || aspect > 0.7 ? this.sky : null
     const activeCamera = opening ? opening.render(renderer, camera, dt) : camera
     if (!opening) renderer.render(scene, camera)
     if (opening?.remaining === 0) this.finishOpening()
