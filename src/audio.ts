@@ -135,9 +135,10 @@ export class AudioDeck {
       wind.pause()
       return
     }
-    // The clip spans the entire flight. Slow frames can advance the camera less than real time.
+    // An Ogg served without byte ranges can report Infinity. Play it, but only seek to a finite time.
     const time = wind.duration - remaining
-    if (Math.abs(wind.currentTime - time) > 0.25) wind.currentTime = Math.max(0, time)
+    if (Number.isFinite(time) && Math.abs(wind.currentTime - time) > 0.25)
+      wind.currentTime = Math.max(0, time)
     if (start) {
       wind.volume = this.fx
       wind.play().catch(() => {})
