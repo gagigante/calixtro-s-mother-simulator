@@ -66,6 +66,23 @@ try {
   assert.equal(await page.locator('#ui').evaluate((el) => el.inert), true)
   await start.waitFor({ timeout: 5000 })
   assert.equal(await page.evaluate(() => window.wind.paused), true)
+  // The sound gate keeps the first frame, but viewport changes still need a draw.
+  const gateDraws = await page.evaluate(async () => {
+    await document.fonts.ready
+    const gl = document.querySelector('#world canvas').getContext('webgl2')
+    const clear = gl.clear
+    let clears = 0
+    gl.clear = (mask) => {
+      clears++
+      clear.call(gl, mask)
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const idle = clears
+    window.dispatchEvent(new Event('resize'))
+    delete gl.clear
+    return { idle, resized: clears > idle }
+  })
+  assert.deepEqual(gateDraws, { idle: 0, resized: true })
   await press('Enter')
   assert.equal(await start.isVisible(), false)
   await press('Enter')
@@ -494,6 +511,40 @@ try {
   await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.deepEqual(windRequests, [])
+  // Compare each traffic variant with the standalone geometry used by the opening.
+  const traffic = await phone.evaluate(async () => {
+    const { trafficPaints, trafficTemplates, vehicle } = await import('/src/models.ts')
+    const meshes = (car) => {
+      const list = []
+      car.traverse((o) => {
+        if (o.isMesh) list.push(o)
+      })
+      return list
+    }
+    const geometries = new Set()
+    const templates = trafficTemplates(null)
+    let originalBytes = 0
+    const bytes = (g) => Object.values(g.attributes).reduce((sum, a) => sum + a.array.byteLength, 0)
+    for (const [i, car] of templates.entries()) {
+      const actual = meshes(car)
+      const expected = meshes(vehicle(null, i % 3, trafficPaints[Math.floor(i / 3)]))
+      if (actual.length !== expected.length) throw new Error('Missing traffic mesh ' + i)
+      expected.forEach(({ geometry, material }, j) => {
+        originalBytes += bytes(geometry)
+        geometries.add(actual[j].geometry)
+        if (!material.color.equals(actual[j].material.color)) throw new Error('Wrong paint ' + i)
+        for (const [name, attr] of Object.entries(geometry.attributes)) {
+          const array = actual[j].geometry.attributes[name].array
+          if (array.length !== attr.array.length || !attr.array.every((v, k) => v === array[k]))
+            throw new Error('Wrong traffic geometry ' + [i, j, name])
+        }
+      })
+    }
+    const bytesUsed = [...geometries].reduce((sum, g) => sum + bytes(g), 0)
+    return { count: templates.length, bytesUsed, originalBytes }
+  })
+  assert.equal(traffic.count, 21)
+  assert.ok(traffic.bytesUsed * 10 <= traffic.originalBytes)
   await phone.close()
   assert.deepEqual(errors, [])
   console.log(
