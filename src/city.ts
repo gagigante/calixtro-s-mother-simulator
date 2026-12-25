@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, plane, texture, batch, vehicle, gradient, halo } from './models'
+import { box, plane, texture, batch, vehicleFactory, gradient, halo } from './models'
 
 const modulus = 0x7fffffff
 function nextSeed(seed: number) {
@@ -415,6 +415,7 @@ export function buildAvenue() {
     c.fillRect(0, 0, 512, 256)
   })
   env.mapping = T.EquirectangularReflectionMapping
+  const makeSedan = vehicleFactory(env, 0)
   for (const [start, z, dir, color] of [
     [-221, 46, 1, '#dc282b'],
     [-141, 37, -1, '#b7c7e0'],
@@ -423,7 +424,7 @@ export function buildAvenue() {
     [-71, 47, 1, '#9299ae'],
     [46, 38, -1, '#aab3cd'],
   ] as const) {
-    const car = vehicle(env, 0, color)
+    const car = makeSedan(color)
     car.rotation.y = (-Math.PI / 2) * dir
     root.add(car)
     for (const s of [-1, 1]) {
@@ -447,11 +448,12 @@ export function buildAvenue() {
     root.removeFromParent()
     // Vehicle paints and buffers belong to this shot. The generic wheel, shadow,
     // and plate materials in models.ts are shared with race traffic.
+    const geometries = new Set<T.BufferGeometry>()
     const finishes = new Set<T.Material>()
     const maps = new Set<T.Texture>([env, flare])
     root.traverse((item) => {
       if (item instanceof T.Mesh || item instanceof T.Points) {
-        item.geometry.dispose()
+        geometries.add(item.geometry)
         const material = item.material
         if (item.parent === street || material instanceof T.MeshPhongMaterial) {
           finishes.add(material)
@@ -459,6 +461,7 @@ export function buildAvenue() {
         }
       }
     })
+    for (const geometry of geometries) geometry.dispose()
     for (const material of finishes) material.dispose()
     for (const material of flares.values()) material.dispose()
     for (const map of maps) map.dispose()
