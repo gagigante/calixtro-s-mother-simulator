@@ -736,6 +736,7 @@ save()
 try {
   menu?.startOpening(options)
   if (menu?.playingOpening) {
+    audio.prepareOpening()
     ui.inert = true
     document.body.classList.add('opening')
     holdOpening()
