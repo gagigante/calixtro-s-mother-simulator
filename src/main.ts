@@ -411,7 +411,7 @@ function change(cmd: string, delta: number, repeat = false) {
     case 'song':
       options.song = cycle(options.song, raceSongCount)
       if (view === 'race' || view === 'pause') {
-        audio.select(options.song)
+        audio.chooseSong(options.song)
         trackTime = 3
         if (view === 'race' && !audio.has(options.song))
           notify(songs[options.song] + ' • Sem arquivo de áudio')

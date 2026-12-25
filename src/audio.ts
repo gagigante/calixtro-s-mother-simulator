@@ -59,6 +59,7 @@ export class AudioDeck {
   private fx = 0.75
   private turbo = false
   private paused = false
+  private pendingSong?: number
   constructor() {
     this.music.loop = true
     // setLevels enables eager loading the first time effects are audible.
@@ -99,7 +100,7 @@ export class AudioDeck {
     this.select(this.active)
   }
   unlock() {
-    if (this.music.paused) this.select(this.active)
+    if (!this.paused && this.music.paused) this.select(this.active)
   }
   setLevels(muted: boolean, music: number, fx: number) {
     this.muted = muted
@@ -146,7 +147,16 @@ export class AudioDeck {
     this.custom.set(i, URL.createObjectURL(file))
     if (i === this.active) this.select(i)
   }
+  chooseSong(i: number) {
+    if (!this.paused) return this.select(i)
+    // Browsers download paused audio as soon as src changes. Preload only the
+    // settled choice. Resume still selects the latest track in the user gesture.
+    this.active = i
+    clearTimeout(this.pendingSong)
+    this.pendingSong = window.setTimeout(() => this.select(i), 120)
+  }
   select(i: number) {
+    clearTimeout(this.pendingSong)
     this.active = i
     const src = this.custom.get(i) ?? this.files.get(i)
     if (!src || (this.deferHosted && src.startsWith('/music/'))) {
