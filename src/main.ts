@@ -278,6 +278,10 @@ function holdOpening() {
   audio.stop(true)
   if (options.mute) return
   waiting = true
+  // The street signs can finish loading after the first, stationary frame.
+  void document.fonts.ready.then(() => {
+    if (waiting) renderMenu()
+  })
   const ask = () => document.body.classList.toggle('gate', waiting)
   void soundAllowed().then((allowed) => (allowed ? beginOpening() : ask()))
   // Loading the scene can delay the answer, but never leave the visitor without a way in.
@@ -287,6 +291,7 @@ function beginOpening() {
   if (!waiting) return false
   waiting = false
   document.body.classList.remove('gate')
+  last = performance.now()
   audio.prime()
   audio.syncWind(menu!.openingRemaining, true)
   return true
@@ -619,7 +624,7 @@ function loop(now: number) {
   } else if (view === 'crash') {
     world!.render(race, options, dt)
     if ((crashTime -= dt) <= 0) go('over')
-  } else renderMenu(dt)
+  } else if (!waiting && !document.hidden) renderMenu(dt)
   requestAnimationFrame(loop)
 }
 document.addEventListener('pointermove', (e) => {
