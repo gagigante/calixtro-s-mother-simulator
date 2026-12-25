@@ -44,7 +44,9 @@ try {
         new URL(player.currentSrc).pathname.endsWith('/' + name)
       )
     }, file)
+  const skyline = page.waitForResponse('**/images/rio.avif')
   await page.goto(server.resolvedUrls.local[0])
+  assert.equal((await skyline).status(), 200)
   const press = (k) => page.keyboard.press(k)
   const click = (action) =>
     page
@@ -377,6 +379,25 @@ try {
   assert.equal(grain.bytes, grain.texels)
   assert.equal(grain.mipmaps, true)
   await page.close()
+  // An undecodable AVIF should recover both the race sky and the no-WebGL cover.
+  const flat = await browser.newPage({ reducedMotion: 'reduce' })
+  await flat.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' && !window.recovered ? null : get.call(this, type, ...args)
+    }
+  })
+  await flat.route('**/images/*.avif', (r) => r.fulfill({ contentType: 'image/avif', body: 'bad' }))
+  await flat.goto(server.resolvedUrls.local[0])
+  await flat.waitForFunction(() => document.querySelector('.flat-menu #world img')?.naturalWidth > 0)
+  assert.match(await flat.locator('#world img').evaluate((img) => img.currentSrc), /capa\.png$/)
+  await flat.evaluate(() => (window.recovered = true))
+  const fallback = flat.waitForResponse('**/images/rio.png')
+  await flat.locator('.home nav [data-action=songs]').click()
+  await flat.locator('[data-action=start0]').click()
+  assert.equal((await fallback).status(), 200)
+  await flat.waitForSelector('body[data-screen=race] #count:not(:empty)')
+  await flat.close()
 
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },

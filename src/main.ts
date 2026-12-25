@@ -1,6 +1,6 @@
 import './style.css'
 import './workshop.css'
-import { logo, icon, type Icon } from './art'
+import { logo, icon, illustration, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
@@ -106,6 +106,7 @@ try {
   // Leave the HTML controls available even on browsers without WebGL 2.
   console.warn('Menu 3D indisponível', error)
   document.body.classList.add('flat-menu')
+  if (!$('world').firstChild) $('world').append(illustration('capa'))
 }
 let view: Screen = 'home',
   prev: Screen = 'home',

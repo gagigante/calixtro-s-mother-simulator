@@ -18,6 +18,20 @@ O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ pa
 
 Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
 
+### Imagens do menu e da corrida
+
+O navegador usa as versões AVIF da capa e da paisagem do Rio quando possível. Os PNGs originais em `public/images` servem de alternativa se o navegador não aceitar AVIF ou a imagem falhar ao carregar. Para gerar os AVIFs de novo, execute na raiz do projeto com Node.js 24 e `sharp` 0.35.2 disponível localmente.
+
+```sh
+node --input-type=module <<'JS'
+import sharp from 'sharp'
+for (const name of ['capa', 'rio']) {
+  const path = 'public/images/' + name
+  await sharp(path + '.png').avif({ quality: 72 }).toFile(path + '.avif')
+}
+JS
+```
+
 ## Garagem
 
 No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.

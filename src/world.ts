@@ -1,4 +1,5 @@
 import type { Display } from './display'
+import { illustration } from './art'
 import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
@@ -46,7 +47,15 @@ export type Look = {
 
 let skyline: T.Texture | undefined
 export function preloadSkyline() {
-  return (skyline ??= new T.TextureLoader().load('/images/rio.png'))
+  if (skyline) return skyline
+  // Keep the same source for the background and its reflection, including PNG recovery.
+  const texture = new T.Texture()
+  illustration('rio', (image) => {
+    texture.image = image
+    texture.needsUpdate = true
+  })
+  skyline = texture
+  return texture
 }
 
 export class World {
