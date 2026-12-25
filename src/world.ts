@@ -27,11 +27,15 @@ export type Look = {
   camera: number
 }
 
-const skyline = new T.TextureLoader().load('/images/rio.png')
+let skyline: T.Texture | undefined
+export function preloadSkyline() {
+  return (skyline ??= new T.TextureLoader().load('/images/rio.png'))
+}
+
 export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
-  private sky = skyline
+  private sky = preloadSkyline()
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)

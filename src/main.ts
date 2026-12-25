@@ -5,7 +5,7 @@ import { Race, challenges, district, districts, clamp, type Controls } from './s
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
-import { createPlayers, World, type Look } from './world'
+import { createPlayers, preloadSkyline, World, type Look } from './world'
 import { Workshop } from './workshop'
 
 type Screen =
@@ -70,11 +70,15 @@ const options: Settings = {
   song: saved.song ?? defaults.song,
 }
 let records = load<Result[]>('records', [])
+let recordsDirty = false
 const audio = new AudioDeck()
 function save() {
   try {
     localStorage.setItem('calix.settings', JSON.stringify(options))
-    localStorage.setItem('calix.records', JSON.stringify(records))
+    if (recordsDirty) {
+      localStorage.setItem('calix.records', JSON.stringify(records))
+      recordsDirty = false
+    }
   } catch {
     notify('Armazenamento local indisponível')
   }
@@ -83,14 +87,21 @@ function save() {
 }
 const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
-let display: Display | undefined
+let sharedDisplay: Display | undefined
 let menu: MenuScene | undefined
 let players: ReturnType<typeof createPlayers>
 let workshop: Workshop | undefined
 let world: World | undefined
+function getDisplay() {
+  if (!sharedDisplay) {
+    sharedDisplay = new Display()
+    // Warm the race background on the first successful WebGL setup, including retries.
+    preloadSkyline()
+  }
+  return sharedDisplay
+}
 try {
-  display = new Display()
-  menu = new MenuScene(display)
+  menu = new MenuScene(getDisplay())
 } catch (error) {
   // Leave the HTML controls available even on browsers without WebGL 2.
   console.warn('Menu 3D indisponível', error)
@@ -431,7 +442,7 @@ function addFile(i: number) {
 }
 function loadScene(scene: 'garage' | 'race') {
   try {
-    display ??= new Display()
+    const display = getDisplay()
     players ??= createPlayers()
     if (scene === 'garage') workshop ??= new Workshop(display)
     else world ??= new World(display, players)
@@ -567,6 +578,7 @@ function finish() {
   }
   newBest = !records.length || records[0].score < lastResult.score
   records = [...records, lastResult].sort((a, b) => b.score - a.score).slice(0, 5)
+  recordsDirty ||= records.includes(lastResult)
   save()
   audio.stop(true)
   audio.play('crash')
@@ -737,6 +749,7 @@ save()
 try {
   menu?.startOpening(options)
   if (menu?.playingOpening) {
+    audio.prepareOpening()
     ui.inert = true
     document.body.classList.add('opening')
     holdOpening()
