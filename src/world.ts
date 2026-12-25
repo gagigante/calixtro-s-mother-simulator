@@ -28,17 +28,23 @@ export type Look = {
   camera: number
 }
 
-const skyline = new T.Texture()
-// Both the race background and its reflection share this texture source.
-illustration('rio', (image) => {
-  skyline.image = image
-  skyline.needsUpdate = true
-})
+let skyline: T.Texture | undefined
+export function preloadSkyline() {
+  if (skyline) return skyline
+  // Keep the same source for the background and its reflection, including PNG recovery.
+  const texture = new T.Texture()
+  illustration('rio', (image) => {
+    texture.image = image
+    texture.needsUpdate = true
+  })
+  skyline = texture
+  return texture
+}
 
 export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
-  private sky = skyline
+  private sky = preloadSkyline()
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)

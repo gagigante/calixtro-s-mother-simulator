@@ -142,9 +142,11 @@ try {
   await press('Escape')
   await screen('home')
   assert.equal((await settings()).quality, 0)
+  // Adjusting preferences before the first race must not write an empty scoreboard.
+  assert.equal(await page.evaluate(() => localStorage.getItem('calix.records')), null)
   await page.reload()
   await screen('home')
-  assert.equal(await page.evaluate(() => window.wind.played.length), 0)
+  assert.equal(await page.evaluate(() => 'wind' in window), false)
   await checkTitle()
   const still = await projection()
   await page.evaluate(
@@ -471,19 +473,23 @@ try {
   assert.equal((await settings()).car, 'palio')
   await page.close()
   // An undecodable AVIF should recover both the race sky and the no-WebGL cover.
-  const flat = await browser.newPage()
+  const flat = await browser.newPage({ reducedMotion: 'reduce' })
   await flat.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-      return type === 'webgl2' ? null : get.call(this, type, ...args)
+      return type === 'webgl2' && !window.recovered ? null : get.call(this, type, ...args)
     }
   })
   await flat.route('**/images/*.avif', (r) => r.fulfill({ contentType: 'image/avif', body: 'bad' }))
-  const fallback = flat.waitForResponse('**/images/rio.png')
   await flat.goto(server.resolvedUrls.local[0])
-  assert.equal((await fallback).status(), 200)
   await flat.waitForFunction(() => document.querySelector('.flat-menu #world img')?.naturalWidth > 0)
   assert.match(await flat.locator('#world img').evaluate((img) => img.currentSrc), /capa\.png$/)
+  await flat.evaluate(() => (window.recovered = true))
+  const fallback = flat.waitForResponse('**/images/rio.png')
+  await flat.locator('.home nav [data-action=songs]').click()
+  await flat.locator('[data-action=start0]').click()
+  assert.equal((await fallback).status(), 200)
+  await flat.waitForSelector('body[data-screen=race] #count:not(:empty)')
   await flat.close()
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -505,6 +511,10 @@ try {
   assert.equal(await phoneOpening.count(), 0)
   await phone.locator('.home [data-action=options]').tap({ force: true })
   await phone.locator('[data-action="reduced+"]').tap()
+  const windRequests = []
+  phone.on('request', (r) => {
+    if (r.url().endsWith('/audio/wind.wav')) windRequests.push(r.url())
+  })
   await phone.reload()
   await phone.waitForSelector('body.still[data-screen=home]', { timeout: 5000 })
   assert.equal(await phoneOpening.count(), 0)
@@ -523,6 +533,7 @@ try {
   await phone.locator('[data-action="car+"]').tap()
   await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
   assert.equal(await phone.locator('body.switching').count(), 0)
+  assert.deepEqual(windRequests, [])
   // Compare each traffic variant with the standalone geometry used by the opening.
   const traffic = await phone.evaluate(async () => {
     const { trafficPaints, trafficTemplates, vehicle } = await import('/src/models.ts')
