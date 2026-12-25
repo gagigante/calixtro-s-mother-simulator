@@ -122,6 +122,26 @@ try {
   assert.equal(await title.locator('.active').getAttribute('data-action'), 'options')
   await press('Enter')
   await screen('options')
+  // Holding right raises music from 75% to 100% in five steps, then stops writing.
+  const louder = page.locator('[data-action="music+"]')
+  await louder.focus()
+  const writes = await page.evaluate(() => {
+    const set = Storage.prototype.setItem
+    let saves = 0
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'calix.settings') saves++
+      set.call(this, key, value)
+    }
+    for (let i = 0; i < 12; i++)
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', repeat: i > 0 }))
+    Storage.prototype.setItem = set
+    return saves
+  })
+  assert.equal(writes, 5)
+  assert.ok(await louder.evaluate((el) => el === document.activeElement))
+  assert.equal(await page.locator('[data-action=music] b').textContent(), '100%')
+  assert.equal(await page.evaluate(() => window.theme.volume), 1)
+  assert.equal((await settings()).music, 100)
   await click('quality-')
   await press('Escape')
   await screen('home')
@@ -147,6 +167,7 @@ try {
   )
   assert.equal(await projection(), still)
   await click('next')
+  assert.equal(await page.locator('.radio strong').textContent(), 'Carro de malandro')
   await click('options')
   await click('files')
   for (const [i, track] of [
@@ -206,6 +227,9 @@ try {
   await screen('race')
   await press('Escape')
   await screen('pause')
+  await click('song+')
+  assert.equal(await page.locator('[data-action=song] b').textContent(), 'Estilo cachorro')
+  await click('song-')
   await click('options')
   await click('camera+')
   await press('Escape')

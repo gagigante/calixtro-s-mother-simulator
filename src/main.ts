@@ -399,9 +399,12 @@ function change(cmd: string, delta: number) {
       options.reduced = !options.reduced
       break
     case 'music':
-    case 'fx':
-      options[cmd] = clamp(options[cmd] + delta * 5, 0, 100)
+    case 'fx': {
+      const level = clamp(options[cmd] + delta * 5, 0, 100)
+      if (level === options[cmd]) return
+      options[cmd] = level
       break
+    }
     case 'song':
       options.song = cycle(options.song, raceSongCount)
       if (view === 'race' || view === 'pause') {
@@ -415,7 +418,12 @@ function change(cmd: string, delta: number) {
       return
   }
   save()
-  if (view !== 'race') render()
+  if (view === 'race') return
+  if (cmd === 'song' || cmd === 'music' || cmd === 'fx') {
+    // Keep the focused control and the current 3D frame when only the label changes.
+    const selector = view === 'home' ? '.radio strong' : `.choice[data-action="${cmd}"] b`
+    ui.querySelector(selector)!.textContent = cmd === 'song' ? songs[options.song] : options[cmd] + '%'
+  } else render()
 }
 function addFile(i: number) {
   const input = document.createElement('input')
