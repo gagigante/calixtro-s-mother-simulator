@@ -127,12 +127,13 @@ export class AudioDeck {
   }
   update(r: Race) {
     const { engine, skid } = this.effects
-    if (!this.muted && engine.paused) engine.play().catch(() => {})
+    // A failed source stays in error until reloaded. Gesture rejections leave error clear.
+    if (!this.muted && engine.paused && !engine.error) engine.play().catch(() => {})
     const gear = Math.min(5, Math.floor(r.speed / 48))
     engine.playbackRate = 0.74 + Math.min(1.22, (r.speed - gear * 38) * 0.011)
     engine.volume = this.fx * (r.boosting ? 0.72 : 0.49)
     if (r.drifting || r.scrape) {
-      if (!this.muted && skid.paused) this.play('skid', 0.75)
+      if (!this.muted && skid.paused && !skid.error) this.play('skid', 0.75)
     } else skid.pause()
     if (r.boosting && !this.turbo) this.play('boost')
     this.turbo = r.boosting
