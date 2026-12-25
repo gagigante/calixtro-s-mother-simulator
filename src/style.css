@@ -651,6 +651,16 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   background: #080414b3;
   margin: 0 0.38em 0 1.1vw;
 }
+.controls svg,
+#mission svg,
+#track svg {
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+#mission svg,
+#track svg {
+  margin-right: 0.25em;
+}
 .controls span:first-child {
   margin-left: 0;
 }
