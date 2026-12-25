@@ -355,6 +355,15 @@ try {
   await click('songs')
   await screen('songs')
   await waitForTheme('menu.mp3')
+  // One byte per road texel, with mipmaps for the distant markings.
+  const grain = await page.evaluate(async () => {
+    const { road } = await import('/src/scenery.ts')
+    const texture = road().strip.material.uniforms.grain.value
+    const { data, width, height } = texture.image
+    return { bytes: data.byteLength, texels: width * height, mipmaps: texture.generateMipmaps }
+  })
+  assert.equal(grain.bytes, grain.texels)
+  assert.equal(grain.mipmaps, true)
   await page.close()
 
   const phone = await browser.newPage({
