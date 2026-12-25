@@ -35,6 +35,7 @@ export class AudioDeck {
   private custom = new Map<number, string>()
   private files = new Map<number, string>()
   private music = new Audio()
+  private deferHosted = true
   private active = -1
   private muted = false
   private volume = 0.75
@@ -83,6 +84,11 @@ export class AudioDeck {
     this.fx = fx / 100
     this.volume = music / 100
     this.music.volume = this.muted ? 0 : this.volume
+    // Once sound has been enabled, keep tracks running through subsequent mutes.
+    if (this.deferHosted && !muted && music > 0) {
+      this.deferHosted = false
+      if (this.active >= 0 && !this.music.hasAttribute('src')) this.select(this.active)
+    }
     for (const a of Object.values(this.effects)) a.muted = muted
   }
   play(key: string, gain = 1) {
@@ -117,7 +123,7 @@ export class AudioDeck {
   select(i: number) {
     this.active = i
     const src = this.custom.get(i) ?? this.files.get(i)
-    if (!src) {
+    if (!src || (this.deferHosted && src.startsWith('/music/'))) {
       this.music.pause()
       this.music.removeAttribute('src')
       return

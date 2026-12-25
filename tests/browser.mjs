@@ -541,6 +541,26 @@ try {
   assert.equal(traffic.count, 21)
   assert.ok(traffic.bytesUsed * 10 <= traffic.originalBytes)
   await phone.close()
+  // A saved mute should still list hosted tracks without downloading them.
+  const quiet = await browser.newPage({ reducedMotion: 'reduce' })
+  await quiet.addInitScript(() => {
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+  })
+  const tracks = []
+  await quiet.route('**/music/', (r) => r.fulfill({ json: ['menu.mp3'] }))
+  await quiet.route('**/music/menu.mp3', (r) => {
+    tracks.push(r.request().url())
+    return r.fulfill({ path: 'public/audio/engine.wav' })
+  })
+  await quiet.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
+  await quiet.locator('[data-action=options]').click()
+  await quiet.locator('[data-action=files]').click()
+  await quiet.locator('[data-action=file4]').getByText('Trocar').waitFor()
+  assert.equal(tracks.length, 0)
+  const firstTrack = quiet.waitForResponse('**/music/menu.mp3')
+  await quiet.locator('[data-action=mute]').click()
+  assert.equal((await firstTrack).status(), 200)
+  await quiet.close()
   assert.deepEqual(errors, [])
   console.log(
     'Menu, local audio files, garage, race, pause, collision, restart, persistence and mobile controls OK',
