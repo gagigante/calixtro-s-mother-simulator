@@ -50,7 +50,7 @@ export function preloadSkyline() {
   if (skyline) return skyline
   // Keep the same source for the background and its reflection, including PNG recovery.
   const texture = new T.Texture()
-  illustration('rio', (image) => {
+  loadSkyline((image) => {
     texture.image = image
     texture.needsUpdate = true
   })
@@ -58,10 +58,51 @@ export function preloadSkyline() {
   return texture
 }
 
+async function loadSkyline(ready: (image: ImageBitmap | HTMLImageElement) => void) {
+  // Keep <picture> selection on browsers without a known AVIF bitmap decoder.
+  if (
+    typeof ImageDecoder === 'undefined' ||
+    typeof createImageBitmap !== 'function' ||
+    typeof OffscreenCanvas === 'undefined' ||
+    !(await ImageDecoder.isTypeSupported('image/avif').catch(() => false))
+  ) {
+    illustration('rio', ready)
+    return
+  }
+  const loader = new T.ImageBitmapLoader().setOptions({
+    imageOrientation: 'flipY',
+    premultiplyAlpha: 'none',
+  })
+  try {
+    const image = await loader.loadAsync('/images/rio.avif')
+    ready(stageSkyline(image))
+  } catch {
+    new T.ImageLoader().load('/images/rio.png', ready)
+  }
+}
+
+// WebGL uploads the background and its reflection with different filters. Stage the
+// decoded pixels once so both can copy the same surface without decoding again.
+function stageSkyline(image: ImageBitmap) {
+  try {
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    if (!context) return image
+    context.drawImage(image, 0, 0)
+    const surface = canvas.transferToImageBitmap()
+    image.close()
+    return surface
+  } catch {
+    return image
+  }
+}
+
 export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
   private sky = preloadSkyline()
+  private backdrop?: T.Mesh
+  private skyIntensity = new T.Uniform(1)
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)
@@ -97,7 +138,6 @@ export class World {
         env.needsUpdate = true
         this.sky.onUpdate = null
       }
-    this.scene.background = this.sky
     this.scene.fog = this.fog
     this.templates = trafficTemplates(env)
     const sun = new T.DirectionalLight(0xffb278, 2.3)
@@ -213,7 +253,7 @@ export class World {
     this.fog.color.copy(this.skyColor).lerp(this.night, this.dark)
     this.fog.density = 0.0056 + this.dark * 0.003
     this.ambient.intensity = 1.55 - 0.41 * this.dark
-    this.scene.backgroundIntensity = 1 - this.dark * 0.72
+    this.skyIntensity.value = 1 - this.dark * 0.72
     this.road.update(s, this.dark, this.fog.color, tangent)
     for (const [id, o] of this.traffic)
       if (!r.traffic.some((t) => t.id === id)) {
@@ -290,7 +330,42 @@ export class World {
     camera.updateProjectionMatrix()
     this.updateTiles()
     sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
-    this.display.draw(this.scene, camera, settings.quality)
+    const renderer = this.display.prepare(settings.quality)
+    const { width, height } = renderer.domElement
+    // Keep the ordinary background up to the low-quality pixel budget. At
+    // small resolutions the extra depth test can cost more than it saves.
+    if (width * height > 1.1e6) {
+      this.scene.background = null
+      this.backdrop ??= this.createBackdrop()
+      this.backdrop.visible = true
+      sky.updateMatrix()
+    } else {
+      if (this.backdrop) this.backdrop.visible = false
+      this.scene.background = sky
+      this.scene.backgroundIntensity = this.skyIntensity.value
+    }
+    renderer.render(this.scene, camera)
+  }
+  private createBackdrop() {
+    // Three's background shader places its quad at the far plane. Draw it after
+    // opaque scenery so depth testing can skip hidden sky, before glass and lights.
+    const { vertexShader, fragmentShader } = T.ShaderLib.background
+    const background = new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: {
+        t2D: { value: this.sky },
+        uvTransform: { value: this.sky.matrix },
+        backgroundIntensity: this.skyIntensity,
+      },
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const backdrop = new T.Mesh(new T.PlaneGeometry(2, 2), background)
+    backdrop.frustumCulled = false
+    backdrop.renderOrder = 1
+    this.scene.add(backdrop)
+    return backdrop
   }
   reset() {
     for (const o of this.traffic.values()) this.scene.remove(o)

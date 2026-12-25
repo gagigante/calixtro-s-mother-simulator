@@ -40,6 +40,8 @@ Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da
 
 O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito têm a mesma dirigibilidade e as mesmas regras de colisão.
 
+Os conversores gravam posições, normais, cores e coordenadas de textura em blocos separados do GLB. Assim, ao enviar as cores de sombreamento à GPU, o Three.js não envia de novo os demais atributos dos vértices.
+
 ### Modelo 3D do Fluence
 
 O Renault Fluence substitui o Calix GT 34. O jogo carrega a versão otimizada em `public/models/renault_fluence.glb`. Para gerá-la novamente a partir de `renault_fluence.glb` na raiz, execute `npm run convert:fluence`. O conversor ajusta a orientação e a escala, separa as rodas, simplifica as malhas, prepara os materiais e calcula o sombreamento dos vértices. As placas e os efeitos de luz são aplicados no jogo.
@@ -112,6 +114,18 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 - Emende raspões com intervalos de até 4,5 segundos para chegar ao multiplicador de 8×.
 - Cada trecho de 950 m tem um desafio que concede 500 pontos antes do multiplicador e até 40 unidades de nitro. A orla, o centro, o túnel e a ponte se repetem, com trânsito gerado durante a corrida.
 - As cinco melhores pontuações, a personalização e as preferências ficam no armazenamento local do navegador.
+
+## Efeitos sonoros
+
+Os efeitos usam Opus em Ogg a 96 kb/s. O navegador usa os WAV originais quando não aceita Opus em Ogg ou ocorre um erro ao carregar o arquivo. Ao alterar um efeito em `public/audio`, atualize também sua versão compactada. Para gerar todos com FFmpeg e libopus, execute na raiz do projeto.
+
+```sh
+for file in public/audio/*.wav; do
+  ffmpeg -y -i "$file" -c:a libopus -b:a 96k -bitexact "${file%.wav}.ogg"
+done
+```
+
+Use `node tests/effects.mjs` para verificar a reprodução e a recuperação de falhas no Chromium.
 
 ## Trilha sonora
 

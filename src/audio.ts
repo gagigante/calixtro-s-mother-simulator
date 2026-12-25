@@ -25,12 +25,29 @@ export function soundAllowed() {
     () => false,
   )
 }
+
+function effect(name: string) {
+  const path = '/audio/' + name
+  if (!document.createElement('audio').canPlayType('audio/ogg; codecs="opus"'))
+    return new Audio(path + '.wav')
+
+  const audio = new Audio(path + '.ogg')
+  // Keep the same element, including loop and volume settings, if the Ogg fails.
+  audio.addEventListener(
+    'error',
+    () => {
+      const playing = !audio.paused
+      audio.src = path + '.wav'
+      if (playing) audio.play().catch(() => {})
+    },
+    { once: true },
+  )
+  return audio
+}
+
 export class AudioDeck {
   private effects = Object.fromEntries(
-    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [
-      key,
-      new Audio('/audio/' + key + '.wav'),
-    ]),
+    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [key, effect(key)]),
   )
   private custom = new Map<number, string>()
   private files = new Map<number, string>()
@@ -61,7 +78,7 @@ export class AudioDeck {
     void this.loadHosted()
   }
   prepareOpening() {
-    if (!this.muted && this.fx) this.effects.wind = new Audio('/audio/wind.wav')
+    if (!this.muted && this.fx) this.effects.wind = effect('wind')
   }
   // Tracks bundled from src/music win; the rest come from the bucket when the Worker lists them.
   private async loadHosted() {

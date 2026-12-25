@@ -43,7 +43,7 @@ try {
     window.Audio = function (src) {
       if (src) {
         const effect = new Native(src)
-        if (src === '/audio/wind.wav') window.wind = effect
+        if (src.startsWith('/audio/wind.')) window.wind = effect
         return effect
       }
       const audio = new Native()
@@ -459,7 +459,7 @@ try {
   await phone.locator('[data-action="reduced+"]').tap()
   const windRequests = []
   phone.on('request', (r) => {
-    if (r.url().endsWith('/audio/wind.wav')) windRequests.push(r.url())
+    if (r.url().includes('/audio/wind.')) windRequests.push(r.url())
   })
   await phone.reload()
   await phone.waitForSelector('body.still[data-screen=home]')
