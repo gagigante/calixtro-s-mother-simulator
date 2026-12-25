@@ -14,7 +14,8 @@
     "convert:hb20": "node scripts/convert-hb20.mjs",
     "convert:golf": "node scripts/convert-golf.mjs",
     "convert:creta": "node scripts/convert-creta.mjs",
-    "convert:weekend": "node scripts/convert-weekend.mjs"
+    "convert:weekend": "node scripts/convert-weekend.mjs",
+    "convert:rivals": "node scripts/convert-rivals.mjs"
   },
   "type": "module",
   "dependencies": {

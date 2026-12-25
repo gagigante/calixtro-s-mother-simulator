@@ -10,3 +10,6 @@ Ajuste de escala e orientação, simplificação da malha, recorte de vidros, la
 faróis, frisos e rodas, porta-malas aberto, forro interno, pintura vermelha, criação dos
 materiais e sombreamento nos vértices.
 Bancos, passageiros, placas CALIX e efeitos de luz no jogo.
+
+A versão dos rivais (rivals/weekend.glb) usa dois níveis de detalhe,
+vidros opacos, cores nos vértices e pintura original.

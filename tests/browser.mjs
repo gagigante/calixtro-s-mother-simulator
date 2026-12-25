@@ -2,6 +2,19 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 
+async function checkDrift(page, key) {
+  const before = await page.locator('#fuel').evaluate((el) => el.getBoundingClientRect().width)
+  await page.keyboard.down('Space')
+  await page.keyboard.down(key)
+  await page.waitForFunction(
+    (width) => document.getElementById('fuel').getBoundingClientRect().width > width,
+    before,
+  )
+  await page.keyboard.up(key)
+  await page.keyboard.up('Space')
+  assert.equal(await page.locator('#cue').count(), 0)
+}
+
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
 await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -302,11 +315,7 @@ try {
   const waitForDrive = () =>
     page.waitForFunction(() => parseInt(document.getElementById('dist')?.textContent) > 1)
   await waitForDrive()
-  await page.keyboard.down('Space')
-  await page.keyboard.down('ArrowLeft')
-  await page.locator('#cue').getByText('Drift').waitFor()
-  await page.keyboard.up('ArrowLeft')
-  await page.keyboard.up('Space')
+  await checkDrift(page, 'ArrowLeft')
   await page.keyboard.down('Shift')
   await page.waitForSelector('#hud.boost')
   await page.keyboard.up('Shift')
@@ -450,6 +459,10 @@ try {
     reducedMotion: 'no-preference',
   })
   phone.on('pageerror', (error) => errors.push(error.message))
+  const rivalLoads = []
+  phone.on('response', (response) => {
+    if (response.url().includes('/models/rivals/')) rivalLoads.push(response.url().split('/').at(-1))
+  })
   await phone.goto(server.resolvedUrls.local[0])
   // The road and curb share their random sequence with the rest of the city.
   await phone.evaluate(async () => {
@@ -583,6 +596,234 @@ try {
     return { initial, selected, distinct: first !== other, reused: first === players.get('fluence') }
   })
   assert.deepEqual(playerCache, { initial: 0, selected: ['fluence'], distinct: true, reused: true })
+  for (let i = 0; i < 3; i++) await phone.locator('[data-action="car+"]').tap()
+  await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
+  // Check real steering, drift and reverse before testing a full race.
+  await phone.locator('.launch').tap()
+  await phone.locator('[data-action=street]').tap()
+  const street = phone.locator('[data-action=street]')
+  assert.equal(await street.getAttribute('aria-pressed'), 'true')
+  assert.match(await phone.locator('.rules').textContent(), /9 rivais · 7 checkpoints/)
+  assert.deepEqual(rivalLoads, [])
+  const beforeStreet = await phone.evaluate(() => localStorage.getItem('calix.records'))
+  await phone.locator('[data-action=start0]').tap()
+  await phone.waitForSelector('body:not(.loading-car) #place:not(:empty)')
+  assert.equal(await phone.locator('#place').textContent(), '10º / 10')
+  assert.deepEqual(rivalLoads.sort(), [
+    'argo.glb',
+    'creta.glb',
+    'golf.glb',
+    'hb20.glb',
+    'palio.glb',
+    'weekend.glb',
+  ])
+  await phone.waitForSelector('#map')
+  assert.equal(await phone.locator('[data-turn]').count(), 0)
+  assert.match(await phone.locator('.controls').textContent(), /W Acelerar A D Virar S Frear \/ Ré/)
+  // From (2, 5), CP 1 is two blocks east and CP 2 is three east and three north.
+  const bearings = await phone.locator('#map').evaluate(async (map) => {
+    const { drawMap } = await import('/src/street-hud.ts')
+    const { StreetRace } = await import('/src/street.ts')
+    const { locate, span } = await import('/src/course.ts')
+    const race = new StreetRace()
+    const ctx = map.cloneNode().getContext('2d')
+    const center = map.width / 2
+    const pixel = (x, y) => Array.from(ctx.getImageData(center + x, center + y, 1, 1).data)
+    const block = (center - 20) / Math.hypot(3, 3)
+    return [0, Math.PI / 4, Math.PI / 2, Math.PI].map((angle) => {
+      race.pos = { x: 2 * span, z: 5 * span, angle }
+      race.path = locate(race.pos)
+      drawMap(ctx, race)
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      const at = (x, z) => pixel(x * cos + z * sin, z * cos - x * sin)
+      return {
+        arrow: pixel(0, -10),
+        route: at(block, 0),
+        current: at(2 * block + 14, 0),
+        following: at(3 * block + 11, -3 * block),
+        centers: [at(2 * block, 0)[3], at(3 * block, -3 * block)[3]],
+      }
+    })
+  })
+  for (const pixels of bearings) {
+    assert.deepEqual(pixels, {
+      arrow: [255, 255, 255, 255],
+      route: [92, 244, 255, 255],
+      current: [255, 227, 95, 255],
+      following: [166, 237, 255, 255],
+      centers: [0, 0],
+    })
+  }
+  await phone.waitForFunction(() => {
+    const timer = document.getElementById('timer')?.textContent
+    return timer && timer !== '00:00,00'
+  })
+  assert.equal(await phone.locator('#count').textContent(), '')
+  assert.equal(await phone.locator('#speed').textContent(), '0')
+  const gas = await phone.locator('[data-key=ArrowUp]').boundingBox()
+  await phone.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2)
+  await phone.mouse.down()
+  await phone.waitForFunction(() => Number(document.getElementById('speed')?.textContent) > 110)
+  await checkDrift(phone, 'd')
+  await phone.mouse.up()
+  const brake = phone.locator('[data-key=ArrowDown]')
+  const rect = await brake.boundingBox()
+  await phone.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+  await phone.mouse.down()
+  await phone.waitForFunction(() => document.getElementById('speed')?.textContent.startsWith('R '))
+  await phone.mouse.up()
+  await phone.waitForFunction(() => document.getElementById('speed')?.textContent === '0')
+  await phone.keyboard.down('w')
+  await phone.waitForFunction(() => Number(document.getElementById('speed')?.textContent) > 0)
+  await phone.keyboard.up('w')
+  await phone.keyboard.down('s')
+  await phone.waitForFunction(() => document.getElementById('speed')?.textContent.startsWith('R '))
+  await phone.keyboard.up('s')
+  await phone.locator('[data-action=pause]').tap()
+  await phone.locator('[data-action=resume]').tap()
+  await phone.locator('[data-action=pause]').tap()
+  // Run extra ticks between frames. The test driver can only press the regular controls.
+  await phone.evaluate(async () => {
+    const { StreetRace } = await import('/src/street.ts')
+    // Check the same meshes at the bumpers, alongside and behind the
+    // player. The chase camera still sees road well beyond the rear axle.
+    const { StreetScene } = await import('/src/street-scene.ts')
+    const update = StreetScene.prototype.update
+    StreetScene.prototype.update = function (race, fog, angle, quality) {
+      StreetScene.prototype.update = update
+      update.call(this, race, fog, angle, quality)
+      const probe = new StreetRace(() => 0.5)
+      probe.cars.length = 1
+      const car = probe.cars[0],
+        bot = probe.bots[0]
+      const paints = {
+        golf: 'bfc2c6',
+        hb20: 'f7f7f7',
+        palio: 'b9bdc3',
+        palioMordeFronha: 'ffffff',
+        argo: '151515',
+        creta: '0b0c11',
+        weekend: 'b10d17',
+      }
+      const generic = ['coupe', 'suv', 'hatch']
+      window.rivalModels = this.rivals.map(({ node }, i) => {
+        const model = probe.bots[i].model
+        if (typeof model === 'number') {
+          if (node.name !== generic[model]) throw Error('Wrong generic rival')
+          if (node.children[0].visible || !node.children[1].visible) throw Error('Wrong grid detail')
+        } else {
+          if (node.name !== model || !node.getObjectByName('wheel_frontL'))
+            throw Error('Wrong rival model')
+          for (const level of ['near', 'far']) {
+            let color
+            node.getObjectByName(level).traverse((o) => {
+              if (o.material?.name === 'paint') color = o.material.color.getHexString()
+            })
+            if (color !== paints[model]) throw Error('Wrong paint for ' + model)
+          }
+        }
+        return node.name
+      })
+      const palio = this.models.get('palio').node
+      const white = this.models.get('palioMordeFronha').node
+      const leftWheel = (car) => car.getObjectByName('wheel_frontL')
+      if (leftWheel(palio) === leftWheel(white)) throw Error('Palios share a wheel transform')
+      if (leftWheel(palio).geometry !== leftWheel(white).geometry)
+        throw Error('Duplicated Palio geometry')
+      const first = this.rivals[0].node
+      const near = first.getObjectByName('near')
+      const far = first.getObjectByName('far')
+      let vehicle
+      window.nearCars = []
+      for (const z of [-4.6, 0, 3.2, 5.5]) {
+        car.pos = { x: probe.pos.x - 2.2, z: probe.pos.z + z, angle: 0 }
+        bot.pos = { x: probe.pos.x + 2.2, z: probe.pos.z + z, angle: 0 }
+        if (z === 5.5) bot.finish = 1
+        update.call(this, probe, fog, 0)
+        vehicle ??= this.traffic.get(car)
+        window.nearCars.push(
+          vehicle === this.traffic.get(car) &&
+            vehicle.visible &&
+            first.visible &&
+            near.visible &&
+            !far.visible,
+        )
+      }
+      bot.pos.z = probe.pos.z - 80
+      update.call(this, probe, fog, 0, quality)
+      if (!first.visible || near.visible || !far.visible) throw Error('Distant rival still detailed')
+      bot.pos.z = probe.pos.z - 350
+      update.call(this, probe, fog, 0, quality)
+      if (first.visible) throw Error('Out-of-range rival still visible')
+      this.reset()
+      update.call(this, race, fog, angle, quality)
+    }
+    const { testDriver } = await import('/scripts/street-driver.mjs')
+    const step = StreetRace.prototype.step
+    const drive = testDriver()
+    StreetRace.prototype.step = function (input, dt) {
+      for (let i = 0; i < 90 && !this.finished; i++) step.call(this, drive(this), dt)
+    }
+  })
+  await phone.locator('[data-action=retry]').tap()
+  await phone.waitForSelector('body[data-screen=over]', { timeout: 45000 })
+  const grid = await phone.evaluate(() => window.rivalModels)
+  assert.equal(new Set(grid).size, 9)
+  assert.ok(!grid.includes('fluence'))
+  assert.ok(grid.includes('palio') && grid.includes('palioMordeFronha'))
+  assert.deepEqual(await phone.evaluate(() => window.nearCars), [true, true, true, true])
+  assert.match(await phone.locator('.result').innerText(), /7 \/ 7/)
+  assert.equal(await phone.evaluate(() => localStorage.getItem('calix.records')), beforeStreet)
+  await phone.locator('[data-action=retry]').tap()
+  await phone.locator('#map').waitFor()
+  await phone.locator('[data-action=pause]').tap()
+  await phone.locator('[data-action=home]').tap()
+  assert.equal(rivalLoads.length, 6)
+  // Switch cars after a retry. The two Palios should trade places with
+  // the player without fetching a second copy of the lightweight model.
+  for (const [name, driver, other] of [
+    ['Fiat Palio Fire', 'palio', 'palioMordeFronha'],
+    ['Fiat Palio Morde Fronha', 'palioMordeFronha', 'palio'],
+  ]) {
+    await phone.locator('.home [data-action=garage]').tap()
+    await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
+    await phone.locator('[data-action="car+"]').tap()
+    await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("' + name + '")')
+    await phone.locator('.launch').tap()
+    await phone.locator('[data-action=street]').tap()
+    await phone.evaluate(async () => {
+      const { StreetScene } = await import('/src/street-scene.ts')
+      const update = StreetScene.prototype.update
+      StreetScene.prototype.update = function (race, ...args) {
+        StreetScene.prototype.update = update
+        update.call(this, race, ...args)
+        window.swapped = {
+          player: race.model,
+          rivals: this.root.children
+            .map((o) => o.name)
+            .filter((id) => ['palio', 'palioMordeFronha', 'fluence'].includes(id))
+            .sort(),
+        }
+      }
+    })
+    await phone.locator('[data-action=start0]').tap()
+    await phone.waitForSelector('body:not(.loading-car) #place:not(:empty)')
+    assert.deepEqual(await phone.evaluate(() => window.swapped), {
+      player: driver,
+      rivals: ['fluence', other],
+    })
+    assert.equal(rivalLoads.at(-1), 'fluence.glb')
+    assert.equal(rivalLoads.length, 7)
+    await phone.locator('[data-action=pause]').tap()
+    await phone.locator('[data-action=home]').tap()
+  }
+  await phone.locator('.home [data-action=songs]').tap()
+  await phone.locator('[data-action=endless]').tap()
+  await phone.locator('[data-action=start0]').tap()
+  await phone.locator('#score').waitFor()
+  assert.equal(await phone.locator('#map').count(), 0)
+  assert.equal(rivalLoads.length, 7)
   await phone.close()
   // A saved mute should still list hosted tracks without downloading them.
   const quiet = await browser.newPage({ reducedMotion: 'reduce' })
@@ -606,7 +847,7 @@ try {
   await quiet.close()
   assert.deepEqual(errors, [])
   console.log(
-    'Menu, local audio files, garage, race, pause, collision, restart, persistence and mobile controls OK',
+    'Menu, local audio files, garage, race, pause, collision, restart, persistence, mobile controls and street race OK',
   )
 } finally {
   await browser.close()

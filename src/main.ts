@@ -2,6 +2,9 @@ import './style.css'
 import './workshop.css'
 import { logo, icon, illustration, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
+import { rivals, StreetRace } from './street'
+import { checkpoints } from './course'
+import { clock, streetHud, streetText } from './street-hud'
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
@@ -117,6 +120,7 @@ try {
 let view: Screen = 'home',
   prev: Screen = 'home',
   helpFrom: Screen = 'options'
+let streetMode = false
 let race = new Race(),
   selected = 0
 let countdown = 0,
@@ -163,12 +167,17 @@ function panel(title: string, body: string, kicker = '', foot = '') {
 function choice(cmd: string, label: string, value: string) {
   return `<div class="row choice" data-action="${cmd}" tabindex="0" role="group"><span>${label}</span><div>${button(cmd + '-', 'Anterior', 'ChevronLeft')}<b>${value}</b>${button(cmd + '+', 'Próximo', 'ChevronRight')}</div></div>`
 }
+function modeHint() {
+  return streetMode
+    ? `${rivals.length} rivais · ${checkpoints.length} checkpoints. Use WASD ou os botões na tela.`
+    : 'Desvie do trânsito. Uma batida e já era.'
+}
 function help() {
   return `<div class="guide">
- <p>O Calixtrão tá esperando. A mãe dele tá sem freio.<br>Desvie do trânsito. Uma batida e já era.</p>
+ <p>Na infinita, desvie do trânsito. Uma batida e já era.<br>Na rua, passe pelos 7 checkpoints em ordem. Batidas custam tempo, mas você continua na prova.</p>
  ${[
-   ['A / D', 'Virar'],
    ['W / S', 'Acelerar / Frear'],
+   ['A / D', 'Esquerda / Direita'],
    ['Espaço + direção', 'Drift'],
    ['Shift', 'Nitro'],
    ['C / M', 'Câmera / Música'],
@@ -176,7 +185,7 @@ function help() {
  ]
    .map(([k, t]) => '<div><kbd>' + k + '</kbd>' + t + '</div>')
    .join('')}
- <p>Também vale usar as setas. O carro acelera sozinho. Cumpra o desafio de cada trecho para ganhar pontos e nitro. Pegue vácuo, faça drift ou passe de raspão para encher o nitro. Emende raspões em até 4,5 s para multiplicar os pontos até 8×.</p></div>`
+ <p>Use WASD ou as setas. Na rua, segure W para acelerar e S para dar ré após parar. Alivie o gás para fechar a curva. No drift, acelere para abrir a traseira ou vire para o outro lado para alinhar. Use nitro junto com o acelerador. Na infinita, o carro acelera sozinho.</p></div>`
 }
 function screen() {
   switch (view) {
@@ -191,12 +200,16 @@ function screen() {
       </section><footer>${hints(true)}${radio()}</footer>`
     case 'songs':
       return panel(
-        'Escolha a música',
-        songs
-          .slice(0, raceSongCount)
-          .map((s, i) => row('start' + i, s, 'Disc3'))
-          .join(''),
-        'Corrida infinita',
+        'Modo e música',
+        `<div class="modes">
+          <button data-action="endless" aria-pressed="${!streetMode}">Infinita</button>
+          <button data-action="street" aria-pressed="${streetMode}">Corrida de rua</button>
+        </div><p class="rules">${modeHint()}</p>` +
+          songs
+            .slice(0, raceSongCount)
+            .map((s, i) => row('start' + i, s, 'Disc3'))
+            .join(''),
+        'Escolha a corrida',
         `<div class="note">${icon('Flag')}<span>Selecione uma faixa para largar.${audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.'}</span></div><button class="link" data-action="help">${icon('Gamepad2')} Como jogar</button>`,
       )
     case 'garage':
@@ -258,9 +271,22 @@ function screen() {
           choice('song', 'Música', songs[options.song]) +
           row('options', 'Opções', 'Settings') +
           row('home', 'Menu principal', 'House'),
-        districts[district(race.s)] + ' • ' + distance(race.s),
+        race instanceof StreetRace
+          ? 'Corrida de rua · ' + race.position + 'º · ' + clock(race.time)
+          : districts[district(race.s)] + ' • ' + distance(race.s),
       )
     case 'over':
+      if (race instanceof StreetRace)
+        return panel(
+          race.position === 1 ? 'Vitória!' : race.position + 'º lugar',
+          `<div class="result"><strong>${clock(race.time)}</strong><div>
+        <span>Checkpoints<b>${race.gates} / ${checkpoints.length}</b></span><span>Batidas<b>${race.hits}</b></span>
+        <span>Máxima<b>${Math.round(race.peak)} km/h</b></span></div></div>` +
+            row('retry', 'Correr de novo', 'RotateCcw') +
+            row('songs', 'Trocar modo', 'Flag') +
+            row('home', 'Menu principal', 'House'),
+          'Corrida de rua · Chegada',
+        )
       return panel(
         'Fim de corrida',
         `<div class="result"><strong>${num(lastResult.score)} <small>pts</small></strong><div><span>Distância<b>${distance(lastResult.distance)}</b></span><span>Raspões<b>${lastResult.passes}</b></span><span>Desafios<b>${race.wins}</b></span><span>Máxima<b>${lastResult.peak} km/h</b></span></div></div>` +
@@ -366,6 +392,7 @@ function render() {
 }
 function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
+  if (next === 'songs' && view === 'records') streetMode = false
   if (next === 'help') helpFrom = view
   if (next === 'options' && (view === 'home' || view === 'pause')) prev = view
   if (view === 'garage') {
@@ -479,7 +506,8 @@ function act(cmd: string) {
     if (!loadScene('race')) return
     if (cmd !== 'retry') options.song = +cmd.slice(-1)
     save()
-    race = new Race()
+    race = streetMode ? new StreetRace() : new Race()
+    race.model = options.car
     world!.reset()
     countdown = 3
     lag = 0
@@ -490,6 +518,11 @@ function act(cmd: string) {
     return
   }
   switch (cmd) {
+    case 'street':
+    case 'endless':
+      streetMode = cmd === 'street'
+      render()
+      break
     case 'mute':
       options.mute = !options.mute
       save()
@@ -532,15 +565,19 @@ function hud() {
   const touch = (key: string, img: Icon, label: string) =>
     `<button data-key="${key}" aria-label="${label || (key === 'ArrowLeft' ? 'Virar à esquerda' : 'Virar à direita')}">${icon(img)}${label}</button>`
   return `<div id="hud">
- <div class="metric"><small>Pontos</small><strong id="score"></strong><div id="dist"></div></div>
- <div class="route"><div id="zone"></div><div id="mission"></div><div class="bar"><i id="progress"></i></div></div>
+ ${
+   race instanceof StreetRace
+     ? streetHud
+     : `<div class="metric"><small>Pontos <span id="combo"></span></small><strong id="score"></strong><div id="dist"></div></div>
+ <div class="route"><div id="zone"></div><div id="mission"></div><div class="bar"><i id="progress"></i></div></div>`
+ }
  <div class="pause">${button('pause', 'Pausar', 'Pause')}</div>
- <div id="combo"></div><div id="cue"></div><div id="count"></div>
+ <div id="count"></div>
  <div class="instruments"><div class="speed"><strong id="speed"></strong><small>km/h</small></div>
  <div class="fuel"><small>${icon('Flame')} Nitro</small><div><i id="fuel"></i></div></div></div>
  <div id="track"></div>
- <div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
- <div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>
+ ${race instanceof StreetRace ? `<div class="controls"><span>W</span> Acelerar <span>A D</span> Virar <span>S</span> Frear / Ré <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>` : `<div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>`}
+ <div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', race instanceof StreetRace ? 'Freio/Ré' : 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>
  </div>`
 }
 function hudText(id: string, text: string, symbol?: Icon) {
@@ -551,40 +588,33 @@ function hudText(id: string, text: string, symbol?: Icon) {
 }
 function showHud() {
   const r = race
-  hudText('speed', String(Math.round(r.speed)))
-  hudText('dist', distance(r.s))
-  hudText('score', num(r.score))
-  const index = district(r.s),
-    challenge = challenges[index]
-  hudText('zone', districts[index])
-  hudText(
-    'mission',
-    r.challengeWon ? 'Desafio completo' : challenge.label,
-    r.challengeWon ? 'Check' : undefined,
-  )
-  $('progress').style.transform = 'scaleX(' + Math.min(r.challengeProgress / challenge.target, 1) + ')'
-
+  hudText('speed', (r.speed < 0 ? 'R ' : '') + Math.round(Math.abs(r.speed)))
+  if (r instanceof StreetRace) streetText(r, hudText)
+  else {
+    hudText('dist', distance(r.s))
+    hudText('score', num(r.score))
+    hudText('combo', r.chain > 0 ? '×' + r.combo : '')
+    const index = district(r.s),
+      challenge = challenges[index]
+    hudText('zone', districts[index])
+    hudText(
+      'mission',
+      r.challengeWon ? 'Desafio completo' : challenge.label,
+      r.challengeWon ? 'Check' : undefined,
+    )
+    $('progress').style.transform = 'scaleX(' + Math.min(r.challengeProgress / challenge.target, 1) + ')'
+  }
   $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
-  hudText('combo', r.chain > 0 ? '×' + r.combo : '')
-  hudText(
-    'cue',
-    r.scrape
-      ? 'Na mureta!'
-      : r.cue
-        ? r.cue.text + ' ' + r.cue.value
-        : r.boosting
-          ? 'Nitro!'
-          : r.drifting
-            ? 'Drift'
-            : r.slip
-              ? 'Vácuo + nitro'
-              : '',
-  )
-  hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : r.time < 0.7 ? 'Vai!' : '')
+  hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : '')
   hudText('track', trackTime > 0 && audio.has(options.song) ? songs[options.song] : '', 'Music2')
   $('hud').classList.toggle('boost', r.boosting && !options.reduced)
 }
 function finish() {
+  if (race instanceof StreetRace) {
+    audio.stop(true)
+    go('over')
+    return
+  }
   lastResult = {
     score: Math.floor(race.score),
     distance: race.s,
@@ -598,7 +628,7 @@ function finish() {
   recordsDirty ||= records.includes(lastResult)
   save()
   audio.stop(true)
-  audio.play('crash')
+  audio.impact(race, true)
   crashTime = 0.72
   view = 'crash'
   document.body.dataset.screen = view
@@ -606,7 +636,7 @@ function finish() {
 function read(): Controls {
   const has = (...codes: string[]) => codes.some((c) => keys.has(c) || [...touches.values()].includes(c))
   return {
-    turn: Number(has('ArrowRight', 'KeyD')) - Number(has('ArrowLeft', 'KeyA')),
+    turn: Number(has('KeyD', 'ArrowRight')) - Number(has('KeyA', 'ArrowLeft')),
     gas: has('KeyW', 'ArrowUp'),
     brake: has('KeyS', 'ArrowDown'),
     drift: has('Space'),
@@ -641,12 +671,24 @@ function loop(now: number) {
       : view === 'race'
         ? prepareCar(options.car)
         : 'ready'
+  const grid = view === 'race' && race instanceof StreetRace ? world!.prepareStreet(race) : 'ready'
+  if (grid === 'error') {
+    document.body.classList.remove('loading-car')
+    go('songs')
+    notify('Não foi possível carregar os rivais. Tente de novo.')
+    requestAnimationFrame(loop)
+    return
+  }
   const fetching = status instanceof EventTarget
-  document.body.classList.toggle('loading-car', fetching || status === 'loading')
+  document.body.classList.toggle(
+    'loading-car',
+    fetching || status === 'loading' || grid instanceof EventTarget,
+  )
   // A stable listener is registered only once even if a garage animation is still running.
   if (fetching) status.addEventListener('settled', startLoop, { once: true })
-  if (fetching && view === 'race') {
-    // Wait for the selected car before advancing the countdown or starting the engine.
+  if (grid instanceof EventTarget) grid.addEventListener('settled', startLoop, { once: true })
+  if (view === 'race' && (fetching || grid instanceof EventTarget)) {
+    // Wait for the whole grid before advancing the countdown or starting the engine.
     running = false
     return
   }
@@ -658,12 +700,14 @@ function loop(now: number) {
     } else {
       notify('Falha ao carregar o ' + cars[options.car].name + '. Usando o ' + cars[fallback].name + '.')
       options.car = fallback
+      if (view === 'race') race.model = fallback
       render()
     }
     requestAnimationFrame(loop)
     return
   }
   if (view === 'race') {
+    const hits = race instanceof StreetRace ? race.hits : 0
     trackTime -= dt
     if (countdown > 0) countdown -= dt
     else {
@@ -674,10 +718,11 @@ function loop(now: number) {
         lag -= 1 / 120
       }
     }
+    if (race instanceof StreetRace && race.hits > hits) audio.impact(race)
     audio.update(race)
     showHud()
     world!.render(race, options, dt)
-    if (race.crash) finish()
+    if (race.crash || (race instanceof StreetRace && race.finished)) finish()
   } else if (view === 'garage') {
     const target = status === 'ready' ? players.get(options.car) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
@@ -752,6 +797,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
+    else if (view === 'songs' && !e.repeat) act(delta === 1 ? 'street' : 'endless')
     else if (view === 'garage') change('car', delta, e.repeat)
     else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }

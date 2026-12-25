@@ -189,13 +189,14 @@ export function disk(
   y: number,
   z: number,
   wheel = false,
+  segments = 24,
 ) {
-  const o = mesh(p, new T.CylinderGeometry(r, r, h, 24), m, x, y, z)
+  const o = mesh(p, new T.CylinderGeometry(r, r, h, segments), m, x, y, z)
   if (wheel) o.rotation.z = Math.PI / 2
   else o.rotation.x = Math.PI / 2
   return o
 }
-function buildVehicle(env: T.Texture, model: number, paint: string) {
+function buildVehicle(env: T.Texture, model: number, paint: string, distant = false) {
   const node = new T.Group(),
     body = new T.Group()
   node.add(body)
@@ -220,7 +221,7 @@ function buildVehicle(env: T.Texture, model: number, paint: string) {
   const roof = suv ? 1.7 : hatch ? 1.49 : 1.34,
     back = suv || hatch ? 1.83 : 1.12
   const belt = suv ? 1.04 : 0.91
-  shell(body, rubber, [
+  shell(body, distant ? dark : rubber, [
     [0.1, 1, -2.27, 2.29, 0.21],
     [0.19, 1.015, -2.29, 2.31, 0.22],
   ])
@@ -279,6 +280,13 @@ function buildVehicle(env: T.Texture, model: number, paint: string) {
     box(body, glass, 0.18, 0.082, 0.02, side * 1.03, belt + 0.055, -0.82)
     box(body, dark, 0.015, 0.012, 3.93, side * 1.005, 0.566, 0.01)
     box(body, finish, 0.125, 0.15, 2.5, side * 0.979, 0.205, 0)
+    if (distant) {
+      // Keep the silhouette and lights. Rims and trim occupy only a few pixels.
+      for (const z of [-1.45, 1.47]) disk(body, dark, 0.381, 0.3, 0.9 * side, 0.38, z, true, 10)
+      box(body, white, 0.58, 0.126, 0.03, 0.6 * side, 0.65, -2.218)
+      box(body, red, 0.56, 0.14, 0.07, 0.617 * side, belt - 0.2, 2.269)
+      continue
+    }
     for (const z of [-1.45, 1.47]) {
       disk(body, rubber, 0.381, 0.285, 0.9 * side, 0.38, z, true)
       disk(body, silver, 0.301, 0.04, 1.04 * side, 0.38, z, true)
@@ -305,6 +313,12 @@ function buildVehicle(env: T.Texture, model: number, paint: string) {
     disk(body, rubber, 0.074, 0.163, 0.604 * side, 0.19, 2.315)
   }
   box(body, dark, 0.83, 0.304, 0.05, 0, 0.438, 2.304)
+  if (distant) {
+    plane(body, white, 0.57, 0.186, 0, 0.454, 2.335)
+    plane(body, shadow, 5.5, 9, 0, 0.018, 0, true)
+    batch(body)
+    return { node, finish }
+  }
   plane(body, plate, 0.57, 0.186, 0, 0.454, 2.335)
   box(body, dark, 0.99, 0.097, 0.04, 0, 0.197, 2.311)
   disk(body, silver, 0.047, 0.02, 0, 0.751, 2.255)
@@ -324,8 +338,8 @@ function buildVehicle(env: T.Texture, model: number, paint: string) {
   return { node, finish }
 }
 
-export function vehicle(env: T.Texture, model: number, paint: string) {
-  return buildVehicle(env, model, paint).node
+export function vehicle(env: T.Texture, model: number, paint: string, distant = false) {
+  return buildVehicle(env, model, paint, distant).node
 }
 
 function paintedCopy(node: T.Group, finish: T.MeshPhongMaterial, paint: string) {

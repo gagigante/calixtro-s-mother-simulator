@@ -49,13 +49,21 @@ function lettering(text: string) {
 }
 const env = reflections()
 const palioModel = '/models/palio.glb'
-let palioTemplate: Promise<T.Group> | undefined
-function loadModel(url: string) {
+const palioTemplates = new Map<string, Promise<T.Group>>()
+export function loadCarModel(url: string) {
   const load = () => new GLTFLoader().loadAsync(url).then(({ scene }) => scene)
-  if (url !== palioModel) return load()
-  // The two Palios share one GLB. Keep the original scene unpainted, including during a handoff.
-  palioTemplate ??= load()
-  return palioTemplate.then((template) => {
+  if (!url.endsWith('/palio.glb')) return load()
+  // Share geometry between the two paints, keeping the full and lightweight
+  // templates separate. Each driver needs independent wheels and materials.
+  let pending = palioTemplates.get(url)
+  if (!pending) {
+    pending = load().catch((error) => {
+      palioTemplates.delete(url)
+      throw error
+    })
+    palioTemplates.set(url, pending)
+  }
+  return pending.then((template) => {
     const scene = template.clone()
     const materials = new Map<T.Material, T.Material>()
     scene.traverse((obj) => {
@@ -71,6 +79,7 @@ function loadModel(url: string) {
 function playerCar(name: string, url: string, radius: number, paintColor?: number) {
   const node = new T.Group(),
     fx = new T.Group()
+  const suspension = new T.Group()
   node.name = name
   node.add(fx)
   const flare = glow(0x64f6ff),
@@ -83,7 +92,7 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
   function prepare() {
     if (status !== 'idle') return status === 'loading' ? pending : status
     status = 'loading'
-    loadModel(url)
+    loadCarModel(url)
       .then((scene) => {
         scene.traverse((obj) => {
           if (obj.name.startsWith('wheel_') && !(obj instanceof T.Mesh)) wheels.push(obj)
@@ -96,19 +105,23 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
           if (mat.transparent) mat.depthWrite = false
           if (mat.name === 'tail') tail = mat
         })
-        if (wheels.length !== 4 || !tail) throw new Error('GLB incompatível com ' + name)
-        node.add(scene)
+        const body = scene.getObjectByName('body')
+        if (wheels.length !== 4 || !tail || !body) throw new Error('GLB incompatível com ' + name)
+        // Plates, badges and exhaust move with the shell. Tyres and contact
+        // shadows stay planted while the suspension rolls and dives.
+        suspension.add(body, ...node.children.filter((child) => child !== fx))
+        node.add(scene, suspension)
         status = 'ready'
       })
       .catch((error) => {
-        if (url === palioModel) palioTemplate = undefined
         console.error('Falha ao carregar ' + name, error)
         status = 'error'
       })
       .finally(() => pending.dispatchEvent(new Event('settled')))
     return pending
   }
-  function drive(distance: number, steering: number, brake: boolean) {
+  function drive(distance: number, steering: number, brake: boolean, pitch = 0, roll = 0) {
+    suspension.rotation.set(pitch, 0, roll)
     for (const wheel of wheels)
       wheel.rotation.set(
         -distance / radius,
@@ -118,7 +131,7 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
       )
     if (tail) tail.emissiveIntensity = brake ? 2.4 : 1
   }
-  return { node, fx, flare, lamps, drive, prepare }
+  return { node, fx, flare, lamps, drive, prepare, radius, env, paintColor }
 }
 
 export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
@@ -372,6 +385,7 @@ export function weekend() {
   const cabin = new T.Group(),
     carpet = matte(0x1b1922),
     fabric = matte(0x34313d)
+  cabin.name = 'cabin'
   node.add(cabin)
   box(cabin, carpet, 1.1, 0.05, 1.2, 0, 0.585, 1.4)
   box(cabin, carpet, 1.3, 0.05, 1.75, 0, 0.36, -0.08)
@@ -385,18 +399,19 @@ export function weekend() {
   }
   batch(cabin)
 
-  const riders = crew([
-    { who: 'bluecap', at: [-0.37, 0.65, 1.87], legs: 'hanging' },
-    { who: 'longhair', at: [0.37, 0.65, 1.87], legs: 'hanging' },
-    // The middle seat stays further in, so the plate and the back seat remain visible.
-    { who: 'thumbs', at: [0, 0.66, 1.62], legs: 'crossed' },
-    { who: 'whitecap', at: [-0.34, 0.67, 1.4] },
-    { who: 'bun', at: [0.34, 0.67, 1.4] },
-    { who: 'beard', at: [-0.38, 0.65, 0.58], turn: -0.55 },
-    { who: 'navy', at: [0, 0.65, 0.6] },
-    { who: 'blackcap', at: [0.38, 0.65, 0.58], turn: 0.55 },
-  ])
-  node.add(riders.node)
+  const createRiders = () =>
+    crew([
+      { who: 'bluecap', at: [-0.37, 0.65, 1.87], legs: 'hanging' },
+      { who: 'longhair', at: [0.37, 0.65, 1.87], legs: 'hanging' },
+      // The middle seat stays further in, so the plate and the back seat remain visible.
+      { who: 'thumbs', at: [0, 0.66, 1.62], legs: 'crossed' },
+      { who: 'whitecap', at: [-0.34, 0.67, 1.4] },
+      { who: 'bun', at: [0.34, 0.67, 1.4] },
+      { who: 'beard', at: [-0.38, 0.65, 0.58], turn: -0.55 },
+      { who: 'navy', at: [0, 0.65, 0.6] },
+      { who: 'blackcap', at: [0.38, 0.65, 0.58], turn: 0.55 },
+    ])
+  let riders: ReturnType<typeof crew> | undefined
 
   for (const side of [-1, 1]) {
     for (const z of [-1.307, 1.154]) {
@@ -414,9 +429,17 @@ export function weekend() {
   batch(fx)
   return {
     ...car,
-    drive(distance: number, steering: number, brake: boolean) {
-      drive(distance, steering, brake)
-      riders.sway(distance * 0.03, steering)
+    prepare() {
+      // The lightweight rival uses the cabin but never needs the full crew.
+      if (!riders) {
+        riders = createRiders()
+        node.add(riders.node)
+      }
+      return car.prepare()
+    },
+    drive(distance: number, steering: number, brake: boolean, pitch = 0, roll = 0) {
+      drive(distance, steering, brake, pitch, roll)
+      riders?.sway(distance * 0.03, steering)
     },
   }
 }

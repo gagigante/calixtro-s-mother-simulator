@@ -550,8 +550,6 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
 .metric,
 .instruments,
 #count,
-#cue,
-#combo,
 .controls,
 #track,
 .touch {
@@ -576,9 +574,7 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   margin-top: 0.3em;
   font-size: 0.82em;
 }
-#count,
-#cue,
-#combo {
+#count {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -590,13 +586,7 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
   font: 800 clamp(12px, 1.8vh, 26px) Barlow;
 }
 #combo {
-  top: 12.5%;
-  font-size: 5vh;
   color: var(--cyan);
-}
-#cue {
-  top: 19%;
-  font-size: 3.9vh;
 }
 #count {
   top: 31%;
@@ -827,9 +817,6 @@ body.still *:before {
   #zone {
     font-size: 2.6vw;
   }
-  #cue {
-    font-size: 6vw;
-  }
   .instruments {
     bottom: 15vh;
   }
@@ -926,12 +913,6 @@ body.still *:before {
   #zone {
     font-size: 2.7vh;
   }
-  #combo {
-    top: 14%;
-  }
-  #cue {
-    top: 20%;
-  }
 }
 @media (max-aspect-ratio: 1/1) {
   #mission,
@@ -951,4 +932,87 @@ body.still *:before {
   display: grid;
   place-items: center;
   font: 700 italic clamp(20px, 3.1vh, 38px) var(--motor);
+}
+
+.modes {
+  display: flex;
+  gap: 0.5em;
+}
+.modes button {
+  flex: 1;
+  border: 1px solid #ffffff65;
+  background: #100e24;
+  transform: skewX(-8deg);
+  padding: 0.42em 0;
+  font: 800 italic calc(3.15 * var(--u)) var(--motor);
+}
+.modes button[aria-pressed='true'] {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #08061a;
+}
+.rules {
+  margin: 1.6vh 0 2.6vh;
+  color: #e4deec;
+  font: 700 clamp(12px, 2.2vh, 22px) Barlow;
+  text-transform: none;
+}
+.navigation ~ #count {
+  top: 17%;
+  line-height: 1;
+}
+#timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+  color: var(--cyan);
+}
+#map {
+  position: absolute;
+  width: min(21vh, 21vw);
+  top: 20vh;
+  left: 3.8vw;
+  background: #08071cce;
+  border: 1px solid #fffa;
+  border-radius: 50%;
+}
+.navigation {
+  position: absolute;
+  left: 50%;
+  top: 3.8vh;
+  transform: translateX(-50%);
+  text-align: center;
+  background: linear-gradient(90deg, #08051700, #080517e8 16% 84%, #08051700);
+  padding: 0.28em 1.6em 0.45em;
+  line-height: 1.1;
+  min-width: 12em;
+  white-space: nowrap;
+}
+#gate {
+  color: var(--cyan);
+}
+#guide {
+  font-size: 1.25em;
+}
+#corner {
+  color: #ffe082;
+  font-size: 0.76em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .navigation {
+    font-size: 4vw;
+    top: 4vh;
+  }
+  #gate {
+    font-size: 2.4vw;
+  }
+  #map {
+    top: 14vh;
+    width: 28vw;
+  }
+  #timer {
+    font-size: 3.3vw;
+  }
+  .modes button {
+    font-size: 5.4vw;
+  }
 }

@@ -128,6 +128,11 @@ export class AudioDeck {
     a.volume = this.fx * gain
     if (!this.muted) a.play().catch(() => {})
   }
+  impact(r: Race, fatal = false) {
+    const force = r.impact?.strength ?? 0
+    this.effects.crash.playbackRate = 1.32 - force * 0.48
+    this.play('crash', (fatal ? 0.45 : 0.12) + force * 0.55)
+  }
   syncWind(remaining: number, start = false) {
     const { wind } = this.effects
     if (!wind) return
@@ -178,11 +183,15 @@ export class AudioDeck {
     const { engine, skid } = this.effects
     // A failed source stays in error until reloaded. Gesture rejections leave error clear.
     if (!this.muted && engine.paused && !engine.error) engine.play().catch(() => {})
-    const gear = Math.min(5, Math.floor(r.speed / 48))
-    engine.playbackRate = 0.74 + Math.min(1.22, (r.speed - gear * 38) * 0.011)
-    engine.volume = this.fx * (r.boosting ? 0.72 : 0.49)
-    if (r.drifting || r.scrape) {
-      if (!this.muted && skid.paused && !skid.error) this.play('skid', 0.75)
+    const speed = Math.abs(r.speed)
+    const gear = Math.min(5, Math.floor(speed / 48))
+    const coasting = r.mode === 'street' && !r.throttle && !(r.braking && r.speed < 0)
+    engine.playbackRate = (coasting ? 0.62 : 0.74) + Math.min(1.22, (speed - gear * 38) * 0.011)
+    engine.volume = this.fx * (r.boosting ? 0.72 : coasting ? 0.21 : 0.49)
+    const slip = Math.abs(r.slideAngle)
+    if (r.drifting || (slip > 0.13 && speed > 30) || (r.scrape && speed > 12)) {
+      if (!this.muted && skid.paused && !skid.error) this.play('skid')
+      skid.volume = this.fx * (r.scrape ? 0.65 : Math.min(0.82, 0.18 + 1.3 * slip))
     } else skid.pause()
     if (r.boosting && !this.turbo) this.play('boost')
     this.turbo = r.boosting

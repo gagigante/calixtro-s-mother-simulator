@@ -9,3 +9,6 @@ Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
 Ajustes de escala e orientação, simplificação da malha, separação das rodas,
 sombreamento nos vértices, adaptação de materiais e texturas, placas,
 efeitos de luz.
+
+A versão dos rivais (rivals/argo.glb) usa dois níveis de detalhe,
+vidros opacos, cores nos vértices e pintura original.

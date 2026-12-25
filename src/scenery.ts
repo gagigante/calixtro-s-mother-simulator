@@ -2,7 +2,7 @@ import * as T from 'three'
 import { batch, box, flat, glow, plane, texture } from './models'
 import { center } from './simulation'
 
-export function road() {
+export function asphalt() {
   // The shader samples only red. getRandomValues accepts up to 64 KiB per call.
   const size = 512
   const noise = new Uint8Array(size * size)
@@ -15,7 +15,7 @@ export function road() {
   grain.anisotropy = 4
   grain.generateMipmaps = true
   grain.needsUpdate = true
-  const mat = new T.ShaderMaterial({
+  return new T.ShaderMaterial({
     uniforms: { grain: { value: grain }, dark: { value: 0 }, fogTint: { value: new T.Color() } },
     vertexShader: `
   varying vec2 v; varying float depth;
@@ -54,6 +54,10 @@ export function road() {
    #include <colorspace_fragment>
   }`,
   })
+}
+
+export function road() {
+  const mat = asphalt()
   const geo = new T.PlaneGeometry(17, 480, 1, 120)
   const pos = geo.attributes.position,
     uv = geo.attributes.uv

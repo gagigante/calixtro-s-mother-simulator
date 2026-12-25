@@ -1,6 +1,6 @@
 # Calixtrão’s Mother Simulator — DUB edition REMIX
 
-Corrida infinita em terceira pessoa para navegador, inspirada no jogo original de Windows Forms. O carro acelera sozinho. Uma colisão com o trânsito encerra a partida. Encostar na mureta reduz a velocidade e quebra o combo.
+Jogo de corrida em terceira pessoa para navegador, inspirado no jogo original de Windows Forms. Em **Infinita**, o carro acelera sozinho e você desvia do trânsito para marcar pontos. Em **Corrida de rua**, controle os pedais e o volante para disputar a chegada com nove rivais.
 
 ## Executar
 
@@ -32,13 +32,37 @@ for (const name of ['capa', 'rio']) {
 JS
 ```
 
+## Corrida de rua (protótipo)
+
+Abra **Iniciar corrida → Corrida de rua** e escolha uma música. No teclado, use ← ou → para trocar o modo e ↑ ou ↓ para escolher a faixa. O carro selecionado na garagem vale para os dois modos.
+
+Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa e aponta sempre para cima. O mapa gira conforme você vira o carro. Siga a linha contínua até o círculo amarelo, que marca o checkpoint atual. A linha tracejada mostra a saída e o caminho até o círculo azul-claro, que marca o checkpoint seguinte. A cor do nome sobre o teto de cada rival corresponde ao seu marcador no mapa.
+
+- **Largada.** Os dez carros começam parados em duas colunas de cinco, com posições alternadas. Você larga em décimo, no fim da coluna da direita. Segure W ou ↑ para acelerar, ou Gás no celular. Solte para perder velocidade aos poucos. Para usar nitro, segure Shift junto com o acelerador.
+- **Direção manual.** Toque em A/D ou ←/→ para corrigir a trajetória. Segure para aumentar o esterço. Solte um pouco antes de apontar para a saída. A frente termina o giro por inércia e mantém o rumo. Se perder a esquina, o mapa recalcula o caminho.
+- **Curvas fechadas.** Tire o pé para fechar a trajetória ou freie antes da esquina. Para fazer drift acima de 92 km/h, solte o nitro e segure Espaço junto com a direção. Acelere para a traseira deslizar mais. Alivie o gás para diminuir o ângulo e recuperar aderência. Dê um toque no sentido contrário para alinhar mais cedo. Vácuo e drift recuperam nitro.
+- **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
+- **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
+
+Os oito carros da garagem participam de cada prova com as pinturas originais. O Palio Fire prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um cupê e um SUV gerados pelo jogo completam as dez vagas.
+
+Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
+
+Veja a [análise da direção e das colisões, com referências e medições](docs/dirigibilidade-e-colisoes.md) e o [histórico do percurso e das regras da prova](docs/corrida-de-rua.md).
+
 ## Garagem
 
 No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito têm a mesma dirigibilidade e as mesmas regras de colisão.
+O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+
+### Modelos dos rivais
+
+Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os dois carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
+
+Apenas a Corrida de rua carrega esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
 
 Os conversores gravam posições, normais, cores e coordenadas de textura em blocos separados do GLB. Assim, ao enviar as cores de sombreamento à GPU, o Three.js não envia de novo os demais atributos dos vértices.
 
@@ -100,8 +124,9 @@ Modelo [Fiat+palio+sw_stls](https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c
 | Confirmar ou voltar | Enter ou Esc |
 | Virar | A / D ou ← / → |
 | Acelerar ou frear | W / S ou ↑ / ↓ |
+| Engatar a ré na corrida de rua | Segurar S ou ↓ depois de parar |
 | Fazer drift | Espaço + direção |
-| Usar nitro | Shift |
+| Usar nitro | Shift junto com o acelerador na rua, Shift na infinita |
 | Alternar câmera | C |
 | Próxima música | M |
 | Pausar | Esc ou P |
@@ -109,8 +134,9 @@ Modelo [Fiat+palio+sw_stls](https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c
 
 No celular, mantenha os botões da pista pressionados. Para usar o drift, toque na direção e no drift ao mesmo tempo. A música também pode ser trocada pela pausa.
 
-## Pontuação
+## Pontuação da corrida infinita
 
+- Qualquer contato com outro carro encerra a partida. Um raspão sem contato ainda rende bônus.
 - Cada metro rende um ponto. O nitro dobra os pontos de distância.
 - Pegue vácuo atrás de um carro, faça drift ou passe de raspão para recuperar nitro.
 - Emende raspões com intervalos de até 4,5 segundos para chegar ao multiplicador de 8×.
@@ -150,7 +176,9 @@ Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes ab
 
 ## Validação e distribuição
 
-- `npm test` executa os testes de física, trânsito e pontuação.
+- `npm test` executa os testes de física, trânsito, pontuação, rotas, colisões e chegada.
+- `node scripts/drive-measurements.mjs` mede toques de direção, ângulos de curva e três tipos de impacto.
+- `node scripts/race-discovery.mjs 20 12` simula 20 provas por perfil com sementes reproduzíveis e comandos a cada 100 ms.
 - `npm run test:browser` inicia um servidor temporário, testa a interface em Chromium e encerra o servidor. Em uma máquina nova, instale o navegador de teste com `npx playwright install chromium`.
 - `npm run build` verifica o TypeScript e cria a versão estática em `dist/`. Sirva a pasta na raiz de um site ou rode `npm run preview` para testar localmente. Abrir o HTML diretamente via file:// não inicia o jogo.
 
