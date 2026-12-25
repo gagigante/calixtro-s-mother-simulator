@@ -278,15 +278,25 @@ function holdOpening() {
   audio.stop(true)
   if (options.mute) return
   waiting = true
+  // The street signs can finish loading after the first, stationary frame.
+  void document.fonts.ready.then(() => {
+    if (waiting) renderMenu()
+  })
   const ask = () => document.body.classList.toggle('gate', waiting)
   void soundAllowed().then((allowed) => (allowed ? beginOpening() : ask()))
   // Loading the scene can delay the answer, but never leave the visitor without a way in.
   setTimeout(ask, 3000)
 }
-function beginOpening() {
+function releaseGate() {
   if (!waiting) return false
   waiting = false
   document.body.classList.remove('gate')
+  last = performance.now()
+  requestAnimationFrame(loop)
+  return true
+}
+function beginOpening() {
+  if (!releaseGate()) return false
   audio.prime()
   audio.syncWind(menu!.openingRemaining, true)
   return true
@@ -312,8 +322,8 @@ function renderMenu(dt = 0) {
   if (pendingTheme && !beforeMenuTheme() && !document.hidden) audio.stop()
   if (ui.inert && !waiting) audio.syncWind(menu!.openingRemaining)
   if (ui.inert && !menu?.playingOpening) {
-    waiting = false
-    document.body.classList.remove('gate')
+    // A failed opening can also release the gate during a forced draw.
+    releaseGate()
     ui.inert = false
     document.body.classList.remove('opening')
   }
@@ -619,7 +629,7 @@ function loop(now: number) {
   } else if (view === 'crash') {
     world!.render(race, options, dt)
     if ((crashTime -= dt) <= 0) go('over')
-  } else renderMenu(dt)
+  } else if (!document.hidden) renderMenu(dt)
   requestAnimationFrame(loop)
 }
 document.addEventListener('pointermove', (e) => {
@@ -729,6 +739,7 @@ try {
   console.warn('Abertura indisponível', error)
 }
 audio.select(menuTheme)
+// When gated, releaseGate starts the loop instead, even if the first draw fails.
+if (!waiting) requestAnimationFrame(loop)
 render()
 last = performance.now()
-requestAnimationFrame(loop)

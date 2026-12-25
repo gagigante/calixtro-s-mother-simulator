@@ -66,6 +66,23 @@ try {
   assert.equal(await page.locator('#ui').evaluate((el) => el.inert), true)
   await start.waitFor({ timeout: 5000 })
   assert.equal(await page.evaluate(() => window.wind.paused), true)
+  // The sound gate keeps the first frame, but viewport changes still need a draw.
+  const gateDraws = await page.evaluate(async () => {
+    await document.fonts.ready
+    const gl = document.querySelector('#world canvas').getContext('webgl2')
+    const clear = gl.clear
+    let clears = 0
+    gl.clear = (mask) => {
+      clears++
+      clear.call(gl, mask)
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const idle = clears
+    window.dispatchEvent(new Event('resize'))
+    delete gl.clear
+    return { idle, resized: clears > idle }
+  })
+  assert.deepEqual(gateDraws, { idle: 0, resized: true })
   await press('Enter')
   assert.equal(await start.isVisible(), false)
   await press('Enter')
