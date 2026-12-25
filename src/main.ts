@@ -302,8 +302,7 @@ function releaseGate() {
   if (!waiting) return false
   waiting = false
   document.body.classList.remove('gate')
-  last = performance.now()
-  requestAnimationFrame(loop)
+  startLoop()
   return true
 }
 function beginOpening() {
@@ -315,6 +314,7 @@ function beginOpening() {
 function renderMenu(dt = 0) {
   if (waiting || document.hidden) dt = 0
   const pendingTheme = beforeMenuTheme()
+  let moving = false
   if (
     view === 'home' ||
     view === 'songs' ||
@@ -322,12 +322,12 @@ function renderMenu(dt = 0) {
     (prev === 'home' && (view === 'options' || view === 'help' || view === 'files'))
   ) {
     try {
-      menu?.render(options, view === 'home', dt)
+      moving = menu?.render(options, view === 'home', dt) ?? false
     } catch (error) {
       if (!menu?.playingOpening) throw error
       console.warn('Abertura interrompida', error)
       menu.finishOpening()
-      menu.render(options, true)
+      moving = menu.render(options, true)
     }
   }
   if (pendingTheme && !beforeMenuTheme() && !document.hidden) audio.stop()
@@ -338,6 +338,7 @@ function renderMenu(dt = 0) {
     ui.inert = false
     document.body.classList.remove('opening')
   }
+  return moving
 }
 function render() {
   document.body.dataset.screen = view
@@ -353,7 +354,7 @@ function render() {
   } else ui.innerHTML = screen()
   utility()
   highlight(selected)
-  renderMenu()
+  if (renderMenu() || view === 'garage' || view === 'race') startLoop()
 }
 function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
@@ -597,6 +598,14 @@ function read(): Controls {
     nitro: has('ShiftLeft', 'ShiftRight'),
   }
 }
+let running = false
+// A screen change can happen inside a frame. Start only one loop and exclude time spent idle.
+function startLoop() {
+  if (running || waiting || document.hidden) return
+  running = true
+  last = performance.now()
+  requestAnimationFrame(loop)
+}
 let last = performance.now(),
   lag = 0
 function prepareCar(id: Look['car'], garage?: Workshop) {
@@ -605,6 +614,10 @@ function prepareCar(id: Look['car'], garage?: Workshop) {
   return garage ? garage.prepare(player, options.quality) : player.prepare()
 }
 function loop(now: number) {
+  if (document.hidden) {
+    running = false
+    return
+  }
   const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
   const status =
@@ -650,11 +663,12 @@ function loop(now: number) {
   } else if (view === 'garage') {
     const target = status === 'ready' ? players.get(options.car) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
+    running = status === 'loading' || document.body.classList.contains('switching')
   } else if (view === 'crash') {
     world!.render(race, options, dt)
     if ((crashTime -= dt) <= 0) go('over')
-  } else if (!document.hidden) renderMenu(dt)
-  requestAnimationFrame(loop)
+  } else running = renderMenu(dt)
+  if (running) requestAnimationFrame(loop)
 }
 document.addEventListener('pointermove', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('.row')
@@ -732,6 +746,7 @@ document.addEventListener('keyup', (e) => keys.delete(e.code))
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
   if (view === 'pause' || view === 'over') world?.render(race, options, 0)
+  else if (view === 'garage') startLoop()
   else renderMenu()
 })
 window.addEventListener('blur', () => {
@@ -740,6 +755,7 @@ window.addEventListener('blur', () => {
   touches.clear()
 })
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) startLoop()
   if (menu?.playingOpening && !waiting) audio.syncWind(menu.openingRemaining, true)
   if (document.hidden) {
     if (view === 'race') go('pause')
@@ -764,7 +780,4 @@ try {
   console.warn('Abertura indisponível', error)
 }
 audio.select(menuTheme)
-// When gated, releaseGate starts the loop instead, even if the first draw fails.
-if (!waiting) requestAnimationFrame(loop)
 render()
-last = performance.now()

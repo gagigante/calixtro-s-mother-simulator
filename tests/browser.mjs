@@ -159,12 +159,21 @@ try {
   assert.equal(migrated.quality, 0)
   assert.equal(await page.evaluate(() => 'wind' in window), false)
   const still = await projection()
-  await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))),
-      ),
-  )
+  const checkIdle = async () => {
+    const scheduled = await page.evaluate(async () => {
+      const raf = window.requestAnimationFrame
+      let requests = 0
+      window.requestAnimationFrame = (draw) => {
+        requests++
+        return raf(draw)
+      }
+      await new Promise((done) => raf(() => raf(() => raf(done))))
+      window.requestAnimationFrame = raf
+      return requests
+    })
+    assert.equal(scheduled, 0)
+  }
+  await checkIdle()
   assert.equal(await projection(), still)
   await click('next')
   assert.equal(await page.locator('.radio strong').textContent(), 'Carro de malandro')
@@ -206,6 +215,7 @@ try {
   await click('garage')
   assert.ok((await fluence).ok())
   await waitForArrival('Renault Fluence')
+  await checkIdle()
   const garageUpload = await page.evaluate(() => window.theme.src)
   assert.match(garageUpload, /^blob:/)
   assert.notEqual(garageUpload, menuUpload)
@@ -234,6 +244,7 @@ try {
   await click('camera+')
   await press('Escape')
   await screen('pause')
+  await checkIdle()
   await click('resume')
   await screen('race')
   // Switch tracks during the countdown, before a slow frame can take us into the crash.
@@ -241,6 +252,7 @@ try {
   await press('KeyM')
   await page.locator('#track').getByText('Estilo cachorro').waitFor()
   await screen('over')
+  await checkIdle()
   await click('retry')
   const waitForDrive = () =>
     page.waitForFunction(() => parseInt(document.getElementById('dist')?.textContent) > 1)
