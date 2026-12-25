@@ -187,7 +187,7 @@ export function disk(
   else o.rotation.x = Math.PI / 2
   return o
 }
-export function vehicle(env: T.Texture, model: number, paint: string) {
+function buildVehicle(env: T.Texture, model: number, paint: string) {
   const node = new T.Group(),
     body = new T.Group()
   node.add(body)
@@ -313,6 +313,42 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
     plane(fx, brake, 1.53, 5, side * 0.67, 0.036, 2.61, true)
   }
   batch(fx)
-  return node
+  return { node, finish }
 }
+
+export function vehicle(env: T.Texture, model: number, paint: string) {
+  return buildVehicle(env, model, paint).node
+}
+
+export function trafficTemplates(env: T.Texture) {
+  // Each model has the same tires, rims, underbody and trim. Share those
+  // batches within this race, separate from the disposable opening scene.
+  const shared = new Map<T.Material, T.BufferGeometry>()
+  const models = [0, 1, 2].map((model) => {
+    const car = buildVehicle(env, model, trafficPaints[0])
+    car.node.traverse((o) => {
+      if (!(o instanceof T.Mesh) || (o.material !== rubber && o.material !== silver)) return
+      const geometry = shared.get(o.material)
+      if (geometry) o.geometry = geometry
+      else shared.set(o.material, o.geometry)
+    })
+    return car
+  })
+  // World indexes by color first, then model. Clones keep the geometry and
+  // non-paint materials while each finish gets its own color.
+  return trafficPaints.flatMap((paint, index) =>
+    models.map(({ node, finish }) => {
+      if (index === 0) return node
+      const car = node.clone()
+      car.traverse((o) => {
+        if (o instanceof T.Mesh && o.material === finish) {
+          o.material = finish.clone()
+          o.material.color.set(paint)
+        }
+      })
+      return car
+    }),
+  )
+}
+
 const flatRing = flat(0xffdfaf)
