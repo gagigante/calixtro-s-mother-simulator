@@ -74,6 +74,7 @@ export class World {
   private signs = Array.from({ length: 4 }, (_, i) => gantry(i))
   private pieces = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => tile(i, j)))
   private templates: T.Group[]
+  private copies = new Map<T.Group, T.Group[]>()
   private traffic = new Map<number, T.Group>()
   private smoke: T.Sprite[] = []
   private dark = 0
@@ -119,6 +120,20 @@ export class World {
       this.smoke.push(p)
     }
   }
+  // Only the root pose changes. Removing a tile or car releases it for its next appearance.
+  private instance(template: T.Group) {
+    if (!template.parent) return template
+    let copies = this.copies.get(template)
+    if (!copies) {
+      copies = []
+      this.copies.set(template, copies)
+    }
+    for (const copy of copies) if (!copy.parent) return copy
+    const copy = template.clone()
+    // No more than five of a given tile can be visible. Cap cars at the same limit.
+    if (copies.length < 4) copies.push(copy)
+    return copy
+  }
   private place(o: T.Object3D, d: number, s: number, tangent: number) {
     o.matrixAutoUpdate = false
     o.matrix.makeShear(0, 0, 0, 0, tangent - slope(d), 0)
@@ -136,7 +151,7 @@ export class World {
       else this.scenery.remove(this.scenery.children[0])
       for (let i = this.scenery.children.length; i < count; i++) {
         const k = index + i - 1
-        this.scenery.add(this.pieces[district(k * 24)][(k + 4) % 4].clone())
+        this.scenery.add(this.instance(this.pieces[district(k * 24)][(k + 4) % 4]))
       }
       this.lastTile = index
     }
@@ -163,7 +178,7 @@ export class World {
       if (t.s > s + 325) continue
       let car = this.traffic.get(t.id)
       if (!car) {
-        car = this.templates[t.color * 3 + t.model].clone()
+        car = this.instance(this.templates[t.color * 3 + t.model])
         this.scene.add(car)
         this.traffic.set(t.id, car)
       }

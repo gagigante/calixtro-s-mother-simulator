@@ -454,6 +454,34 @@ try {
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Fiat Palio Weekend')
+  // Identical traffic still needs distinct poses, even beyond the cache limit.
+  const reuse = await phone.evaluate(async () => {
+    const { World } = await import('/src/world.ts')
+    const world = new World(null, null)
+    const traffic = Array.from({ length: 7 }, (_, id) => ({ id, color: 0, model: 0, s: 20 * id, x: 0 }))
+    world.track({ s: 0, traffic }, 0)
+    const first = [...world.traffic.values()]
+    const chunks = [...world.scenery.children]
+    world.track({ s: 24, traffic: [] }, 0)
+    const shifted = chunks.slice(1).every((o, i) => world.scenery.children[i] === o)
+    world.reset()
+    world.track({ s: 0, traffic }, 0)
+    const cars = [...world.traffic.values()]
+    return {
+      shifted,
+      tiles: world.scenery.children.length,
+      distinct: new Set(cars).size,
+      reused: cars.filter((car) => first.includes(car)).length,
+      positions: cars.map((car) => car.position.z),
+    }
+  })
+  assert.deepEqual(reuse, {
+    shifted: true,
+    tiles: 17,
+    distinct: 7,
+    reused: 5,
+    positions: [0, -20, -40, -60, -80, -100, -120],
+  })
   await phone.locator('[data-action="car+"]').tap()
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
