@@ -1,6 +1,26 @@
 // Serves the soundtrack from R2. Everything else is a static asset and never reaches this code.
 const PREFIX = '/music/'
 
+// One completed listing per isolate. Concurrent misses each own their R2 request.
+let manifest
+let sequence = 0
+
+async function getManifest(bucket) {
+  const now = Date.now()
+  if (manifest?.bucket === bucket && now < manifest.expiresAt) return manifest
+
+  const version = ++sequence
+  const { objects } = await bucket.list()
+  const entry = { bucket, version, expiresAt: now + 60_000, keys: objects.map((o) => o.key) }
+  const completedAt = Date.now()
+  // A slower list must not replace a newer successful listing.
+  if (manifest && manifest.version > version) {
+    return manifest.bucket === bucket && completedAt < manifest.expiresAt ? manifest : entry
+  }
+  if (completedAt < entry.expiresAt) manifest = entry
+  return entry
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
@@ -10,11 +30,9 @@ export default {
 
     const key = pathname.slice(PREFIX.length)
     if (!key) {
-      const { objects } = await env.MUSIC.list()
-      return Response.json(
-        objects.map((o) => o.key),
-        { headers: { 'Cache-Control': 'public, max-age=60' } },
-      )
+      const { keys, expiresAt } = await getManifest(env.MUSIC)
+      const maxAge = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))
+      return Response.json(keys, { headers: { 'Cache-Control': `public, max-age=${maxAge}` } })
     }
 
     // Safari only plays media from servers that answer byte ranges.

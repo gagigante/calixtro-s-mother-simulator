@@ -59,19 +59,27 @@ export function road() {
     uv = geo.attributes.uv
   const strip = new T.Mesh(geo, mat)
   strip.frustumCulled = false
+  let lastBase: number | undefined
   function update(s: number, dark: number, fog: T.Color, slope: number) {
     mat.uniforms.dark.value = dark
     mat.uniforms.fogTint.value.copy(fog)
     const base = Math.floor(s / 4) * 4
+    const origin = center(s)
+    // Texture coordinates only move with the 4 m grid, including the 10 km wrap.
+    const updateUV = base !== lastBase
+    const wrap = Math.floor(s / 10000) * 10032
     for (let i = 0; i <= 120; i++) {
       const d = base + 436 - i * 4
+      const offset = center(d) - origin - slope * (d - s)
       for (let j = 0; j < 2; j++) {
         const x = j === 0 ? -8.5 : 8.5
-        pos.setXYZ(i * 2 + j, center(d) - center(s) - slope * (d - s) + x, 0, s - d)
-        uv.setXY(i * 2 + j, x, d - Math.floor(s / 10000) * 10032)
+        pos.setXYZ(i * 2 + j, offset + x, 0, s - d)
+        if (updateUV) uv.setXY(i * 2 + j, x, d - wrap)
       }
     }
-    pos.needsUpdate = uv.needsUpdate = true
+    pos.needsUpdate = true
+    if (updateUV) uv.needsUpdate = true
+    lastBase = base
   }
   return { strip, update }
 }
