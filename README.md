@@ -113,6 +113,18 @@ No celular, mantenha os botões da pista pressionados. Para usar o drift, toque 
 - Cada trecho de 950 m tem um desafio que concede 500 pontos antes do multiplicador e até 40 unidades de nitro. A orla, o centro, o túnel e a ponte se repetem, com trânsito gerado durante a corrida.
 - As cinco melhores pontuações, a personalização e as preferências ficam no armazenamento local do navegador.
 
+## Efeitos sonoros
+
+Os efeitos usam Opus em Ogg a 96 kb/s. O navegador usa os WAV originais quando não aceita Opus em Ogg ou ocorre um erro ao carregar o arquivo. Ao alterar um efeito em `public/audio`, atualize também sua versão compactada. Para gerar todos com FFmpeg e libopus, execute na raiz do projeto.
+
+```sh
+for file in public/audio/*.wav; do
+  ffmpeg -y -i "$file" -c:a libopus -b:a 96k -bitexact "${file%.wav}.ogg"
+done
+```
+
+Use `node tests/effects.mjs` para verificar a reprodução e a recuperação de falhas no Chromium.
+
 ## Trilha sonora
 
 O menu e a garagem têm temas independentes. Ao entrar na garagem, o tema da oficina toca em loop. Ao voltar ao menu ou abrir a seleção de músicas da corrida, o tema do menu recomeça. Apenas as quatro faixas de corrida aparecem na seleção da largada.
