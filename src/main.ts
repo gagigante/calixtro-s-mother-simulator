@@ -69,7 +69,13 @@ const options: Settings = {
   fx: saved.fx ?? defaults.fx,
   song: saved.song ?? defaults.song,
 }
+function topFive(results: Result[]) {
+  return results.sort((a, b) => b.score - a.score).slice(0, 5)
+}
 let records = load<Result[]>('records', [])
+// Bound oversized saves in memory. Only a new qualifying run should rewrite storage.
+if (!Array.isArray(records)) records = []
+else if (records.length > 5) records = topFive(records.filter((r) => Number.isFinite(r?.score)))
 let recordsDirty = false
 const audio = new AudioDeck()
 function save() {
@@ -571,7 +577,7 @@ function finish() {
     date: new Date().toLocaleDateString('pt-BR'),
   }
   newBest = !records.length || records[0].score < lastResult.score
-  records = [...records, lastResult].sort((a, b) => b.score - a.score).slice(0, 5)
+  records = topFive([...records, lastResult])
   recordsDirty ||= records.includes(lastResult)
   save()
   audio.stop(true)
