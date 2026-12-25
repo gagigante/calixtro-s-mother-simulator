@@ -7,6 +7,23 @@ await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const errors = []
 try {
+  // Even a silent click must not force media loading before the first unmute.
+  const silent = await browser.newPage({ reducedMotion: 'reduce' })
+  await silent.addInitScript(() => {
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+  })
+  await silent.route('**/music/', (r) => r.fulfill({ json: [] }))
+  const effects = []
+  silent.on('request', (r) => {
+    if (r.url().includes('/audio/')) effects.push(r.url())
+  })
+  await silent.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
+  await silent.locator('[data-action=options]').click()
+  assert.deepEqual(effects, [])
+  const engine = silent.waitForResponse('**/audio/engine.{ogg,wav}')
+  await silent.locator('[data-action=mute]').click()
+  assert.ok((await engine).ok())
+  await silent.close()
   const page = await browser.newPage({
     viewport: { width: 960, height: 540 },
     reducedMotion: 'no-preference',

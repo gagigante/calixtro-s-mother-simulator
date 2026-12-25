@@ -44,6 +44,8 @@ export class AudioDeck {
   private paused = false
   constructor() {
     this.music.loop = true
+    // setLevels enables eager loading the first time effects are audible.
+    for (const a of Object.values(this.effects)) a.preload = 'none'
     this.effects.engine.loop = true
     this.effects.engine.preservesPitch = false
     this.effects.skid.loop = true
@@ -84,6 +86,8 @@ export class AudioDeck {
   }
   setLevels(muted: boolean, music: number, fx: number) {
     this.muted = muted
+    if (!muted && fx > 0 && this.effects.engine.preload === 'none')
+      for (const a of Object.values(this.effects)) a.preload = 'auto'
     this.fx = fx / 100
     this.volume = music / 100
     this.music.volume = this.muted ? 0 : this.volume
@@ -96,6 +100,7 @@ export class AudioDeck {
   }
   play(key: string, gain = 1) {
     const a = this.effects[key]
+    if (a.preload === 'none') return
     a.currentTime = 0
     a.volume = this.fx * gain
     if (!this.muted) a.play().catch(() => {})
@@ -136,6 +141,7 @@ export class AudioDeck {
     if (!this.paused) this.music.play().catch(() => {})
   }
   update(r: Race) {
+    if (!this.fx && this.effects.engine.preload === 'none') return
     const { engine, skid } = this.effects
     // A failed source stays in error until reloaded. Gesture rejections leave error clear.
     if (!this.muted && engine.paused && !engine.error) engine.play().catch(() => {})
