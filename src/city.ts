@@ -1,18 +1,34 @@
 import * as T from 'three'
-import { box, plane, texture, batch, vehicle, gradient, halo } from './models'
+import { blockBatch } from './blocks'
+import { plane, texture, vehicleFactory, gradient, halo } from './models'
+
+const modulus = 0x7fffffff
+function nextSeed(seed: number) {
+  // Park–Miller modulo 2^31 - 1. Each high bit folds back 31 places, so
+  // adding the low and high parts needs at most one subtraction.
+  const product = seed * 16807
+  const folded = (product & modulus) + Math.floor(product / 0x80000000)
+  return folded >= modulus ? folded - modulus : folded
+}
+
+export function addGrain(pixels: Uint8ClampedArray, power: number, seed: number) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    seed = nextSeed(seed)
+    const offset = power * (seed / modulus - 0.5)
+    pixels[i] += offset
+    pixels[i + 1] += offset
+    pixels[i + 2] += offset
+  }
+  return seed
+}
 
 // The fly-through is built once and released before the player can enter the garage.
 export function buildAvenue() {
   const root = new T.Group()
   let seed = 103
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const rand = () => (seed = nextSeed(seed)) / modulus
   const pick = <T>(a: T[]) => a[Math.floor(rand() * a.length)]
-  const group = new T.Group()
-  const materials = new Map<number, T.MeshBasicMaterial>()
-  const basic = (color: number) => {
-    if (!materials.has(color)) materials.set(color, new T.MeshBasicMaterial({ color }))
-    return materials.get(color)!
-  }
+  const blocks = blockBatch()
   const block = (
     x: number,
     y: number,
@@ -21,14 +37,11 @@ export function buildAvenue() {
     h: number,
     d: number,
     color: number | T.Material,
-  ) => box(group, typeof color === 'object' ? color : basic(color), w, h, d, x, y, z)
+  ) => blocks.box(color, w, h, d, x, y, z)
   const mat = (map: T.Texture) => new T.MeshBasicMaterial({ map })
   function grain(c: CanvasRenderingContext2D, w: number, h: number, power: number) {
     const data = c.getImageData(0, 0, w, h)
-    for (let i = 0; i < data.data.length; i += 4) {
-      const a = power * (rand() - 0.5)
-      for (let k = 0; k < 3; k++) data.data[i + k] += a
-    }
+    seed = addGrain(data.data, power, seed)
     c.putImageData(data, 0, 0)
   }
   const flare = texture(128, 128, (c) => {
@@ -125,7 +138,7 @@ export function buildAvenue() {
     grain(c, 4096, 768, 26)
   })
   block(-96, -0.42, 40, 650, 0.6, 340, 0x151520)
-  plane(group, mat(asphalt), 480, 20, -96, 0, 40, true)
+  blocks.plane(mat(asphalt), 480, 20, -96, 0, 40, true)
   const curb = mat(
     texture(512, 256, (c) => {
       c.fillStyle = '#282834'
@@ -142,7 +155,7 @@ export function buildAvenue() {
   curb.map!.repeat.set(30, 3)
   for (const side of [-1, 1]) {
     block(-96, 0, 40 + side * 25, 480, 0.22, 30, 0x38343e)
-    plane(group, curb, 480, 30, -96, 0.144, 40 + side * 25, true)
+    blocks.plane(curb, 480, 30, -96, 0.144, 40 + side * 25, true)
     block(-96, 0.158, 40 + side * 10.12, 480, 0.05, 0.24, 0x938d8b)
   }
   const skins = [0, 1, 2, 3, 4].map((k) =>
@@ -324,7 +337,7 @@ export function buildAvenue() {
       block(x, 7, z - side * 1.02, 0.145, 0.152, 2.15, 0x434051)
       block(x, 6.88, z - side * 2.1, 0.43, 0.19, 1.37, 0xffedbf)
       light(x, 6.78, z - side * 2.14, 6.2, 0xffd39c)
-      plane(group, pool, 15, 14, x, 0.16, z - side * 1.6, true)
+      blocks.plane(pool, 15, 14, x, 0.16, z - side * 1.6, true)
     }
   for (let j = 0; j < 4; j++) {
     const z = j % 2 === 0 ? 1 : -1,
@@ -337,9 +350,9 @@ export function buildAvenue() {
     block(x, 0.59, 20, 0.34, 1.07, 0.34, 0x20232c)
     block(x, 1.04, 20, 0.37, 0.18, 0.37, 0xffdb8c)
     light(x, 1.06, 20.18, 2, amber)
-    plane(group, pool, 6, 10, x, 0.174, 20, true)
+    blocks.plane(pool, 6, 10, x, 0.174, 20, true)
   }
-  for (let x = -32; x < 32; x += 5.33) plane(group, pool, 7, 13, x + 2.66, 0.18, 1.3, true)
+  for (let x = -32; x < 32; x += 5.33) blocks.plane(pool, 7, 13, x + 2.66, 0.18, 1.3, true)
   for (const x of [-193, -117, -53, 95]) {
     for (const side of [-1, 1]) {
       block(x, 3.55, 40 + side * 10.25, 0.2, 7.1, 0.2, 0x242231)
@@ -386,7 +399,7 @@ export function buildAvenue() {
         #include <colorspace_fragment>
       }`,
   })
-  const street = batch(group)
+  const street = blocks.finish()
   const bulbs = new T.Points(points, lampMat)
   root.add(street, bulbs)
   const key = new T.DirectionalLight(0xffd0a8, 1.8)
@@ -398,6 +411,7 @@ export function buildAvenue() {
     c.fillRect(0, 0, 512, 256)
   })
   env.mapping = T.EquirectangularReflectionMapping
+  const makeSedan = vehicleFactory(env, 0)
   for (const [start, z, dir, color] of [
     [-221, 46, 1, '#dc282b'],
     [-141, 37, -1, '#b7c7e0'],
@@ -406,7 +420,7 @@ export function buildAvenue() {
     [-71, 47, 1, '#9299ae'],
     [46, 38, -1, '#aab3cd'],
   ] as const) {
-    const car = vehicle(env, 0, color)
+    const car = makeSedan(color)
     car.rotation.y = (-Math.PI / 2) * dir
     root.add(car)
     for (const s of [-1, 1]) {
@@ -430,11 +444,12 @@ export function buildAvenue() {
     root.removeFromParent()
     // Vehicle paints and buffers belong to this shot. The generic wheel, shadow,
     // and plate materials in models.ts are shared with race traffic.
+    const geometries = new Set<T.BufferGeometry>()
     const finishes = new Set<T.Material>()
     const maps = new Set<T.Texture>([env, flare])
     root.traverse((item) => {
       if (item instanceof T.Mesh || item instanceof T.Points) {
-        item.geometry.dispose()
+        geometries.add(item.geometry)
         const material = item.material
         if (item.parent === street || material instanceof T.MeshPhongMaterial) {
           finishes.add(material)
@@ -442,6 +457,7 @@ export function buildAvenue() {
         }
       }
     })
+    for (const geometry of geometries) geometry.dispose()
     for (const material of finishes) material.dispose()
     for (const material of flares.values()) material.dispose()
     for (const map of maps) map.dispose()

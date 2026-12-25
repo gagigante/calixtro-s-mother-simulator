@@ -1,7 +1,7 @@
 // Offline conversion only. Group names and material assignments belong to palio.skp.
 import { bakeOcclusion } from './occlusion.mjs'
 import { SkpFile, worldPositions } from 'openskp'
-import { Document, NodeIO } from '@gltf-transform/core'
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core'
 import * as T from 'three'
 import {
   mergeGeometries,
@@ -143,5 +143,5 @@ for (const [name, parts] of groups) {
   }
 }
 await mkdir('public/models', { recursive: true })
-await new NodeIO().write('public/models/palio.glb', doc)
+await new NodeIO().setVertexLayout(VertexLayout.SEPARATE).write('public/models/palio.glb', doc)
 console.log(triangles, 'triangles,', groups.size, 'groups')

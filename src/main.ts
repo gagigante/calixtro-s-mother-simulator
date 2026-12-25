@@ -1,11 +1,11 @@
 import './style.css'
 import './workshop.css'
-import { logo, icon, type Icon } from './art'
+import { logo, icon, illustration, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
-import { createPlayers, World, type Look } from './world'
+import { Players, preloadSkyline, World, type Look } from './world'
 import { Workshop } from './workshop'
 
 type Screen =
@@ -69,12 +69,22 @@ const options: Settings = {
   fx: saved.fx ?? defaults.fx,
   song: saved.song ?? defaults.song,
 }
+function topFive(results: Result[]) {
+  return results.sort((a, b) => b.score - a.score).slice(0, 5)
+}
 let records = load<Result[]>('records', [])
+// Bound oversized saves in memory. Only a new qualifying run should rewrite storage.
+if (!Array.isArray(records)) records = []
+else if (records.length > 5) records = topFive(records.filter((r) => Number.isFinite(r?.score)))
+let recordsDirty = false
 const audio = new AudioDeck()
 function save() {
   try {
     localStorage.setItem('calix.settings', JSON.stringify(options))
-    localStorage.setItem('calix.records', JSON.stringify(records))
+    if (recordsDirty) {
+      localStorage.setItem('calix.records', JSON.stringify(records))
+      recordsDirty = false
+    }
   } catch {
     notify('Armazenamento local indisponível')
   }
@@ -83,18 +93,26 @@ function save() {
 }
 const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
-let display: Display | undefined
+let sharedDisplay: Display | undefined
 let menu: MenuScene | undefined
-let players: ReturnType<typeof createPlayers>
+const players = new Players()
 let workshop: Workshop | undefined
 let world: World | undefined
+function getDisplay() {
+  if (!sharedDisplay) {
+    sharedDisplay = new Display()
+    // Warm the race background on the first successful WebGL setup, including retries.
+    preloadSkyline()
+  }
+  return sharedDisplay
+}
 try {
-  display = new Display()
-  menu = new MenuScene(display)
+  menu = new MenuScene(getDisplay())
 } catch (error) {
   // Leave the HTML controls available even on browsers without WebGL 2.
   console.warn('Menu 3D indisponível', error)
   document.body.classList.add('flat-menu')
+  if (!$('world').firstChild) $('world').append(illustration('capa'))
 }
 let view: Screen = 'home',
   prev: Screen = 'home',
@@ -277,6 +295,7 @@ function beforeMenuTheme() {
 function holdOpening() {
   audio.stop(true)
   if (options.mute) return
+  audio.waitForGesture()
   waiting = true
   // The street signs can finish loading after the first, stationary frame.
   void document.fonts.ready.then(() => {
@@ -291,8 +310,7 @@ function releaseGate() {
   if (!waiting) return false
   waiting = false
   document.body.classList.remove('gate')
-  last = performance.now()
-  requestAnimationFrame(loop)
+  startLoop()
   return true
 }
 function beginOpening() {
@@ -304,6 +322,7 @@ function beginOpening() {
 function renderMenu(dt = 0) {
   if (waiting || document.hidden) dt = 0
   const pendingTheme = beforeMenuTheme()
+  let moving = false
   if (
     view === 'home' ||
     view === 'songs' ||
@@ -311,12 +330,12 @@ function renderMenu(dt = 0) {
     (prev === 'home' && (view === 'options' || view === 'help' || view === 'files'))
   ) {
     try {
-      menu?.render(options, view === 'home', dt)
+      moving = menu?.render(options, view === 'home', dt) ?? false
     } catch (error) {
       if (!menu?.playingOpening) throw error
       console.warn('Abertura interrompida', error)
       menu.finishOpening()
-      menu.render(options, true)
+      moving = menu.render(options, true)
     }
   }
   if (pendingTheme && !beforeMenuTheme() && !document.hidden) audio.stop()
@@ -327,6 +346,7 @@ function renderMenu(dt = 0) {
     ui.inert = false
     document.body.classList.remove('opening')
   }
+  return moving
 }
 function render() {
   document.body.dataset.screen = view
@@ -342,7 +362,7 @@ function render() {
   } else ui.innerHTML = screen()
   utility()
   highlight(selected)
-  renderMenu()
+  if (renderMenu() || view === 'garage' || view === 'race') startLoop()
 }
 function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
@@ -372,10 +392,11 @@ function back() {
   else if (!['home', 'crash'].includes(view))
     go('home', ({ garage: 1, records: 2 } as Record<string, number>)[view] ?? 0)
 }
-function change(cmd: string, delta: number) {
+function change(cmd: string, delta: number, repeat = false) {
   const cycle = (v: number, n: number) => (v + n + delta) % n
   switch (cmd) {
     case 'car':
+      workshop!.setRepeating(repeat)
       options.car = carOrder[cycle(carOrder.indexOf(options.car), carOrder.length)]
       break
     case 'camera':
@@ -388,13 +409,16 @@ function change(cmd: string, delta: number) {
       options.reduced = !options.reduced
       break
     case 'music':
-    case 'fx':
-      options[cmd] = clamp(options[cmd] + delta * 5, 0, 100)
+    case 'fx': {
+      const level = clamp(options[cmd] + delta * 5, 0, 100)
+      if (level === options[cmd]) return
+      options[cmd] = level
       break
+    }
     case 'song':
       options.song = cycle(options.song, raceSongCount)
       if (view === 'race' || view === 'pause') {
-        audio.select(options.song)
+        audio.chooseSong(options.song)
         trackTime = 3
         if (view === 'race' && !audio.has(options.song))
           notify(songs[options.song] + ' • Sem arquivo de áudio')
@@ -404,7 +428,12 @@ function change(cmd: string, delta: number) {
       return
   }
   save()
-  if (view !== 'race') render()
+  if (view === 'race') return
+  if (cmd === 'song' || cmd === 'music' || cmd === 'fx') {
+    // Keep the focused control and the current 3D frame when only the label changes.
+    const selector = view === 'home' ? '.radio strong' : `.choice[data-action="${cmd}"] b`
+    ui.querySelector(selector)!.textContent = cmd === 'song' ? songs[options.song] : options[cmd] + '%'
+  } else render()
 }
 function addFile(i: number) {
   const input = document.createElement('input')
@@ -431,8 +460,7 @@ function addFile(i: number) {
 }
 function loadScene(scene: 'garage' | 'race') {
   try {
-    display ??= new Display()
-    players ??= createPlayers()
+    const display = getDisplay()
     if (scene === 'garage') workshop ??= new Workshop(display)
     else world ??= new World(display, players)
     return true
@@ -511,13 +539,15 @@ function hud() {
  <div class="instruments"><div class="speed"><strong id="speed"></strong><small>km/h</small></div>
  <div class="fuel"><small>${icon('Flame')} Nitro</small><div><i id="fuel"></i></div></div></div>
  <div id="track"></div>
- <div class="controls"><span>← →</span> Virar <span>↑ ↓</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
+ <div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
  <div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>
  </div>`
 }
-function hudText(id: string, text: string) {
+function hudText(id: string, text: string, symbol?: Icon) {
   const el = $(id)
-  if (el.textContent !== text) el.textContent = text
+  if (el.textContent === text) return
+  el.textContent = text
+  if (text && symbol) el.insertAdjacentHTML('afterbegin', icon(symbol))
 }
 function showHud() {
   const r = race
@@ -527,7 +557,11 @@ function showHud() {
   const index = district(r.s),
     challenge = challenges[index]
   hudText('zone', districts[index])
-  hudText('mission', r.challengeWon ? '✓ Desafio completo' : challenge.label)
+  hudText(
+    'mission',
+    r.challengeWon ? 'Desafio completo' : challenge.label,
+    r.challengeWon ? 'Check' : undefined,
+  )
   $('progress').style.transform = 'scaleX(' + Math.min(r.challengeProgress / challenge.target, 1) + ')'
 
   $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
@@ -547,7 +581,7 @@ function showHud() {
               : '',
   )
   hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : r.time < 0.7 ? 'Vai!' : '')
-  hudText('track', trackTime > 0 && audio.has(options.song) ? '♫  ' + songs[options.song] : '')
+  hudText('track', trackTime > 0 && audio.has(options.song) ? songs[options.song] : '', 'Music2')
   $('hud').classList.toggle('boost', r.boosting && !options.reduced)
 }
 function finish() {
@@ -560,7 +594,8 @@ function finish() {
     date: new Date().toLocaleDateString('pt-BR'),
   }
   newBest = !records.length || records[0].score < lastResult.score
-  records = [...records, lastResult].sort((a, b) => b.score - a.score).slice(0, 5)
+  records = topFive([...records, lastResult])
+  recordsDirty ||= records.includes(lastResult)
   save()
   audio.stop(true)
   audio.play('crash')
@@ -578,25 +613,45 @@ function read(): Controls {
     nitro: has('ShiftLeft', 'ShiftRight'),
   }
 }
+let running = false
+// A screen change can happen inside a frame. Start only one loop and exclude time spent idle.
+function startLoop() {
+  if (running || waiting || document.hidden) return
+  running = true
+  last = performance.now()
+  requestAnimationFrame(loop)
+}
 let last = performance.now(),
   lag = 0
+function prepareCar(id: Look['car'], garage?: Workshop) {
+  const player = players.get(id)
+  if (!player) return 'error'
+  return garage ? garage.prepare(player, options.quality) : player.prepare()
+}
 function loop(now: number) {
+  if (document.hidden) {
+    running = false
+    return
+  }
   const dt = clamp((now - last) / 1000, 0, 0.085)
   last = now
   const status =
     view === 'garage'
-      ? workshop!.prepare(players[options.car], options.quality)
+      ? prepareCar(options.car, workshop)
       : view === 'race'
-        ? players[options.car].prepare()
+        ? prepareCar(options.car)
         : 'ready'
-  document.body.classList.toggle('loading-car', status === 'loading')
-  if (status === 'loading' && view === 'race') {
+  const fetching = status instanceof EventTarget
+  document.body.classList.toggle('loading-car', fetching || status === 'loading')
+  // A stable listener is registered only once even if a garage animation is still running.
+  if (fetching) status.addEventListener('settled', startLoop, { once: true })
+  if (fetching && view === 'race') {
     // Wait for the selected car before advancing the countdown or starting the engine.
-    requestAnimationFrame(loop)
+    running = false
     return
   }
   if (status === 'error') {
-    const fallback = carOrder.find((id) => id !== options.car && players[id].prepare() !== 'error')
+    const fallback = carOrder.find((id) => id !== options.car && prepareCar(id) !== 'error')
     if (!fallback) {
       go('home')
       notify('Não foi possível carregar os carros. Recarregue a página para tentar de novo.')
@@ -624,13 +679,15 @@ function loop(now: number) {
     world!.render(race, options, dt)
     if (race.crash) finish()
   } else if (view === 'garage') {
-    const target = status === 'ready' ? players[options.car] : undefined
+    const target = status === 'ready' ? players.get(options.car) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
+    // Workshop preparation can need another frame, but the network wakes us itself.
+    running = status === 'loading' || document.body.classList.contains('switching')
   } else if (view === 'crash') {
     world!.render(race, options, dt)
     if ((crashTime -= dt) <= 0) go('over')
-  } else if (!document.hidden) renderMenu(dt)
-  requestAnimationFrame(loop)
+  } else running = renderMenu(dt)
+  if (running) requestAnimationFrame(loop)
 }
 document.addEventListener('pointermove', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('.row')
@@ -695,7 +752,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
-    else if (view === 'garage') change('car', delta)
+    else if (view === 'garage') change('car', delta, e.repeat)
     else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
@@ -704,18 +761,24 @@ document.addEventListener('keydown', (e) => {
     else if (current) act(current.dataset.action!)
   }
 })
-document.addEventListener('keyup', (e) => keys.delete(e.code))
+document.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') workshop?.setRepeating(false)
+})
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
   if (view === 'pause' || view === 'over') world?.render(race, options, 0)
+  else if (view === 'garage') startLoop()
   else renderMenu()
 })
 window.addEventListener('blur', () => {
+  workshop?.setRepeating(false)
   if (view === 'race') go('pause')
   keys.clear()
   touches.clear()
 })
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) startLoop()
   if (menu?.playingOpening && !waiting) audio.syncWind(menu.openingRemaining, true)
   if (document.hidden) {
     if (view === 'race') go('pause')
@@ -731,6 +794,7 @@ save()
 try {
   menu?.startOpening(options)
   if (menu?.playingOpening) {
+    audio.prepareOpening()
     ui.inert = true
     document.body.classList.add('opening')
     holdOpening()
@@ -739,7 +803,4 @@ try {
   console.warn('Abertura indisponível', error)
 }
 audio.select(menuTheme)
-// When gated, releaseGate starts the loop instead, even if the first draw fails.
-if (!waiting) requestAnimationFrame(loop)
 render()
-last = performance.now()

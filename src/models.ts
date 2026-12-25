@@ -1,11 +1,18 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function texture(
+  w: number,
+  h: number,
+  draw: (c: CanvasRenderingContext2D) => void,
+  pending?: (() => void)[],
+) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  draw(canvas.getContext('2d')!)
+  const paint = () => draw(canvas.getContext('2d')!)
+  if (pending) pending.push(paint)
+  else paint()
   const t = new T.CanvasTexture(canvas)
   t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4
@@ -86,6 +93,8 @@ export const glow = (color: T.ColorRepresentation, opacity = 1) =>
     blending: T.AdditiveBlending,
     depthWrite: false,
     side: T.DoubleSide,
+    // Flat additive glows need no separate back-face pass for transparency sorting.
+    forceSinglePass: true,
     fog: false,
   })
 export function plane(
@@ -319,6 +328,22 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
   return buildVehicle(env, model, paint).node
 }
 
+function paintedCopy(node: T.Group, finish: T.MeshPhongMaterial, paint: string) {
+  const car = node.clone()
+  const painted = finish.clone()
+  painted.color.set(paint)
+  car.traverse((part) => {
+    if (part instanceof T.Mesh && part.material === finish) part.material = painted
+  })
+  return car
+}
+
+// Keep a pristine template separate from each sedan's lights and transform.
+export function vehicleFactory(env: T.Texture, model: number) {
+  const { node, finish } = buildVehicle(env, model, trafficPaints[0])
+  return (paint: string) => paintedCopy(node, finish, paint)
+}
+
 export function trafficTemplates(env: T.Texture) {
   // Each model has the same tires, rims, underbody and trim. Share those
   // batches within this race, separate from the disposable opening scene.
@@ -338,14 +363,7 @@ export function trafficTemplates(env: T.Texture) {
   return trafficPaints.flatMap((paint, index) =>
     models.map(({ node, finish }) => {
       if (index === 0) return node
-      const car = node.clone()
-      car.traverse((o) => {
-        if (o instanceof T.Mesh && o.material === finish) {
-          o.material = finish.clone()
-          o.material.color.set(paint)
-        }
-      })
-      return car
+      return paintedCopy(node, finish, paint)
     }),
   )
 }

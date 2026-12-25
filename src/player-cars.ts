@@ -48,7 +48,26 @@ function lettering(text: string) {
   })
 }
 const env = reflections()
-const reflected = glow(0xff1527, 0.61)
+const palioModel = '/models/palio.glb'
+let palioTemplate: Promise<T.Group> | undefined
+function loadModel(url: string) {
+  const load = () => new GLTFLoader().loadAsync(url).then(({ scene }) => scene)
+  if (url !== palioModel) return load()
+  // The two Palios share one GLB. Keep the original scene unpainted, including during a handoff.
+  palioTemplate ??= load()
+  return palioTemplate.then((template) => {
+    const scene = template.clone()
+    const materials = new Map<T.Material, T.Material>()
+    scene.traverse((obj) => {
+      if (!(obj instanceof T.Mesh)) return
+      const mat = obj.material
+      if (!materials.has(mat)) materials.set(mat, mat.clone())
+      obj.material = materials.get(mat)!
+    })
+    return scene
+  })
+}
+
 function playerCar(name: string, url: string, radius: number, paintColor?: number) {
   const node = new T.Group(),
     fx = new T.Group()
@@ -58,13 +77,14 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
     lamps = glow(0xff1525, 0.9)
   const wheels: T.Object3D[] = []
   let tail: T.MeshStandardMaterial | undefined
+  // Repeated prepares share a single completion signal, even across garage and race.
+  const pending = new EventTarget()
   let status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
   function prepare() {
-    if (status !== 'idle') return status
+    if (status !== 'idle') return status === 'loading' ? pending : status
     status = 'loading'
-    new GLTFLoader()
-      .loadAsync(url)
-      .then(({ scene }) => {
+    loadModel(url)
+      .then((scene) => {
         scene.traverse((obj) => {
           if (obj.name.startsWith('wheel_') && !(obj instanceof T.Mesh)) wheels.push(obj)
           if (!(obj instanceof T.Mesh)) return
@@ -81,10 +101,12 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
         status = 'ready'
       })
       .catch((error) => {
+        if (url === palioModel) palioTemplate = undefined
         console.error('Falha ao carregar ' + name, error)
         status = 'error'
       })
-    return status
+      .finally(() => pending.dispatchEvent(new Event('settled')))
+    return pending
   }
   function drive(distance: number, steering: number, brake: boolean) {
     for (const wheel of wheels)
@@ -103,7 +125,7 @@ export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
   const white = version === 'mordeFronha'
   const car = playerCar(
     white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio Fire',
-    '/models/palio.glb',
+    palioModel,
     0.3,
     white ? 0xffffff : undefined,
   )
@@ -123,13 +145,18 @@ export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
   plane(fx, shadow, 3.81, 6.23, 0, 0.015, 0, true)
   plane(fx, flare, 0.55, 2.1, -0.355, 0.21, 2.453, true)
   plane(fx, flare, 0.55, 0.41, -0.355, 0.21, 1.933)
-  const palioReflection = glow(0xf21323, 0.61)
+  const reflected = glow(0xf21323, 0.61)
   for (const side of [-1, 1]) {
     plane(fx, lamps, 0.5, 0.54, side * 0.733, 0.9, 1.923)
-    plane(fx, palioReflection, 1.12, 4, side * 0.71, 0.03, 2.26, true)
+    plane(fx, reflected, 1.12, 4, side * 0.71, 0.03, 2.26, true)
   }
   batch(fx)
   return car
+}
+
+let sharedReflection: T.MeshBasicMaterial | undefined
+function tailLightReflection() {
+  return (sharedReflection ??= glow(0xff1527, 0.61))
 }
 
 export function fluence() {
@@ -147,7 +174,7 @@ export function fluence() {
       plane(fx, shadow, 0.85, 0.77, side * 0.762, 0.015, z, true)
     }
     plane(fx, lamps, 0.68, 0.4, side * 0.61, 0.905, 2.119).rotation.y = side * 0.43
-    plane(fx, reflected, 1.2, 4.1, side * 0.635, 0.032, 2.6, true)
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.635, 0.032, 2.6, true)
   }
   // Follow the slanted lip of the GLB's single left exhaust, inset under the bumper.
   const outlet = new T.Vector3(-0.397, 0.347, 2.215)
@@ -181,7 +208,7 @@ export function argo() {
       plane(fx, shadow, 0.85, 0.77, side * 0.759, 0.015, z, true)
     }
     plane(fx, lamps, 0.66, 0.32, side * 0.581, 0.938, 1.886).rotation.y = side * 0.42
-    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.32, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.61, 0.03, 2.32, true)
   }
   fx.renderOrder = 1
   plane(fx, shadow, 5.2, 8.6, 0, 0.012, 0, true)
@@ -212,7 +239,7 @@ export function hb20() {
       plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
     }
     plane(fx, lamps, 0.61, 0.293, side * 0.56, 0.951, 1.848).rotation.y = side * 0.39
-    plane(fx, reflected, 1.12, 4, side * 0.59, 0.03, 2.32, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.59, 0.03, 2.32, true)
   }
 
   // No exhaust mesh in the source. Tuck a single outlet under the right bumper lip.
@@ -282,7 +309,7 @@ export function golf() {
       plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
     }
     plane(fx, lamps, 0.57, 0.31, side * 0.604, 0.835, 1.929).rotation.y = side * 0.36
-    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.36, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.61, 0.03, 2.36, true)
   }
   plane(fx, flare, 0.66, 2.25, -0.448, 0.256, 2.585, true)
   plane(fx, flare, 0.58, 0.44, -0.448, 0.256, 2.027)
@@ -310,7 +337,7 @@ export function creta() {
       plane(fx, shadow, 0.88, 0.85, side * 0.765, 0.015, z, true)
     }
     plane(fx, lamps, 0.62, 0.34, side * 0.66, 1.02, 1.985).rotation.y = side * 0.5
-    plane(fx, reflected, 1.2, 4.1, side * 0.64, 0.03, 2.5, true)
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.64, 0.03, 2.5, true)
   }
   // No exhaust in the source. The nitro leaves from under the left of the bumper.
   const outlet = new T.Vector3(-0.43, 0.27, 2.0)
@@ -377,7 +404,7 @@ export function weekend() {
       plane(fx, shadow, 0.82, 0.74, side * 0.655, 0.015, z, true)
     }
     plane(fx, lamps, 0.36, 0.5, side * 0.69, 0.825, 1.93).rotation.y = side * 0.5
-    plane(fx, reflected, 1.12, 4, side * 0.64, 0.03, 2.35, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.64, 0.03, 2.35, true)
   }
   plane(fx, flare, 0.6, 2.15, -0.355, 0.29, 2.55, true)
   plane(fx, flare, 0.56, 0.42, -0.355, 0.29, 2.02)

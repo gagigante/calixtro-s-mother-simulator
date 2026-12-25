@@ -1,5 +1,29 @@
 import * as T from 'three'
-import { batch, box, flat, glow, gradient, halo, matte, mesh, plane, shadow, texture } from './models'
+import { batch, flat, glow, gradient, halo, matte, plane, shadow, texture } from './models'
+
+// Two different tile sizes keep the combined grain from repeating across the surface.
+function grain(c: CanvasRenderingContext2D, random: () => number, floor: boolean) {
+  const { width, height } = c.canvas
+  const density = (floor ? 155000 : 55000) / (width * height)
+  for (const size of [197, 233]) {
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = size
+    const brush = tile.getContext('2d')!
+    brush.fillStyle = '#10142033'
+    // Include specks that cross the top and left edges, avoiding seams.
+    const count = (density * (size + 4) ** 2) / 2
+    for (let i = 0; i < count; i++) {
+      const x = random() * (size + 4) - 4
+      const y = random() * (size + 4) - 4
+      if (floor) {
+        brush.fillStyle = i % 3 ? '#12151e19' : '#faf5e820'
+        brush.fillRect(x, y, 1 + random() * 3, 1 + random() * 1.5)
+      } else brush.fillRect(x, y, 2, 2)
+    }
+    c.fillStyle = c.createPattern(tile, 'repeat')!
+    c.fillRect(0, 0, width, height)
+  }
+}
 
 // The wide centre bay is clear all the way across the building.
 function concrete(random: () => number) {
@@ -44,10 +68,7 @@ function concrete(random: () => number) {
       c.fillStyle = '#14182208'
       c.fillRect(random() * 1800, 651 + (i % 2) * 123 + random() * 18, random() * 560, random() * 6)
     }
-    for (let i = 0; i < 155000; i++) {
-      c.fillStyle = i % 3 ? '#12151e19' : '#faf5e820'
-      c.fillRect(random() * 2048, random() * 1024, 1 + random() * 3, 1 + random() * 1.5)
-    }
+    grain(c, random, true)
   })
 }
 
@@ -81,8 +102,42 @@ export function buildWorkshop() {
     white = flat(0xedffff)
   const light = glow(0xb3e5ff, 0.45),
     amber = glow(0xffb258, 0.63)
-  const block = (m: T.Material, x: number, y: number, z: number, w: number, h: number, d: number) =>
-    box(shop, m, w, h, d, x, y, z)
+  // Keep one geometry per solid shape. Share the same two shaders by storing
+  // the paint color alongside each instance transform.
+  const solids: (() => T.InstancedMesh)[] = []
+  function repeated(shape: T.BufferGeometry, material: T.Material) {
+    const parts: { pose: T.Object3D; color: T.Color }[] = []
+    solids.push(() => {
+      const group = new T.InstancedMesh(shape, material, parts.length)
+      parts.forEach(({ pose, color }, i) => {
+        pose.updateMatrix()
+        group.setMatrixAt(i, pose.matrix)
+        group.setColorAt(i, color)
+      })
+      return group
+    })
+    return (paint: { color: T.Color }, x: number, y: number, z: number, w = 1, h = 1, d = 1) => {
+      const pose = new T.Object3D()
+      pose.position.set(x, y, z)
+      pose.scale.set(w, h, d)
+      parts.push({ pose, color: paint.color })
+      return pose
+    }
+  }
+  const unlit = flat(0xffffff)
+  const lit = matte(0xffffff)
+  const cube = new T.BoxGeometry()
+  const basicBlock = repeated(cube, unlit)
+  const litBlock = repeated(cube, lit)
+  const block = (
+    m: T.MeshBasicMaterial | T.MeshLambertMaterial,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) => (m instanceof T.MeshBasicMaterial ? basicBlock : litBlock)(m, x, y, z, w, h, d)
   const pool = glow(0xffdf99, 0.24)
   const floor = concrete(random)
   for (const x of [-48, -24, 0, 24]) plane(shop, floor, 24, 18, x, 0, -3, true)
@@ -100,7 +155,7 @@ export function buildWorkshop() {
       c.fillRect(0, y, 1024, 1.5)
       for (let x = y % 64; x < 1024; x += 64) c.fillRect(x, y, 1.6, 32)
     }
-    for (let i = 0; i < 55000; i++) c.fillRect(random() * 1024, random() * 1024, 2, 2)
+    grain(c, random, false)
   })
   for (let x = -49; x < 23; x += 2) {
     plane(shop, shadow, 6, 4.5, x, 0.004, -11.9, true)
@@ -122,6 +177,9 @@ export function buildWorkshop() {
   for (let z = -6.6; z > -12; z -= 1.2) plane(shop, shadow, 3.2, 4.2, -11.94, 0.004, z, true)
   block(iron, -11.74, 3.66, -9, 0.13, 0.16, 6)
   block(iron, -11.74, 3.48, -9, 0.08, 0.066, 6)
+  // Restore the original fixture layout independently of the grain density.
+  // This was the state after 733,020 draws from seed 52.
+  seed = 639280244
   const officeGlass = (desk: boolean) =>
     finish(768, 384, (c) => {
       gradient(c, 0, 0, 0, 384, ['#111b27', '#485664', '#807962', '#17222c'])
@@ -201,12 +259,15 @@ export function buildWorkshop() {
     plane(shop, shadow, 4.8, 3.9, x, 0.004, z, true)
   }
   // Industrial pendants suspended from the roof girders.
+  const shade = repeated(new T.CylinderGeometry(0.12, 0.45, 0.32, 24), lit)
+  const diffuser = repeated(new T.CylinderGeometry(0.45, 0.45, 0.05, 24), unlit)
+  const bulb = repeated(new T.SphereGeometry(0.145, 16, 10), unlit)
   for (const x of [-19, -14, -7.5, 1.24, 8, 14]) {
     const z = -7.5
     block(iron, x, 4.36, z, 0.035, 1.55, 0.035)
-    mesh(shop, new T.CylinderGeometry(0.12, 0.45, 0.32, 24), steel, x, 3.67, z)
-    mesh(shop, new T.CylinderGeometry(0.45, 0.45, 0.05, 24), warm, x, 3.5, z)
-    mesh(shop, new T.SphereGeometry(0.145, 16, 10), white, x, 3.46, z)
+    shade(steel, x, 3.67, z)
+    diffuser(warm, x, 3.5, z)
+    bulb(white, x, 3.46, z)
     plane(shop, amber, 3.3, 3.3, x, 3.45, z + 0.5)
     plane(shop, amber, 5.5, 0.26, x, 3.45, z + 0.55)
     plane(shop, pool, 4, 8, x, 0.006, z, true)
@@ -300,6 +361,8 @@ export function buildWorkshop() {
     }
   }
   // Stacks of spare tyres by the walls.
+  const tyre = repeated(new T.TorusGeometry(0.27, 0.107, 10, 32), lit)
+  const cylinder = repeated(new T.CylinderGeometry(1, 1, 1, 32), lit)
   for (const [x, z, count] of [
     [-10.98, -7.28, 4],
     [-10.98, -8.08, 3],
@@ -307,18 +370,14 @@ export function buildWorkshop() {
     [5.5, -9.35, 5],
   ]) {
     for (let i = 0; i < count; i++) {
-      mesh(shop, new T.TorusGeometry(0.27, 0.107, 10, 32), rubber, x, 0.12 + i * 0.22, z).rotation.x =
-        Math.PI / 2
-      for (const dy of [-0.04, 0, 0.04])
-        mesh(shop, new T.CylinderGeometry(0.38, 0.38, 0.025, 32), iron, x, 0.12 + i * 0.22 + dy, z)
+      tyre(rubber, x, 0.12 + i * 0.22, z).rotation.x = Math.PI / 2
+      for (const dy of [-0.04, 0, 0.04]) cylinder(iron, x, 0.12 + i * 0.22 + dy, z, 0.38, 0.025, 0.38)
     }
     plane(shop, shadow, 2.5, 2, x, 0.01, z, true)
   }
   // A hose reel on the end post.
-  mesh(shop, new T.CylinderGeometry(0.32, 0.32, 0.19, 32), red, -6.19, 1.9, -11.12).rotation.x =
-    Math.PI / 2
-  mesh(shop, new T.CylinderGeometry(0.18, 0.18, 0.2, 32), iron, -6.19, 1.9, -11.1).rotation.x =
-    Math.PI / 2
+  cylinder(red, -6.19, 1.9, -11.12, 0.32, 0.19, 0.32).rotation.x = Math.PI / 2
+  cylinder(iron, -6.19, 1.9, -11.1, 0.18, 0.2, 0.18).rotation.x = Math.PI / 2
   block(iron, -6.46, 1.36, -11.1, 0.028, 1.1, 0.028)
   block(yellow, -6.46, 0.81, -11.1, 0.055, 0.13, 0.055)
 
@@ -329,5 +388,6 @@ export function buildWorkshop() {
     plane(shop, light, 1.5, 6, x, 5.34, -2.5, true)
   }
   batch(shop)
+  for (const build of solids) shop.add(build())
   return scene
 }
