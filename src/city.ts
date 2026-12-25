@@ -9,11 +9,6 @@ export function buildAvenue() {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const pick = <T>(a: T[]) => a[Math.floor(rand() * a.length)]
   const blocks = blockBatch()
-  const materials = new Map<number, T.MeshBasicMaterial>()
-  const basic = (color: number) => {
-    if (!materials.has(color)) materials.set(color, new T.MeshBasicMaterial({ color }))
-    return materials.get(color)!
-  }
   const block = (
     x: number,
     y: number,
@@ -22,7 +17,7 @@ export function buildAvenue() {
     h: number,
     d: number,
     color: number | T.Material,
-  ) => blocks.box(typeof color === 'object' ? color : basic(color), w, h, d, x, y, z)
+  ) => blocks.box(color, w, h, d, x, y, z)
   const mat = (map: T.Texture) => new T.MeshBasicMaterial({ map })
   function grain(c: CanvasRenderingContext2D, w: number, h: number, power: number) {
     const data = c.getImageData(0, 0, w, h)

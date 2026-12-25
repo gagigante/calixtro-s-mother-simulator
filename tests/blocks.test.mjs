@@ -44,3 +44,27 @@ test('opening geometry preserves material order and exact transformed vertex buf
     }
   }
 })
+
+test('plain boxes share one draw in color order while explicit finishes stay separate', () => {
+  const blocks = blockBatch()
+  const finish = new T.MeshBasicMaterial({ color: 0x82401a })
+  blocks.box(0x82401a, 1, 1, 1, 1, 0, 0)
+  blocks.box(finish, 1, 1, 1, 2, 0, 0)
+  blocks.box(0x000000, 1, 1, 1, 3, 0, 0)
+  blocks.box(0x82401a, 1, 1, 1, 4, 0, 0)
+
+  const meshes = blocks.finish().children
+  assert.equal(meshes.length, 2)
+  assert.ok(meshes.some((mesh) => mesh.material === finish))
+  const { geometry } = meshes.find((mesh) => mesh.material.vertexColors)
+  const { position, color } = geometry.attributes
+  assert.equal(position.count, 108)
+  assert.equal(color.count, 108)
+  for (const [i, x] of [1, 4, 3].entries()) {
+    const expected = new T.Color(x === 3 ? 0 : 0x82401a).toArray().map(Math.fround)
+    for (let j = i * 36; j < (i + 1) * 36; j++) {
+      assert.equal(Math.abs(position.getX(j) - x), 0.5)
+      assert.deepEqual([color.getX(j), color.getY(j), color.getZ(j)], expected)
+    }
+  }
+})
