@@ -36,6 +36,7 @@ export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58, 1, 0.08, 540)
   private sky = preloadSkyline()
+  private skyIntensity = new T.Uniform(1)
   private fog = new T.FogExp2(0xff8772, 0.0065)
   private skyColor = new T.Color(0xff8a76)
   private night = new T.Color(0x482c76)
@@ -66,7 +67,24 @@ export class World {
         env.needsUpdate = true
         this.sky.onUpdate = null
       }
-    this.scene.background = this.sky
+    // Three's background shader places its quad at the far plane. Draw it after
+    // opaque scenery so depth testing can skip hidden sky, before glass and lights.
+    const { vertexShader, fragmentShader } = T.ShaderLib.background
+    const background = new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: {
+        t2D: { value: this.sky },
+        uvTransform: { value: this.sky.matrix },
+        backgroundIntensity: this.skyIntensity,
+      },
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const backdrop = new T.Mesh(new T.PlaneGeometry(2, 2), background)
+    backdrop.frustumCulled = false
+    backdrop.renderOrder = 1
+    this.scene.add(backdrop)
     this.scene.fog = this.fog
     this.templates = trafficTemplates(env)
     const sun = new T.DirectionalLight(0xffb278, 2.3)
@@ -126,7 +144,7 @@ export class World {
     this.fog.color.copy(this.skyColor).lerp(this.night, this.dark)
     this.fog.density = 0.0056 + this.dark * 0.003
     this.ambient.intensity = 1.55 - 0.41 * this.dark
-    this.scene.backgroundIntensity = 1 - this.dark * 0.72
+    this.skyIntensity.value = 1 - this.dark * 0.72
     this.road.update(s, this.dark, this.fog.color, tangent)
     for (const [id, o] of this.traffic)
       if (!r.traffic.some((t) => t.id === id)) {
@@ -201,6 +219,7 @@ export class World {
     camera.rotateZ(this.roll)
     camera.updateProjectionMatrix()
     sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
+    sky.updateMatrix()
     this.display.draw(this.scene, camera, settings.quality)
   }
   reset() {
