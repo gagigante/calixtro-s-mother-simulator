@@ -2,7 +2,7 @@ import * as T from 'three'
 import { batch, box, flat, glow, mesh, plane, texture } from './models'
 import { center } from './simulation'
 
-export function road() {
+export function asphalt() {
   const grain = texture(512, 512, (c) => {
     const img = c.createImageData(512, 512)
     for (let i = 0; i < img.data.length; i += 4) {
@@ -13,7 +13,7 @@ export function road() {
   })
   grain.wrapS = grain.wrapT = T.RepeatWrapping
   grain.colorSpace = T.NoColorSpace
-  const mat = new T.ShaderMaterial({
+  return new T.ShaderMaterial({
     uniforms: { grain: { value: grain }, dark: { value: 0 }, fogTint: { value: new T.Color() } },
     vertexShader: `
   varying vec2 v; varying float depth;
@@ -52,6 +52,10 @@ export function road() {
    #include <colorspace_fragment>
   }`,
   })
+}
+
+export function road() {
+  const mat = asphalt()
   const geo = new T.PlaneGeometry(17, 480, 1, 120)
   const pos = geo.attributes.position,
     uv = geo.attributes.uv

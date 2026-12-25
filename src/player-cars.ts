@@ -50,6 +50,7 @@ const env = reflections()
 function playerCar(name: string, url: string, radius: number) {
   const node = new T.Group(),
     fx = new T.Group()
+  const suspension = new T.Group()
   node.name = name
   node.add(fx)
   const flare = glow(0x64f6ff),
@@ -73,8 +74,12 @@ function playerCar(name: string, url: string, radius: number) {
           if (mat.transparent) mat.depthWrite = false
           if (mat.name === 'tail') tail = mat
         })
-        if (wheels.length !== 4 || !tail) throw new Error('GLB incompatível com ' + name)
-        node.add(scene)
+        const body = scene.getObjectByName('body')
+        if (wheels.length !== 4 || !tail || !body) throw new Error('GLB incompatível com ' + name)
+        // Plates, badges and exhaust move with the shell. Tyres and contact
+        // shadows stay planted while the suspension rolls and dives.
+        suspension.add(body, ...node.children.filter((child) => child !== fx))
+        node.add(scene, suspension)
         status = 'ready'
       })
       .catch((error) => {
@@ -83,7 +88,8 @@ function playerCar(name: string, url: string, radius: number) {
       })
     return status
   }
-  function drive(distance: number, steering: number, brake: boolean) {
+  function drive(distance: number, steering: number, brake: boolean, pitch = 0, roll = 0) {
+    suspension.rotation.set(pitch, 0, roll)
     for (const wheel of wheels)
       wheel.rotation.set(
         -distance / radius,
@@ -93,7 +99,7 @@ function playerCar(name: string, url: string, radius: number) {
       )
     if (tail) tail.emissiveIntensity = brake ? 2.4 : 1
   }
-  return { node, fx, flare, lamps, drive, prepare }
+  return { node, fx, flare, lamps, drive, prepare, radius, env }
 }
 
 export function palio() {

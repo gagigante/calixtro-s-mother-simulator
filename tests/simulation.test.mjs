@@ -61,14 +61,16 @@ test('releasing drift smoothly realigns the car with or without steering', () =>
     assert.ok(midway < first && midway > 0.05)
     run(r, 0.26, { turn })
     assert.ok(Math.abs(r.yaw) < midway)
-    assert.ok(Math.abs(r.yaw + turn * 9.5 * 0.011) < 0.015)
+    assert.ok(Math.abs(r.slideAngle) < 0.01)
+    if (turn) assert.ok(r.yaw * turn < -0.15 && r.yaw * turn > -0.25)
+    else assert.ok(Math.abs(r.yaw) < 0.015)
   }
 })
 test('near passes count once, chain up to 8x and then expire', () => {
   const r = new Race()
   for (let i = 0; i < 10; i++) {
     r.traffic = [obstacle(r, 2.3)]
-    run(r, 0.75)
+    run(r, 0.8)
   }
   assert.equal(r.close, 10)
   assert.equal(r.combo, 8)

@@ -14,3 +14,6 @@ adaptação dos materiais, pintura prata, sombreamento dos vértices e adesivo j
 com fechamento do recorte do para-choque. Substituição do teto solar por um teto
 inteiriço na cor da carroceria. Inscrição GOLF na tampa traseira,
 placas CALIX e efeitos de luz no jogo.
+
+A versão dos rivais (rivals/golf.glb) usa dois níveis de detalhe,
+vidros opacos, cores nos vértices e pintura original.

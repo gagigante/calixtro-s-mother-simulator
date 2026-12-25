@@ -84,6 +84,8 @@ export const glow = (color: T.ColorRepresentation, opacity = 1) =>
     transparent: true,
     opacity,
     blending: T.AdditiveBlending,
+    // Additive planes need no separate back-face pass.
+    forceSinglePass: true,
     depthWrite: false,
     side: T.DoubleSide,
     fog: false,
@@ -181,13 +183,14 @@ export function disk(
   y: number,
   z: number,
   wheel = false,
+  segments = 24,
 ) {
-  const o = mesh(p, new T.CylinderGeometry(r, r, h, 24), m, x, y, z)
+  const o = mesh(p, new T.CylinderGeometry(r, r, h, segments), m, x, y, z)
   if (wheel) o.rotation.z = Math.PI / 2
   else o.rotation.x = Math.PI / 2
   return o
 }
-export function vehicle(env: T.Texture, model: number, paint: string) {
+export function vehicle(env: T.Texture, model: number, paint: string, distant = false) {
   const node = new T.Group(),
     body = new T.Group()
   node.add(body)
@@ -208,11 +211,13 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
     side: T.DoubleSide,
   })
   const suv = model === 1,
-    hatch = model === 2
-  const roof = suv ? 1.7 : hatch ? 1.49 : 1.34,
-    back = suv || hatch ? 1.83 : 1.12
-  const belt = suv ? 1.04 : 0.91
-  shell(body, rubber, [
+    hatch = model === 2,
+    pickup = model === 3,
+    van = model === 4
+  const roof = van ? 1.94 : pickup ? 1.61 : suv ? 1.7 : hatch ? 1.49 : 1.34,
+    back = pickup || van ? 0.52 : suv || hatch ? 1.83 : 1.12
+  const belt = suv || van || pickup ? 1.04 : 0.91
+  shell(body, distant ? dark : rubber, [
     [0.1, 1, -2.27, 2.29, 0.21],
     [0.19, 1.015, -2.29, 2.31, 0.22],
   ])
@@ -238,20 +243,40 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
     [roof - 0.065, 0.76, -0.54, back - 0.18, 0.13],
     [roof, 0.697, -0.47, back - 0.29, 0.12],
   ])
+  if (pickup) {
+    box(body, dark, 1.68, 0.04, 1.29, 0, belt + 0.015, 1.44)
+    box(body, finish, 1.76, 0.15, 0.12, 0, belt + 0.06, 2.08)
+    box(body, dark, 0.36, 0.055, 0.025, 0, belt + 0.06, 2.15)
+  }
+  if (van) {
+    shell(body, finish, [
+      [belt, 0.94, -0.06, 2.19, 0.14],
+      [roof - 0.06, 0.87, -0.06, 2.19, 0.11],
+      [roof, 0.79, 0, 2.11, 0.09],
+    ])
+    box(body, dark, 0.025, 0.83, 0.02, 0, 1.46, 2.19)
+    box(body, dark, 0.2, 0.055, 0.04, 0.16, 1.19, 2.2)
+  }
   for (const side of [-1, 1]) {
-    const pillar = box(
-      body,
-      finish,
-      0.147,
-      Math.hypot(roof - belt, 0.56),
-      0.076,
-      side * 0.728,
-      (belt + roof) / 2,
-      back + 0.057,
-    )
-    pillar.rotation.order = 'ZXY'
-    pillar.rotation.x = -Math.atan(0.56 / (roof - belt))
-    pillar.rotation.z = side * 0.37
+    if (pickup) box(body, finish, 0.12, 0.15, 1.54, side * 0.858, belt + 0.06, 1.36)
+    if (van) box(body, glass, 0.64, 0.48, 0.022, side * 0.39, 1.57, 2.19)
+    if (!van) {
+      const pillar = box(
+        body,
+        finish,
+        0.147,
+        Math.hypot(roof - belt, 0.56),
+        0.076,
+        side * 0.728,
+        (belt + roof) / 2,
+        back + 0.057,
+      )
+      pillar.rotation.order = 'ZXY'
+      pillar.rotation.x = -Math.atan(0.56 / (roof - belt))
+      pillar.rotation.z = side * 0.37
+      box(body, dark, 0.024, roof - belt, 0.11, side * 0.813, (belt + roof) / 2, 0.05).rotation.z =
+        side * 0.42
+    }
     const front = box(
       body,
       finish,
@@ -265,19 +290,25 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
     front.rotation.order = 'ZXY'
     front.rotation.x = Math.atan(0.77 / (roof - belt))
     front.rotation.z = side * 0.41
-    box(body, dark, 0.024, roof - belt, 0.11, side * 0.813, (belt + roof) / 2, 0.05).rotation.z =
-      side * 0.42
     box(body, finish, 0.22, 0.115, 0.19, side * 1.005, belt + 0.055, -0.92)
     box(body, glass, 0.18, 0.082, 0.02, side * 1.03, belt + 0.055, -0.82)
     box(body, dark, 0.015, 0.012, 3.93, side * 1.005, 0.566, 0.01)
     box(body, finish, 0.125, 0.15, 2.5, side * 0.979, 0.205, 0)
+    box(body, white, 0.58, 0.126, 0.03, 0.6 * side, 0.65, -2.218)
+    if (distant) {
+      // Keep the silhouette, lights and glazing. The rims and trim are
+      // smaller than a few pixels when seen from the back of the grid.
+      for (const z of [-1.45, 1.47]) disk(body, dark, 0.381, 0.3, 0.9 * side, 0.38, z, true, 10)
+      if (pickup || van) box(body, red, 0.17, 0.35, 0.08, 0.79 * side, 0.81, 2.25)
+      else box(body, red, 0.56, 0.14, 0.07, 0.617 * side, belt - 0.2, 2.269)
+      continue
+    }
     for (const z of [-1.45, 1.47]) {
       disk(body, rubber, 0.381, 0.285, 0.9 * side, 0.38, z, true)
       disk(body, silver, 0.301, 0.04, 1.04 * side, 0.38, z, true)
       disk(body, dark, 0.26, 0.05, 1.05 * side, 0.38, z, true)
       disk(body, silver, 0.077, 0.045, 1.075 * side, 0.38, z, true)
     }
-    box(body, white, 0.58, 0.126, 0.03, 0.6 * side, 0.65, -2.218)
     if (model === 0) {
       for (const x of [0.51, 0.806]) {
         const r = x > 0.7 ? 0.125 : 0.109
@@ -286,6 +317,10 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
         disk(body, flatRing, r * 0.68, 0.05, x * side, 0.714, 2.267)
         disk(body, red, r * 0.51, 0.05, x * side, 0.714, 2.27)
       }
+    } else if (pickup || van) {
+      box(body, dark, 0.23, 0.42, 0.075, 0.79 * side, 0.81, 2.242)
+      box(body, red, 0.17, 0.35, 0.08, 0.79 * side, 0.81, 2.25)
+      box(body, white, 0.17, 0.048, 0.09, 0.79 * side, 0.74, 2.25)
     } else {
       box(body, dark, 0.65, 0.205, 0.06, 0.617 * side, belt - 0.22, 2.252)
       for (let k = 0; k < 2; k++)
@@ -297,6 +332,12 @@ export function vehicle(env: T.Texture, model: number, paint: string) {
     disk(body, rubber, 0.074, 0.163, 0.604 * side, 0.19, 2.315)
   }
   box(body, dark, 0.83, 0.304, 0.05, 0, 0.438, 2.304)
+  if (distant) {
+    plane(body, white, 0.57, 0.186, 0, 0.454, 2.335)
+    plane(body, shadow, 5.5, 9, 0, 0.018, 0, true)
+    batch(body)
+    return node
+  }
   plane(body, plate, 0.57, 0.186, 0, 0.454, 2.335)
   box(body, dark, 0.99, 0.097, 0.04, 0, 0.197, 2.311)
   disk(body, silver, 0.047, 0.02, 0, 0.751, 2.255)

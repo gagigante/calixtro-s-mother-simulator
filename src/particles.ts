@@ -21,12 +21,22 @@ export class Particles {
     this.paths.setAttribute('position', this.positions)
     this.lines.frustumCulled = false
   }
-  render(r: Race, still: boolean, impact: number) {
-    this.lines.visible = !still && (r.boosting || r.crash || r.scrape > 0)
+  render(r: Race, still: boolean, crashProgress: number, yaw: number) {
+    const strike = r.impact
+    const age = strike ? r.time - strike.time : Infinity
+    const force = strike?.strength ?? 0
+    const flash = strike && (r.crash || age < 0.18 + force * 0.21)
+    this.lines.visible = !still && (!!flash || r.boosting || r.scrape > 0)
     if (!this.lines.visible) return
-    const speed = r.boosting && !r.crash && !r.scrape
+    const speed = r.boosting && !flash && !r.scrape
+    const progress = r.crash ? crashProgress : age / (0.18 + force * 0.21)
+    const side = (flash ? strike.side : Math.sign(r.x)) || 0
+    const front = flash ? strike.ahead : 0
+    const dx = r.x + side * Math.cos(yaw) - front * Math.sin(yaw)
+    const dz = -front * Math.cos(yaw) - side * Math.sin(yaw)
+    this.paths.setDrawRange(0, flash ? 2 * Math.ceil(count * (0.14 + force * 0.86)) : 2 * count)
     this.material.color.set(speed ? 0x82dcff : 0xffb843)
-    this.material.opacity = speed ? 0.38 : r.crash ? Math.max(0, 1 - impact) : 0.83
+    this.material.opacity = speed ? 0.38 : flash ? (1 - progress) * (0.44 + force * 0.56) : 0.83
     for (const [i, seed] of this.seeds.entries()) {
       const { x, y, z, age } = seed
       if (speed) {
@@ -35,19 +45,13 @@ export class Particles {
         this.positions.setXYZ(i * 2, dx, y * 5, dz)
         this.positions.setXYZ(i * 2 + 1, dx, y * 5, dz - 1 - z * 4)
       } else {
-        const time = r.crash ? impact * ((age + 0.65) * 0.47) : (r.time + age) % 0.29
-        const dx = r.x + (r.crash ? 0 : Math.sign(r.x))
-        const vx = x * 10,
-          vy = y * (r.crash ? 10 : 5),
-          vz = z * 13
+        const time = flash ? progress * (age + 0.65) * (r.crash ? 0.47 : 0.28) : (r.time + age) % 0.29
+        const vx = x * (flash ? 5 + force * 8 : 10) + side * 3,
+          vy = y * (flash ? 4 + force * 8 : 5),
+          vz = z * (flash ? 9 + 12 * force : 13)
         for (let j = 0; j < 2; j++) {
           const t = Math.max(0, time - j * 0.025)
-          this.positions.setXYZ(
-            i * 2 + j,
-            dx + vx * t,
-            0.52 + vy * t - 13 * t * t,
-            (r.crash ? -1.92 : 0) + vz * t,
-          )
+          this.positions.setXYZ(i * 2 + j, dx + vx * t, 0.52 + vy * t - 13 * t * t, dz + vz * t)
         }
       }
     }
