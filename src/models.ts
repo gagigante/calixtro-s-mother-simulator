@@ -1,11 +1,18 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-export function texture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function texture(
+  w: number,
+  h: number,
+  draw: (c: CanvasRenderingContext2D) => void,
+  pending?: (() => void)[],
+) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  draw(canvas.getContext('2d')!)
+  const paint = () => draw(canvas.getContext('2d')!)
+  if (pending) pending.push(paint)
+  else paint()
   const t = new T.CanvasTexture(canvas)
   t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4
