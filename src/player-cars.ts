@@ -77,9 +77,11 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
     lamps = glow(0xff1525, 0.9)
   const wheels: T.Object3D[] = []
   let tail: T.MeshStandardMaterial | undefined
+  // Repeated prepares share a single completion signal, even across garage and race.
+  const pending = new EventTarget()
   let status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
   function prepare() {
-    if (status !== 'idle') return status
+    if (status !== 'idle') return status === 'loading' ? pending : status
     status = 'loading'
     loadModel(url)
       .then((scene) => {
@@ -103,7 +105,8 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
         console.error('Falha ao carregar ' + name, error)
         status = 'error'
       })
-    return status
+      .finally(() => pending.dispatchEvent(new Event('settled')))
+    return pending
   }
   function drive(distance: number, steering: number, brake: boolean) {
     for (const wheel of wheels)
