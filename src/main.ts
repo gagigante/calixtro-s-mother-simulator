@@ -614,10 +614,13 @@ function loop(now: number) {
       : view === 'race'
         ? players[options.car].prepare()
         : 'ready'
-  document.body.classList.toggle('loading-car', status === 'loading')
-  if (status === 'loading' && view === 'race') {
+  const fetching = status instanceof EventTarget
+  document.body.classList.toggle('loading-car', fetching || status === 'loading')
+  // A stable listener is registered only once even if a garage animation is still running.
+  if (fetching) status.addEventListener('settled', startLoop, { once: true })
+  if (fetching && view === 'race') {
     // Wait for the selected car before advancing the countdown or starting the engine.
-    requestAnimationFrame(loop)
+    running = false
     return
   }
   if (status === 'error') {
@@ -651,6 +654,7 @@ function loop(now: number) {
   } else if (view === 'garage') {
     const target = status === 'ready' ? players[options.car] : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
+    // Workshop preparation can need another frame, but the network wakes us itself.
     running = status === 'loading' || document.body.classList.contains('switching')
   } else if (view === 'crash') {
     world!.render(race, options, dt)
