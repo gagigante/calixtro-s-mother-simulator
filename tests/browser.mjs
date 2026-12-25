@@ -224,10 +224,15 @@ try {
   assert.ok(await themePlaying())
   await checkGarageTitle(page.locator('.workshop h1'))
   assert.equal(await credits.getAttribute('href'), '/models/renault_fluence.txt')
+  let palioRequests = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/models/palio.glb')) palioRequests++
+  })
   await press('ArrowRight')
   await waitForArrival('Fiat Palio Fire')
   await press('ArrowRight')
   await waitForArrival('Fiat Palio Morde Fronha')
+  assert.equal(palioRequests, 1)
   await press('Escape')
   await screen('home')
   assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
@@ -286,6 +291,7 @@ try {
     still,
   )
   await checkTitle()
+  palioRequests = 0
   const savedPalio = modelResponse('palio')
   await click('garage')
   assert.ok((await savedPalio).ok())
@@ -296,6 +302,7 @@ try {
   await click('car-')
   await waitForArrival('Fiat Palio Fire')
   assert.notDeepEqual(await page.screenshot({ clip: palioBody }), whitePalio)
+  assert.equal(palioRequests, 1)
   await click('car+')
   await waitForArrival('Fiat Palio Morde Fronha')
   for (const [name, model] of [
