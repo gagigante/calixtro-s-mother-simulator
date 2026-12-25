@@ -532,13 +532,15 @@ function hud() {
  <div class="instruments"><div class="speed"><strong id="speed"></strong><small>km/h</small></div>
  <div class="fuel"><small>${icon('Flame')} Nitro</small><div><i id="fuel"></i></div></div></div>
  <div id="track"></div>
- <div class="controls"><span>← →</span> Virar <span>↑ ↓</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
+ <div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>
  <div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>
  </div>`
 }
-function hudText(id: string, text: string) {
+function hudText(id: string, text: string, symbol?: Icon) {
   const el = $(id)
-  if (el.textContent !== text) el.textContent = text
+  if (el.textContent === text) return
+  el.textContent = text
+  if (text && symbol) el.insertAdjacentHTML('afterbegin', icon(symbol))
 }
 function showHud() {
   const r = race
@@ -548,7 +550,11 @@ function showHud() {
   const index = district(r.s),
     challenge = challenges[index]
   hudText('zone', districts[index])
-  hudText('mission', r.challengeWon ? '✓ Desafio completo' : challenge.label)
+  hudText(
+    'mission',
+    r.challengeWon ? 'Desafio completo' : challenge.label,
+    r.challengeWon ? 'Check' : undefined,
+  )
   $('progress').style.transform = 'scaleX(' + Math.min(r.challengeProgress / challenge.target, 1) + ')'
 
   $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
@@ -568,7 +574,7 @@ function showHud() {
               : '',
   )
   hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : r.time < 0.7 ? 'Vai!' : '')
-  hudText('track', trackTime > 0 && audio.has(options.song) ? '♫  ' + songs[options.song] : '')
+  hudText('track', trackTime > 0 && audio.has(options.song) ? songs[options.song] : '', 'Music2')
   $('hud').classList.toggle('boost', r.boosting && !options.reduced)
 }
 function finish() {

@@ -212,10 +212,20 @@ function board(label: string, bg: string) {
       c.textAlign = 'center'
       c.fillStyle = 'white'
       c.fillText(label, 512, 125, 840)
+      // Match the slanted label without requiring a fallback font for the arrows.
+      c.fillStyle = bg
+      c.beginPath()
       for (const x of [32, 945]) {
-        c.fillStyle = bg
-        c.fillText('↓', x + 18, 123)
+        c.moveTo(x + 33, 43.5)
+        c.lineTo(x + 42, 43.5)
+        c.lineTo(x + 28, 99.5)
+        c.lineTo(x + 47, 99.5)
+        c.lineTo(x + 18, 123)
+        c.lineTo(x, 99.5)
+        c.lineTo(x + 19, 99.5)
+        c.closePath()
       }
+      c.fill()
     }),
   })
 }
