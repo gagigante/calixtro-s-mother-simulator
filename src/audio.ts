@@ -35,6 +35,7 @@ export class AudioDeck {
   private custom = new Map<number, string>()
   private files = new Map<number, string>()
   private music = new Audio()
+  private deferHosted = true
   private active = -1
   private muted = false
   private volume = 0.75
@@ -43,6 +44,8 @@ export class AudioDeck {
   private paused = false
   constructor() {
     this.music.loop = true
+    // setLevels enables eager loading the first time effects are audible.
+    for (const a of Object.values(this.effects)) a.preload = 'none'
     this.effects.engine.loop = true
     this.effects.engine.preservesPitch = false
     this.effects.skid.loop = true
@@ -83,13 +86,21 @@ export class AudioDeck {
   }
   setLevels(muted: boolean, music: number, fx: number) {
     this.muted = muted
+    if (!muted && fx > 0 && this.effects.engine.preload === 'none')
+      for (const a of Object.values(this.effects)) a.preload = 'auto'
     this.fx = fx / 100
     this.volume = music / 100
     this.music.volume = this.muted ? 0 : this.volume
+    // Once sound has been enabled, keep tracks running through subsequent mutes.
+    if (this.deferHosted && !muted && music > 0) {
+      this.deferHosted = false
+      if (this.active >= 0 && !this.music.hasAttribute('src')) this.select(this.active)
+    }
     for (const a of Object.values(this.effects)) a.muted = muted
   }
   play(key: string, gain = 1) {
     const a = this.effects[key]
+    if (a.preload === 'none') return
     a.currentTime = 0
     a.volume = this.fx * gain
     if (!this.muted) a.play().catch(() => {})
@@ -121,7 +132,7 @@ export class AudioDeck {
   select(i: number) {
     this.active = i
     const src = this.custom.get(i) ?? this.files.get(i)
-    if (!src) {
+    if (!src || (this.deferHosted && src.startsWith('/music/'))) {
       this.music.pause()
       this.music.removeAttribute('src')
       return
@@ -130,13 +141,15 @@ export class AudioDeck {
     if (!this.paused) this.music.play().catch(() => {})
   }
   update(r: Race) {
+    if (!this.fx && this.effects.engine.preload === 'none') return
     const { engine, skid } = this.effects
-    if (!this.muted && engine.paused) engine.play().catch(() => {})
+    // A failed source stays in error until reloaded. Gesture rejections leave error clear.
+    if (!this.muted && engine.paused && !engine.error) engine.play().catch(() => {})
     const gear = Math.min(5, Math.floor(r.speed / 48))
     engine.playbackRate = 0.74 + Math.min(1.22, (r.speed - gear * 38) * 0.011)
     engine.volume = this.fx * (r.boosting ? 0.72 : 0.49)
     if (r.drifting || r.scrape) {
-      if (!this.muted && skid.paused) this.play('skid', 0.75)
+      if (!this.muted && skid.paused && !skid.error) this.play('skid', 0.75)
     } else skid.pause()
     if (r.boosting && !this.turbo) this.play('boost')
     this.turbo = r.boosting

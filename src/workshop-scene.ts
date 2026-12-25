@@ -1,6 +1,30 @@
 import * as T from 'three'
 import { batch, box, flat, glow, gradient, halo, matte, mesh, plane, shadow, texture } from './models'
 
+// Two different tile sizes keep the combined grain from repeating across the surface.
+function grain(c: CanvasRenderingContext2D, random: () => number, floor: boolean) {
+  const { width, height } = c.canvas
+  const density = (floor ? 155000 : 55000) / (width * height)
+  for (const size of [197, 233]) {
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = size
+    const brush = tile.getContext('2d')!
+    brush.fillStyle = '#10142033'
+    // Include specks that cross the top and left edges, avoiding seams.
+    const count = (density * (size + 4) ** 2) / 2
+    for (let i = 0; i < count; i++) {
+      const x = random() * (size + 4) - 4
+      const y = random() * (size + 4) - 4
+      if (floor) {
+        brush.fillStyle = i % 3 ? '#12151e19' : '#faf5e820'
+        brush.fillRect(x, y, 1 + random() * 3, 1 + random() * 1.5)
+      } else brush.fillRect(x, y, 2, 2)
+    }
+    c.fillStyle = c.createPattern(tile, 'repeat')!
+    c.fillRect(0, 0, width, height)
+  }
+}
+
 // The wide centre bay is clear all the way across the building.
 function concrete(random: () => number) {
   const map = texture(2048, 1024, (c) => {
@@ -44,10 +68,7 @@ function concrete(random: () => number) {
       c.fillStyle = '#14182208'
       c.fillRect(random() * 1800, 651 + (i % 2) * 123 + random() * 18, random() * 560, random() * 6)
     }
-    for (let i = 0; i < 155000; i++) {
-      c.fillStyle = i % 3 ? '#12151e19' : '#faf5e820'
-      c.fillRect(random() * 2048, random() * 1024, 1 + random() * 3, 1 + random() * 1.5)
-    }
+    grain(c, random, true)
   })
   return new T.MeshBasicMaterial({ map })
 }
@@ -101,7 +122,7 @@ export function buildWorkshop() {
       c.fillRect(0, y, 1024, 1.5)
       for (let x = y % 64; x < 1024; x += 64) c.fillRect(x, y, 1.6, 32)
     }
-    for (let i = 0; i < 55000; i++) c.fillRect(random() * 1024, random() * 1024, 2, 2)
+    grain(c, random, false)
   })
   for (let x = -49; x < 23; x += 2) {
     plane(shop, shadow, 6, 4.5, x, 0.004, -11.9, true)
@@ -123,6 +144,9 @@ export function buildWorkshop() {
   for (let z = -6.6; z > -12; z -= 1.2) plane(shop, shadow, 3.2, 4.2, -11.94, 0.004, z, true)
   block(iron, -11.74, 3.66, -9, 0.13, 0.16, 6)
   block(iron, -11.74, 3.48, -9, 0.08, 0.066, 6)
+  // Restore the original fixture layout independently of the grain density.
+  // This was the state after 733,020 draws from seed 52.
+  seed = 639280244
   const officeGlass = (desk: boolean) =>
     finish(768, 384, (c) => {
       gradient(c, 0, 0, 0, 384, ['#111b27', '#485664', '#807962', '#17222c'])

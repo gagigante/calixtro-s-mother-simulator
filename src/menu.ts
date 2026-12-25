@@ -29,6 +29,7 @@ function project(
 
 export class MenuScene {
   private facade = buildFacade()
+  private sky = this.facade.scene.background
   private camera = new T.PerspectiveCamera(47, 1, 0.5, 350)
   private time = 0
   private elapsed = 0
@@ -55,13 +56,14 @@ export class MenuScene {
     this.opening = undefined
   }
 
+  // Keep ticking during the opening, camera sway or pan, including frames skipped at 30 Hz.
   render(settings: Look, home: boolean, dt = 0) {
     const still = settings.reduced || settings.quality === 0
     // A forced draw also reattaches the projection after UI changes and resizes.
     if (dt && !this.opening) {
-      if (still || (!home && this.travel === 1)) return
+      if (still || (!home && this.travel === 1)) return false
       this.elapsed += dt
-      if (this.elapsed < 1 / 30) return
+      if (this.elapsed < 1 / 30) return true
       this.time += this.elapsed
       this.travel = home ? 0 : Math.min(1, this.travel + this.elapsed / 0.55)
       this.elapsed = 0
@@ -95,6 +97,9 @@ export class MenuScene {
     }
     const opening = this.opening
     const renderer = this.display.prepare(settings.quality)
+    // In narrow portrait the opaque 64 m facade covers the viewport throughout
+    // the menu sway and pan. The opening flies outside that footprint.
+    scene.background = opening || aspect > 0.7 ? this.sky : null
     const activeCamera = opening ? opening.render(renderer, camera, dt) : camera
     if (!opening) renderer.render(scene, camera)
     if (opening?.remaining === 0) this.finishOpening()
@@ -123,5 +128,6 @@ export class MenuScene {
         portrait ? 865 : 655,
       )
     }
+    return this.playingOpening || (!still && (home || this.travel < 1))
   }
 }
