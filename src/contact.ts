@@ -2,9 +2,11 @@ import type { Pose } from './course.ts'
 
 // Metres to the centre of each bumper and side panel (exclude mirrors).
 // Mass and steering response are game tuning, not factory specifications.
+const palio = { halfLength: 2.1, halfWidth: 0.9, mass: 1.04, response: 1.12, grip: 0.91 }
 export const chassis = {
   fluence: { halfLength: 2.29, halfWidth: 0.91, mass: 1.32, response: 1, grip: 1 },
-  palio: { halfLength: 2.1, halfWidth: 0.9, mass: 1.04, response: 1.12, grip: 0.91 },
+  palio,
+  palioMordeFronha: palio,
   argo: { halfLength: 2.01, halfWidth: 0.88, mass: 1.15, response: 1.06, grip: 1.02 },
   hb20: { halfLength: 1.97, halfWidth: 0.86, mass: 1.09, response: 1.09, grip: 0.96 },
   creta: { halfLength: 2.12, halfWidth: 0.92, mass: 1.38, response: 1, grip: 1 },

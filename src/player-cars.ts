@@ -49,13 +49,21 @@ function lettering(text: string) {
 }
 const env = reflections()
 const palioModel = '/models/palio.glb'
-let palioTemplate: Promise<T.Group> | undefined
-function loadModel(url: string) {
+const palioTemplates = new Map<string, Promise<T.Group>>()
+export function loadCarModel(url: string) {
   const load = () => new GLTFLoader().loadAsync(url).then(({ scene }) => scene)
-  if (url !== palioModel) return load()
-  // The two Palios share one GLB. Keep the original scene unpainted, including during a handoff.
-  palioTemplate ??= load()
-  return palioTemplate.then((template) => {
+  if (!url.endsWith('/palio.glb')) return load()
+  // Share geometry between the two paints, keeping the full and lightweight
+  // templates separate. Each driver needs independent wheels and materials.
+  let pending = palioTemplates.get(url)
+  if (!pending) {
+    pending = load().catch((error) => {
+      palioTemplates.delete(url)
+      throw error
+    })
+    palioTemplates.set(url, pending)
+  }
+  return pending.then((template) => {
     const scene = template.clone()
     const materials = new Map<T.Material, T.Material>()
     scene.traverse((obj) => {
@@ -84,7 +92,7 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
   function prepare() {
     if (status !== 'idle') return status === 'loading' ? pending : status
     status = 'loading'
-    loadModel(url)
+    loadCarModel(url)
       .then((scene) => {
         scene.traverse((obj) => {
           if (obj.name.startsWith('wheel_') && !(obj instanceof T.Mesh)) wheels.push(obj)
@@ -106,7 +114,6 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
         status = 'ready'
       })
       .catch((error) => {
-        if (url === palioModel) palioTemplate = undefined
         console.error('Falha ao carregar ' + name, error)
         status = 'error'
       })
@@ -124,7 +131,7 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
       )
     if (tail) tail.emissiveIntensity = brake ? 2.4 : 1
   }
-  return { node, fx, flare, lamps, drive, prepare, radius, env }
+  return { node, fx, flare, lamps, drive, prepare, radius, env, paintColor }
 }
 
 export function palio(version: 'fire' | 'mordeFronha' = 'fire') {

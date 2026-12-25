@@ -44,7 +44,7 @@ Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa 
 - **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
 - **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
 
-Cada modelo da garagem aparece uma vez, com a pintura original. Você escolhe um e seis rivais usam os demais. O Palio Fire e sua versão branca compartilham a mesma carroceria e ocupam uma única vaga. Um cupê, um hatch e um SUV gerados pelo jogo completam a largada.
+Os oito carros da garagem participam de cada prova com as pinturas originais. O Palio Fire prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um cupê e um SUV gerados pelo jogo completam as dez vagas.
 
 Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
 
@@ -60,7 +60,7 @@ O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB2
 
 ### Modelos dos rivais
 
-Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. A corrida carrega apenas os seis modelos de rival necessários e os reaproveita nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os três carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
+Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os dois carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
 
 Apenas a Corrida de rua carrega esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
 

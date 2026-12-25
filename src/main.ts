@@ -43,8 +43,6 @@ const cars = {
   weekend: { name: 'Fiat Palio Weekend', credits: 'palio_weekend.txt' },
 } satisfies Record<Look['car'], { name: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
-// Both Palio Fire paints use the same body and occupy one spot on the grid.
-const raceModel = (id: Look['car']) => (id === 'palioMordeFronha' ? 'palio' : id)
 const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
 const defaults: Settings = {
   car: 'fluence',
@@ -509,7 +507,7 @@ function act(cmd: string) {
     if (cmd !== 'retry') options.song = +cmd.slice(-1)
     save()
     race = streetMode ? new StreetRace() : new Race()
-    race.model = raceModel(options.car)
+    race.model = options.car
     world!.reset()
     countdown = 3
     lag = 0
@@ -702,7 +700,7 @@ function loop(now: number) {
     } else {
       notify('Falha ao carregar o ' + cars[options.car].name + '. Usando o ' + cars[fallback].name + '.')
       options.car = fallback
-      if (view === 'race') race.model = raceModel(fallback)
+      if (view === 'race') race.model = fallback
       render()
     }
     requestAnimationFrame(loop)

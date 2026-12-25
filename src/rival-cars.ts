@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Model } from './contact'
 import { plate, shadow, trafficPaints, vehicle } from './models'
+import { loadCarModel } from './player-cars'
 import type { StreetRace } from './street'
 import type { PlayerCar, Players } from './world'
 
@@ -43,7 +43,6 @@ export class RivalCars {
     if (this.status === 'ready' && this.player === race.model) return 'ready'
     this.player = race.model
     this.status = 'loading'
-    const loader = new GLTFLoader()
     const load = async ({ model }: Bot) => {
       if (this.models.has(model)) return
       if (typeof model === 'number') {
@@ -56,7 +55,9 @@ export class RivalCars {
         this.models.set(model, levels(node, near, far))
         return
       }
-      const { scene } = await loader.loadAsync('/models/rivals/' + model + '.glb')
+      const asset = model === 'palioMordeFronha' ? 'palio' : model
+      const scene = await loadCarModel('/models/rivals/' + asset + '.glb')
+      scene.name = model
       if (!scene.getObjectByName('near') || !scene.getObjectByName('far'))
         throw Error('Modelo de rival inválido: ' + model)
       const garage = this.players.get(model)
@@ -85,6 +86,7 @@ export class RivalCars {
       if (obj.name.startsWith('wheel_')) wheels.push(obj)
       if (!(obj instanceof T.Mesh)) return
       if (obj.material.name === 'paint') {
+        if (garage.paintColor !== undefined) obj.material.color.setHex(garage.paintColor)
         obj.material.envMap = garage.env
         obj.material.envMapIntensity = 0.86
       } else obj.material = trim

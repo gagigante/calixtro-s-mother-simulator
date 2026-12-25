@@ -41,12 +41,24 @@ test('two columns of five put the player last and never repeat a model, even aft
     assert.equal(r.position, 10)
     assert.equal(new Set(r.bots.map((b) => b.name)).size, 9)
     assert.equal(new Set(r.bots.map((b) => b.marker)).size, 9)
-    assert.deepEqual(new Set(grid.map((d) => d.model)), new Set([...garage, 0, 1, 2]))
+    assert.deepEqual(new Set(grid.map((d) => d.model)), new Set([...garage, 0, 1]))
     assert.ok(r.bots.every((b) => b.pos.z < r.pos.z))
     for (const column of [1, 2]) {
       const cars = grid.filter((d) => Math.abs(d.pos.x - 2 * span - lane(column)) < 1e-6)
       assert.equal(cars.length, 5)
       for (let i = 1; i < cars.length; i++) assert.ok(cars[i - 1].pos.z - cars[i].pos.z > 4.6)
+    }
+  }
+})
+
+test('the Fire and Morde Fronha each occupy one place and share the Palio handling', () => {
+  const r = new StreetRace()
+  assert.equal(chassis.palioMordeFronha, chassis.palio)
+  for (const player of ['fluence', 'palio', 'palioMordeFronha', 'golf']) {
+    r.model = player
+    for (const palio of ['palio', 'palioMordeFronha']) {
+      const rivals = r.bots.filter((bot) => bot.model === palio)
+      assert.equal(rivals.length, player === palio ? 0 : 1)
     }
   }
 })

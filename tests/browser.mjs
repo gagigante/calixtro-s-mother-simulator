@@ -701,6 +701,7 @@ try {
         golf: 'bfc2c6',
         hb20: 'f7f7f7',
         palio: 'b9bdc3',
+        palioMordeFronha: 'ffffff',
         argo: '151515',
         creta: '0b0c11',
         weekend: 'b10d17',
@@ -724,6 +725,12 @@ try {
         }
         return node.name
       })
+      const palio = this.models.get('palio').node
+      const white = this.models.get('palioMordeFronha').node
+      const leftWheel = (car) => car.getObjectByName('wheel_frontL')
+      if (leftWheel(palio) === leftWheel(white)) throw Error('Palios share a wheel transform')
+      if (leftWheel(palio).geometry !== leftWheel(white).geometry)
+        throw Error('Duplicated Palio geometry')
       const first = this.rivals[0].node
       const near = first.getObjectByName('near')
       const far = first.getObjectByName('far')
@@ -764,6 +771,7 @@ try {
   const grid = await phone.evaluate(() => window.rivalModels)
   assert.equal(new Set(grid).size, 9)
   assert.ok(!grid.includes('fluence'))
+  assert.ok(grid.includes('palio') && grid.includes('palioMordeFronha'))
   assert.deepEqual(await phone.evaluate(() => window.nearCars), [true, true, true, true])
   assert.match(await phone.locator('.result').innerText(), /7 \/ 7/)
   assert.equal(await phone.evaluate(() => localStorage.getItem('calix.records')), beforeStreet)
@@ -772,31 +780,44 @@ try {
   await phone.locator('[data-action=pause]').tap()
   await phone.locator('[data-action=home]').tap()
   assert.equal(rivalLoads.length, 6)
-  // Change the player's car after a retry. Only the newly free garage car
-  // needs a rival GLB, and the previous Golf must leave the scene.
-  await phone.locator('.home [data-action=garage]').tap()
-  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
-  for (let i = 0; i < 3; i++) await phone.locator('[data-action="car-"]').tap()
-  await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("VW Golf Reels")')
-  await phone.locator('.launch').tap()
-  await phone.locator('[data-action=street]').tap()
-  await phone.evaluate(async () => {
-    const { StreetScene } = await import('/src/street-scene.ts')
-    const update = StreetScene.prototype.update
-    StreetScene.prototype.update = function (...args) {
-      StreetScene.prototype.update = update
-      update.apply(this, args)
-      window.swapped = this.root.children
-        .filter((o) => o.name === 'golf' || o.name === 'fluence')
-        .map((o) => o.name)
-    }
-  })
-  await phone.locator('[data-action=start0]').tap()
-  await phone.waitForSelector('body:not(.loading-car) #place:not(:empty)')
-  assert.deepEqual(await phone.evaluate(() => window.swapped), ['fluence'])
-  assert.equal(rivalLoads.at(-1), 'fluence.glb')
-  await phone.locator('[data-action=pause]').tap()
-  await phone.locator('[data-action=home]').tap()
+  // Switch cars after a retry. The two Palios should trade places with
+  // the player without fetching a second copy of the lightweight model.
+  for (const [name, driver, other] of [
+    ['Fiat Palio Fire', 'palio', 'palioMordeFronha'],
+    ['Fiat Palio Morde Fronha', 'palioMordeFronha', 'palio'],
+  ]) {
+    await phone.locator('.home [data-action=garage]').tap()
+    await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
+    await phone.locator('[data-action="car+"]').tap()
+    await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("' + name + '")')
+    await phone.locator('.launch').tap()
+    await phone.locator('[data-action=street]').tap()
+    await phone.evaluate(async () => {
+      const { StreetScene } = await import('/src/street-scene.ts')
+      const update = StreetScene.prototype.update
+      StreetScene.prototype.update = function (race, ...args) {
+        StreetScene.prototype.update = update
+        update.call(this, race, ...args)
+        window.swapped = {
+          player: race.model,
+          rivals: this.root.children
+            .map((o) => o.name)
+            .filter((id) => ['palio', 'palioMordeFronha', 'fluence'].includes(id))
+            .sort(),
+        }
+      }
+    })
+    await phone.locator('[data-action=start0]').tap()
+    await phone.waitForSelector('body:not(.loading-car) #place:not(:empty)')
+    assert.deepEqual(await phone.evaluate(() => window.swapped), {
+      player: driver,
+      rivals: ['fluence', other],
+    })
+    assert.equal(rivalLoads.at(-1), 'fluence.glb')
+    assert.equal(rivalLoads.length, 7)
+    await phone.locator('[data-action=pause]').tap()
+    await phone.locator('[data-action=home]').tap()
+  }
   await phone.locator('.home [data-action=songs]').tap()
   await phone.locator('[data-action=endless]').tap()
   await phone.locator('[data-action=start0]').tap()
