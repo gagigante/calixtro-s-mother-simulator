@@ -117,10 +117,8 @@ export function buildFacade() {
   })
   scene.fog = new T.FogExp2(0x333346, 0.0039)
   const blocks = blockBatch()
-  const finishes = new Map<number, T.Material>()
   function block(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
-    if (!finishes.has(color)) finishes.set(color, new T.MeshBasicMaterial({ color }))
-    blocks.box(finishes.get(color)!, w, h, d, x, y, z)
+    blocks.box(color, w, h, d, x, y, z)
   }
   const lamp = finish(
     texture(128, 128, (c) => {
