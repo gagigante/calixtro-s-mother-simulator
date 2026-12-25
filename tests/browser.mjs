@@ -498,14 +498,6 @@ try {
   assert.equal((await phoneWeekend).status(), 200)
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Fiat Palio Weekend')
-  await phone.locator('[data-action=back]').tap()
-  await phone.locator('.home [data-action=garage]').tap()
-  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
-  assert.equal(await phone.locator('body.switching').count(), 0)
-  assert.equal(await phone.locator('.workshop .choice b').textContent(), 'Fiat Palio Weekend')
-  await phone.locator('[data-action="car+"]').tap()
-  await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
-  assert.equal(await phone.locator('body.switching').count(), 0)
   // Identical traffic still needs distinct poses, even beyond the cache limit.
   const reuse = await phone.evaluate(async () => {
     const { World } = await import('/src/world.ts')
@@ -534,6 +526,14 @@ try {
     reused: 5,
     positions: [0, -20, -40, -60, -80, -100, -120],
   })
+  await phone.locator('[data-action=back]').tap()
+  await phone.locator('.home [data-action=garage]').tap()
+  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
+  assert.equal(await phone.locator('body.switching').count(), 0)
+  assert.equal(await phone.locator('.workshop .choice b').textContent(), 'Fiat Palio Weekend')
+  await phone.locator('[data-action="car+"]').tap()
+  await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
+  assert.equal(await phone.locator('body.switching').count(), 0)
   // Compare each traffic variant with the standalone geometry used by the opening.
   const traffic = await phone.evaluate(async () => {
     const { trafficPaints, trafficTemplates, vehicle } = await import('/src/models.ts')
