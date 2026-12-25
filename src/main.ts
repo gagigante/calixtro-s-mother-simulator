@@ -70,11 +70,15 @@ const options: Settings = {
   song: saved.song ?? defaults.song,
 }
 let records = load<Result[]>('records', [])
+let recordsDirty = false
 const audio = new AudioDeck()
 function save() {
   try {
     localStorage.setItem('calix.settings', JSON.stringify(options))
-    localStorage.setItem('calix.records', JSON.stringify(records))
+    if (recordsDirty) {
+      localStorage.setItem('calix.records', JSON.stringify(records))
+      recordsDirty = false
+    }
   } catch {
     notify('Armazenamento local indisponível')
   }
@@ -551,6 +555,7 @@ function finish() {
   }
   newBest = !records.length || records[0].score < lastResult.score
   records = [...records, lastResult].sort((a, b) => b.score - a.score).slice(0, 5)
+  recordsDirty ||= records.includes(lastResult)
   save()
   audio.stop(true)
   audio.play('crash')
