@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { Document, NodeIO } from '@gltf-transform/core'
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -20,7 +20,9 @@ export async function convertCar({
   finishGeometry,
   prepare,
 }) {
-  const io = new NodeIO()
+  // Keep byte colors separate from float positions and normals. Three otherwise
+  // uploads the same interleaved vertex data once per component type.
+  const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE)
   const original = await io.read(file)
   const source = original.getRoot()
   // Lets a converter straighten or cut the source before its faces are grouped.
