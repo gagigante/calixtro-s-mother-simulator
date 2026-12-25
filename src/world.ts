@@ -3,7 +3,7 @@ import { illustration } from './art'
 import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
-import { trafficTemplates, glow } from './models'
+import { trafficTemplates, glowTex } from './models'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
@@ -155,10 +155,9 @@ export class World {
       this.scenery,
       ...this.signs,
     )
-    const smokeMap = glow('white').map
     for (let i = 0; i < 28; i++) {
       const p = new T.Sprite(
-        new T.SpriteMaterial({ map: smokeMap, color: 0xd3caec, depthWrite: false, transparent: true }),
+        new T.SpriteMaterial({ map: glowTex, color: 0xd3caec, depthWrite: false, transparent: true }),
       )
       this.scene.add(p)
       p.visible = false

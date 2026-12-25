@@ -61,10 +61,10 @@ material('housing', 0x353545, 0.35, 0.26)
 
 function finish(group, name) {
   if (group.includes('Agrupar#33')) return name === '[Color A07]' ? 'badge' : 'chrome'
+  if (name === 'Material#17') return 'headlight'
   if (group.includes('Agrupar#21')) {
     if (name === 'Material#10') return 'lens'
     if (name === '[Color B01]') return 'chrome'
-    if (name === 'Material#17') return 'headlight'
     return 'housing'
   }
   if (group.includes('Agrupar#14')) {
@@ -74,7 +74,6 @@ function finish(group, name) {
   }
   if (name === '[Translucent Glass Gray]') return 'glass'
   if (name === 'Material#26') return 'lens'
-  if (name === 'Material#17') return 'headlight'
   if (name === '[Color A06]') return 'reflector'
   if (name === 'w1') return 'wheel'
   if (name === 'w2' || !name) return 'rim'

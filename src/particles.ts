@@ -3,14 +3,13 @@ import type { Race } from './simulation'
 
 const count = 90
 export class Particles {
-  private paths = new T.BufferGeometry()
   private positions = new T.BufferAttribute(new Float32Array(count * 6), 3)
   private material = new T.LineBasicMaterial({
     blending: T.AdditiveBlending,
     transparent: true,
     depthWrite: false,
   })
-  lines = new T.LineSegments(this.paths, this.material)
+  lines = new T.LineSegments(new T.BufferGeometry(), this.material)
   private seeds = Array.from({ length: count }, () => ({
     x: Math.random() * 2 - 1,
     y: Math.random(),
@@ -18,7 +17,7 @@ export class Particles {
     age: Math.random(),
   }))
   constructor() {
-    this.paths.setAttribute('position', this.positions)
+    this.lines.geometry.setAttribute('position', this.positions)
     this.lines.frustumCulled = false
   }
   render(r: Race, still: boolean, impact: number) {

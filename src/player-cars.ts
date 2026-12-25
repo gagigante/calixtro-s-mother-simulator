@@ -154,11 +154,15 @@ export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
   return car
 }
 
+let sharedReflection: T.MeshBasicMaterial | undefined
+function tailLightReflection() {
+  return (sharedReflection ??= glow(0xff1527, 0.61))
+}
+
 export function fluence() {
   const car = playerCar('Renault Fluence', '/models/renault_fluence.glb', 0.314)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x1d1b28)
-  const reflected = glow(0xff1527, 0.61)
   // The recess at the back slopes inwards towards the boot lid.
   box(node, graphite, 0.492, 0.126, 0.026, 0, 0.834, 2.195).rotation.x = -0.105
   plane(node, plate, 0.472, 0.115, 0, 0.834, 2.21).rotation.x = -0.105
@@ -170,7 +174,7 @@ export function fluence() {
       plane(fx, shadow, 0.85, 0.77, side * 0.762, 0.015, z, true)
     }
     plane(fx, lamps, 0.68, 0.4, side * 0.61, 0.905, 2.119).rotation.y = side * 0.43
-    plane(fx, reflected, 1.2, 4.1, side * 0.635, 0.032, 2.6, true)
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.635, 0.032, 2.6, true)
   }
   // Follow the slanted lip of the GLB's single left exhaust, inset under the bumper.
   const outlet = new T.Vector3(-0.397, 0.347, 2.215)
@@ -194,7 +198,6 @@ export function fluence() {
 export function argo() {
   const car = playerCar('Fiat Argo', '/models/fiat_argo.glb', 0.319)
   const { node, fx, flare, lamps } = car
-  const reflected = glow(0xff1527, 0.61)
   // The rear plate sits on a sloped recess low in the bumper.
   plane(node, plate, 0.396, 0.117, 0, 0.502, 1.975).rotation.x = -0.312
   plane(node, plate, 0.396, 0.117, 0, 0.487, -2.017).rotation.set(-0.012, Math.PI, 0)
@@ -205,7 +208,7 @@ export function argo() {
       plane(fx, shadow, 0.85, 0.77, side * 0.759, 0.015, z, true)
     }
     plane(fx, lamps, 0.66, 0.32, side * 0.581, 0.938, 1.886).rotation.y = side * 0.42
-    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.32, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.61, 0.03, 2.32, true)
   }
   fx.renderOrder = 1
   plane(fx, shadow, 5.2, 8.6, 0, 0.012, 0, true)
@@ -220,7 +223,6 @@ export function hb20() {
   const car = playerCar('Hyundai HB20', '/models/hyundai_hb20.glb', 0.3123)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x20202b)
-  const reflected = glow(0xff1527, 0.61)
 
   // The rear recess is shallow. The front bracket spans the curve above the lower grille.
   box(node, graphite, 0.423, 0.132, 0.025, 0, 0.453, 1.947).rotation.x = -0.06
@@ -237,7 +239,7 @@ export function hb20() {
       plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
     }
     plane(fx, lamps, 0.61, 0.293, side * 0.56, 0.951, 1.848).rotation.y = side * 0.39
-    plane(fx, reflected, 1.12, 4, side * 0.59, 0.03, 2.32, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.59, 0.03, 2.32, true)
   }
 
   // No exhaust mesh in the source. Tuck a single outlet under the right bumper lip.
@@ -271,7 +273,6 @@ export function golf() {
   const car = playerCar('VW Golf Reels', '/models/vw_golf.glb', 0.3069)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x191923)
-  const reflected = glow(0xff1527, 0.61)
 
   // The rear bumper has a narrow, sloping recess below the hatch.
   box(node, graphite, 0.328, 0.132, 0.015, 0, 0.45, 2.032).rotation.x = -0.225
@@ -308,7 +309,7 @@ export function golf() {
       plane(fx, shadow, 0.85, 0.77, side * x, 0.015, z, true)
     }
     plane(fx, lamps, 0.57, 0.31, side * 0.604, 0.835, 1.929).rotation.y = side * 0.36
-    plane(fx, reflected, 1.12, 4, side * 0.61, 0.03, 2.36, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.61, 0.03, 2.36, true)
   }
   plane(fx, flare, 0.66, 2.25, -0.448, 0.256, 2.585, true)
   plane(fx, flare, 0.58, 0.44, -0.448, 0.256, 2.027)
@@ -323,7 +324,6 @@ export function creta() {
   const car = playerCar('Hyundai Creta', '/models/hyundai_creta.glb', 0.3404)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x191a22)
-  const reflected = glow(0xff1527, 0.61)
 
   // The source leaves an opening behind its rear plate, so the bracket fills the whole recess.
   box(node, graphite, 0.62, 0.17, 0.02, 0, 0.69, 2.082).rotation.x = -0.14
@@ -337,7 +337,7 @@ export function creta() {
       plane(fx, shadow, 0.88, 0.85, side * 0.765, 0.015, z, true)
     }
     plane(fx, lamps, 0.62, 0.34, side * 0.66, 1.02, 1.985).rotation.y = side * 0.5
-    plane(fx, reflected, 1.2, 4.1, side * 0.64, 0.03, 2.5, true)
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.64, 0.03, 2.5, true)
   }
   // No exhaust in the source. The nitro leaves from under the left of the bumper.
   const outlet = new T.Vector3(-0.43, 0.27, 2.0)
@@ -363,7 +363,6 @@ export function weekend() {
   const car = playerCar('Fiat Palio Weekend', '/models/palio_weekend.glb', 0.294)
   const { node, fx, flare, lamps, drive } = car
   node.scale.setScalar(1.04)
-  const reflected = glow(0xff1527, 0.61)
   // The 1998 car carries its rear plate on the bumper, clear of the open tailgate.
   box(node, matte(0x191a22), 0.43, 0.13, 0.02, 0, 0.525, 2.036)
   plane(node, plate, 0.41, 0.118, 0, 0.525, 2.047)
@@ -405,7 +404,7 @@ export function weekend() {
       plane(fx, shadow, 0.82, 0.74, side * 0.655, 0.015, z, true)
     }
     plane(fx, lamps, 0.36, 0.5, side * 0.69, 0.825, 1.93).rotation.y = side * 0.5
-    plane(fx, reflected, 1.12, 4, side * 0.64, 0.03, 2.35, true)
+    plane(fx, tailLightReflection(), 1.12, 4, side * 0.64, 0.03, 2.35, true)
   }
   plane(fx, flare, 0.6, 2.15, -0.355, 0.29, 2.55, true)
   plane(fx, flare, 0.56, 0.42, -0.355, 0.29, 2.02)
