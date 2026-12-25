@@ -26,7 +26,12 @@ export function soundAllowed() {
   )
 }
 export class AudioDeck {
-  private effects: Record<string, HTMLAudioElement> = { click: new Audio('/audio/click.wav') }
+  private effects = Object.fromEntries(
+    ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [
+      key,
+      new Audio('/audio/' + key + '.wav'),
+    ]),
+  )
   private custom = new Map<number, string>()
   private files = new Map<number, string>()
   private music = new Audio()
@@ -38,6 +43,9 @@ export class AudioDeck {
   private paused = false
   constructor() {
     this.music.loop = true
+    this.effects.engine.loop = true
+    this.effects.engine.preservesPitch = false
+    this.effects.skid.loop = true
     const bundled = import.meta.glob<string>('./music/*.mp3', {
       query: '?url',
       eager: true,
@@ -51,16 +59,6 @@ export class AudioDeck {
   }
   prepareOpening() {
     if (!this.muted && this.fx) this.effects.wind = new Audio('/audio/wind.wav')
-  }
-  prepareRace() {
-    if (this.effects.engine) return
-    for (const key of ['boost', 'engine', 'skid', 'crash']) {
-      const effect = new Audio('/audio/' + key + '.wav')
-      effect.muted = this.muted
-      effect.loop = key === 'engine' || key === 'skid'
-      if (key === 'engine') effect.preservesPitch = false
-      this.effects[key] = effect
-    }
   }
   // Tracks bundled from src/music win; the rest come from the bucket when the Worker lists them.
   private async loadHosted() {
@@ -146,7 +144,7 @@ export class AudioDeck {
   stop(paused = false) {
     this.paused = paused
     this.turbo = false
-    for (const key of ['skid', 'boost', 'engine']) this.effects[key]?.pause()
+    for (const key of ['skid', 'boost', 'engine']) this.effects[key].pause()
     if (paused) this.music.pause()
     else this.select(this.active)
   }
