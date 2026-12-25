@@ -20,7 +20,7 @@ try {
   await silent.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
   await silent.locator('[data-action=options]').click()
   assert.deepEqual(effects, [])
-  const engine = silent.waitForResponse('**/audio/engine.wav')
+  const engine = silent.waitForResponse('**/audio/engine.{ogg,wav}')
   await silent.locator('[data-action=mute]').click()
   assert.ok((await engine).ok())
   await silent.close()
