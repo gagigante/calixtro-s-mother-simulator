@@ -1,6 +1,6 @@
 import type { Display } from './display'
 import { illustration } from './art'
-import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
+import { argo, creta, cruze, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
 import { trafficTemplates, glowTex } from './models'
@@ -10,7 +10,7 @@ import { RivalCars } from './rival-cars'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
 
-const factories = {
+export const carFactories = {
   fluence,
   palio,
   palioMordeFronha: () => palio('mordeFronha'),
@@ -19,9 +19,10 @@ const factories = {
   golf,
   creta,
   weekend,
+  cruze,
 }
-type CarId = keyof typeof factories
-export type PlayerCar = ReturnType<(typeof factories)[CarId]>
+type CarId = keyof typeof carFactories
+export type PlayerCar = ReturnType<(typeof carFactories)[CarId]>
 
 // The garage and race share the same node and loading state for each selected car.
 export class Players {
@@ -30,7 +31,7 @@ export class Players {
   get(id: CarId) {
     if (!this.cache.has(id)) {
       try {
-        this.cache.set(id, factories[id]())
+        this.cache.set(id, carFactories[id]())
       } catch (error) {
         // Let the normal fallback skip a failed constructor on subsequent frames.
         console.error('Falha ao construir ' + id, error)

@@ -443,3 +443,32 @@ export function weekend() {
     },
   }
 }
+
+export function cruze() {
+  const car = playerCar('GM Cruze do pmminho', '/models/chevrolet_cruze.glb', 0.3273)
+  const { node, fx, flare, lamps } = car
+  const graphite = matte(0x191a22)
+  box(node, graphite, 0.502, 0.128, 0.028, 0, 0.449, -2.24)
+  plane(node, plate, 0.484, 0.116, 0, 0.449, -2.256).rotation.y = Math.PI
+  box(node, graphite, 0.502, 0.128, 0.014, 0, 0.54, 2.181).rotation.x = -0.134
+  plane(node, plate, 0.484, 0.116, 0, 0.54, 2.19).rotation.x = -0.134
+
+  for (const side of [-1, 1]) {
+    for (const z of [-1.305, 1.374]) {
+      plane(fx, shadow, 1, 1.4, side * 0.77, 0.014, z, true)
+      plane(fx, shadow, 0.88, 0.82, side * 0.77, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.55, 0.41, side * 0.65, 0.91, 2.058).rotation.y = side * 0.54
+    plane(fx, tailLightReflection(), 1.2, 4.1, side * 0.65, 0.03, 2.56, true)
+  }
+  // The GLB includes a single chrome exhaust tucked into the left side of the valance.
+  const outlet = new T.Vector3(-0.474, 0.329, 2.11)
+  mesh(node, new T.CircleGeometry(0.032, 24), flat(0x09070a), outlet.x, outlet.y, outlet.z - 0.004)
+  plane(fx, flare, 0.68, 2.25, outlet.x, outlet.y, outlet.z + 0.58, true)
+  plane(fx, flare, 0.63, 0.46, outlet.x, outlet.y, outlet.z + 0.025)
+  fx.renderOrder = 1
+  plane(fx, shadow, 5.3, 9.5, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.98, 7.2, 0, 0.015, 0, true)
+  batch(fx)
+  return car
+}

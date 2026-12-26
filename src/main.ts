@@ -54,6 +54,7 @@ const cars = {
   golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
   creta: { name: 'Hyundai Creta', credits: 'hyundai_creta.txt' },
   weekend: { name: 'Fiat Palio Weekend', credits: 'palio_weekend.txt' },
+  cruze: { name: 'GM Cruze do pmminho', credits: 'chevrolet_cruze.txt' },
 } satisfies Record<Look['car'], { name: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
 const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
@@ -114,6 +115,7 @@ let sharedDisplay: Display | undefined
 let menu: MenuScene | undefined
 const players = new Players()
 let workshop: Workshop | undefined
+let garageCar = options.car
 let world: World | undefined
 let strip: DragWorld | undefined
 function getDisplay() {
@@ -174,9 +176,6 @@ function row(cmd: string, title: string, img: Icon, value = '') {
 }
 function hints(home = false) {
   return `<div class="hints"><span><kbd>${icon('ArrowUp')}</kbd><kbd>${icon('ArrowDown')}</kbd>Navegar</span><span><kbd>Enter</kbd>Selecionar</span>${home ? '' : '<span><kbd>Esc</kbd>Voltar</span>'}</div>`
-}
-function radio() {
-  return `<div class="radio">${button('prev', 'Música anterior', 'ChevronLeft')}<button class="song" data-action="songs"><i>${[9, 17, 26, 13, 22, 10, 17].map((n) => '<u style="height:' + n / 26 + 'em"></u>').join('')}</i><span><small>Música da corrida</small><strong>${songs[options.song]}</strong></span></button>${button('next', 'Próxima música', 'ChevronRight')}</div>`
 }
 function panel(title: string, body: string, kicker = '', foot = '') {
   return `<div class="panel"><header>${button('back', 'Voltar', 'ArrowLeft')}<div>${kicker ? '<small>' + kicker + '</small>' : ''}<h1>${title}</h1></div></header>${body}${foot}</div><footer>${hints()}</footer>`
@@ -244,7 +243,14 @@ function screen() {
           <button class="row" data-action="records">Recordes</button>
           <button class="row" data-action="options">Opções</button>
         </nav>
-      </section><footer>${hints(true)}${radio()}</footer>`
+      </section>
+      <footer>
+        ${hints(true)}
+        <div class="selected-car">
+          <img src="/images/cars/${options.car}.webp" alt="" width="320" height="160">
+          <span><small>Carro selecionado</small><strong>${cars[options.car].name}</strong></span>
+        </div>
+      </footer>`
     case 'songs':
       return panel(
         mode === 'drag' ? 'Modo e mapa' : 'Modo e música',
@@ -275,7 +281,7 @@ function screen() {
             <b aria-live="polite"></b>
             ${button('car+', 'Próximo carro', 'ChevronRight')}
           </div>
-          <button class="row launch" data-action="songs">${icon('Flag')}Iniciar corrida</button>
+          <button class="row select-car" data-action="select-car">${icon('Check')}Selecionar carro</button>
           <a class="credits" target="_blank" rel="noopener">Créditos 3D</a>
         </section>`
     case 'options':
@@ -452,7 +458,7 @@ function render() {
   if (view === 'garage') {
     // Keep the focused arrow and the live region in place across car changes.
     if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
-    const { name, credits } = cars[options.car]
+    const { name, credits } = cars[garageCar]
     ui.querySelector('.choice b')!.textContent = name
     const link = ui.querySelector<HTMLAnchorElement>('.credits')!
     link.hidden = !credits
@@ -465,6 +471,7 @@ function render() {
 }
 function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
+  if (next === 'garage') garageCar = options.car
   if (next === 'songs' && view === 'records') mode = 'endless'
   if (next === 'help') {
     helpFrom = view
@@ -500,8 +507,8 @@ function change(cmd: string, delta: number, repeat = false) {
   switch (cmd) {
     case 'car':
       workshop!.setRepeating(repeat)
-      options.car = carOrder[cycle(carOrder.indexOf(options.car), carOrder.length)]
-      break
+      garageCar = carOrder[cycle(carOrder.indexOf(garageCar), carOrder.length)]
+      return render()
     case 'camera':
       options.camera = cycle(options.camera, 2)
       break
@@ -534,7 +541,7 @@ function change(cmd: string, delta: number, repeat = false) {
   if (view === 'race') return
   if (cmd === 'song' || cmd === 'music' || cmd === 'fx') {
     // Keep the focused control and the current 3D frame when only the label changes.
-    const selector = view === 'home' ? '.radio strong' : `.choice[data-action="${cmd}"] b`
+    const selector = `.choice[data-action="${cmd}"] b`
     ui.querySelector(selector)!.textContent = cmd === 'song' ? songs[options.song] : options[cmd] + '%'
     if (view === 'songs') highlight(selected)
   } else render()
@@ -629,9 +636,10 @@ function act(cmd: string) {
       audio.stop()
       go('race')
       break
-    case 'next':
-    case 'prev':
-      change('song', cmd === 'next' ? 1 : -1)
+    case 'select-car':
+      options.car = garageCar
+      save()
+      go('home')
       break
     case 'garage':
       if (loadScene('garage')) go('garage')
@@ -811,7 +819,7 @@ function loop(now: number) {
   last = now
   const status =
     view === 'garage'
-      ? prepareCar(options.car, workshop)
+      ? prepareCar(garageCar, workshop)
       : view === 'race'
         ? prepareCar(options.car)
         : 'ready'
@@ -844,14 +852,18 @@ function loop(now: number) {
     return
   }
   if (status === 'error') {
-    const fallback = carOrder.find((id) => id !== options.car && prepareCar(id) !== 'error')
+    const failed = view === 'garage' ? garageCar : options.car
+    const fallback = carOrder.find((id) => id !== failed && prepareCar(id) !== 'error')
     if (!fallback) {
       go('home')
       notify('Não foi possível carregar os carros. Recarregue a página para tentar de novo.')
     } else {
-      notify('Falha ao carregar o ' + cars[options.car].name + '. Usando o ' + cars[fallback].name + '.')
-      options.car = fallback
-      if (view === 'race') race.model = fallback
+      notify('Falha ao carregar o ' + cars[failed].name + '. Usando o ' + cars[fallback].name + '.')
+      if (view === 'garage') garageCar = fallback
+      else {
+        options.car = fallback
+        race.model = fallback
+      }
       render()
     }
     requestAnimationFrame(loop)
@@ -885,7 +897,7 @@ function loop(now: number) {
     )
       finish()
   } else if (view === 'garage') {
-    const target = status === 'ready' ? players.get(options.car) : undefined
+    const target = status === 'ready' ? players.get(garageCar) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
     // Workshop preparation can need another frame, but the network wakes us itself.
     running = status === 'loading' || document.body.classList.contains('switching')
@@ -962,8 +974,7 @@ document.addEventListener('keydown', (e) => {
   const current = rows()[selected]
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
-    if (view === 'home') change('song', delta)
-    else if (view === 'songs' && !current?.classList.contains('choice')) {
+    if (view === 'songs' && !current?.classList.contains('choice')) {
       const next = modes[clamp(modes.indexOf(mode) + delta, 0, modes.length - 1)]
       if (!e.repeat && next !== mode) act(next)
     } else if (view === 'garage') change('car', delta, e.repeat)
@@ -972,6 +983,7 @@ document.addEventListener('keydown', (e) => {
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
     const focus = document.activeElement as HTMLElement
     if (focus.matches('button:focus-visible') && focus.dataset.action) act(focus.dataset.action)
+    else if (view === 'garage') act('select-car')
     else if (current) act(current.dataset.action!)
   }
 })

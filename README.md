@@ -14,11 +14,13 @@ A câmera percorre a avenida até o prédio do menu. O vento acompanha a acelera
 
 O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
 
-O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
+O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. O canto inferior direito mostra a miniatura e o nome do carro selecionado na **Garagem**. Escolha a música em **Iniciar corrida**.
 
 Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
 
 ### Imagens do menu e da corrida
+
+O menu carrega apenas a miniatura do carro selecionado. Ao adicionar um carro ou alterar sua aparência, execute `node scripts/car-thumbnails.mjs` com o Chromium do Playwright instalado para atualizar as imagens em `public/images/cars/`.
 
 O navegador usa as versões AVIF da capa e da paisagem do Rio quando possível. Os PNGs originais em `public/images` servem de alternativa se o navegador não aceitar AVIF ou a imagem falhar ao carregar. Para gerar os AVIFs de novo, execute na raiz do projeto com Node.js 24 e `sharp` 0.35.2 disponível localmente.
 
@@ -34,7 +36,7 @@ JS
 
 ## Corrida de rua (protótipo)
 
-Abra **Iniciar corrida → Corrida de rua** e escolha uma música. No teclado, use ← ou → para trocar o modo e ↑ ou ↓ para escolher a faixa. O carro selecionado na garagem vale para os dois modos.
+Abra **Iniciar corrida → Corrida de rua** e escolha uma música. No teclado, use ← ou → para trocar o modo e ↑ ou ↓ para escolher a faixa. O carro selecionado na garagem vale para os três modos.
 
 Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa e aponta sempre para cima. O mapa gira conforme você vira o carro. Siga a linha contínua até o círculo amarelo, que marca o checkpoint atual. A linha tracejada mostra a saída e o caminho até o círculo azul-claro, que marca o checkpoint seguinte. A cor do nome sobre o teto de cada rival corresponde ao seu marcador no mapa.
 
@@ -44,7 +46,7 @@ Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa 
 - **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
 - **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
 
-Os oito carros da garagem participam de cada prova com as pinturas originais. O Palio Fire prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um cupê e um SUV gerados pelo jogo completam as dez vagas.
+Os nove carros da garagem participam de cada prova com as pinturas originais. O Palio Fire prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um SUV gerado pelo jogo ocupa a décima vaga.
 
 Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
 
@@ -93,15 +95,15 @@ Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta, a Fiat Palio Weekend e o GM Cruze do pmminho. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio Fire e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+O Fluence, o Palio Fire e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha e o Cruze são brancos. Os nove compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
 ### Modelos dos rivais
 
-Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os dois carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
+Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. O SUV genérico usa o gerador do trânsito e também tem uma versão simplificada para uso à distância.
 
 A Corrida de rua e o Quarto de milha carregam esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
 
@@ -156,6 +158,14 @@ O jogo carrega `public/models/palio_weekend.glb` ao selecionar a Palio Weekend. 
 O jogo monta o assoalho, os bancos, as placas CALIX e os oito passageiros: cinco no porta-malas e três no banco de trás. Eles são desenhados por código em `src/crew.ts` e balançam conforme o carro anda.
 
 Modelo [Fiat+palio+sw_stls](https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c2f8518125498d95488c6ded44d24a) de [grupogreen](https://sketchfab.com/grupogreen), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/palio_weekend.txt`.
+
+### Modelo 3D do GM Cruze do pmminho
+
+O jogo carrega o hatch 2012 em `public/models/chevrolet_cruze.glb`. O conversor separa o hatch do sedã, ajusta a escala e a orientação, simplifica as malhas, separa as quatro rodas, aplica a pintura branca e calcula o sombreamento dos vértices. Para completar a inscrição CRUZE LTZ na traseira, o conversor copia a letra E do emblema CHEVROLET. O hatch mantém o aerofólio e a ponteira cromada à esquerda, de onde sai o nitro. O jogo monta as placas CALIX e acende as lanternas e a terceira luz de freio ao frear.
+
+Para recriar o modelo, salve uma cópia do original `chevrolet_cruze_sedan_and_hatch.glb` como `chevrolet_cruze.glb` na raiz e execute `npm run convert:cruze`. O original de 64 MiB fica fora do repositório.
+
+Modelo [Chevrolet Cruze Sedan And Hatch](https://sketchfab.com/3d-models/chevrolet-cruze-sedan-and-hatch-7561d16f952b4193b78a576d8611f6a3) de [Nieve5677](https://sketchfab.com/iori308408), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/chevrolet_cruze.txt`.
 
 ## Controles
 

@@ -71,11 +71,11 @@ body[data-screen='garage'].loading-car #world::after {
   transform: none;
   stroke-width: 3;
 }
-.workshop .launch {
+.workshop .select-car {
   position: absolute;
   bottom: 6.7%;
   right: 3.4vw;
-  padding: 0 1.1em;
+  padding: 0 0.85em;
   justify-content: center;
   width: auto;
   gap: 0.5em;
@@ -89,8 +89,8 @@ body[data-screen='garage'].loading-car #world::after {
     0 0.14em #98611b,
     0 4px 16px #0004;
 }
-.workshop .launch.active,
-.workshop .launch:hover {
+.workshop .select-car.active,
+.workshop .select-car:hover {
   background: #fff2d1;
 }
 .workshop .credits {
@@ -122,7 +122,7 @@ body[data-screen='garage'].loading-car #world::after {
   .workshop .choice > b {
     font-size: min(7.6vw, 5vh);
   }
-  .workshop .launch {
+  .workshop .select-car {
     bottom: 7%;
     right: 6vw;
     font-size: min(4.6vw, 2.55vh);
@@ -137,7 +137,7 @@ body[data-screen='garage'].loading-car #world::after {
   .workshop header {
     top: 1.5vh;
   }
-  .workshop .launch {
+  .workshop .select-car {
     min-height: 40px;
   }
 }

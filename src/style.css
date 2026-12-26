@@ -187,11 +187,6 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
   font-family: var(--menu-font);
   font-weight: 400;
 }
-[data-screen='home'] .song i,
-[data-screen='home'] .song:hover strong,
-[data-screen='home'] .radio .square:hover {
-  color: #ffc361;
-}
 [data-screen='home'] .square:hover {
   background: #743018a6;
 }
@@ -306,9 +301,7 @@ footer {
 }
 .hints,
 .hints span,
-.radio,
-.song,
-.song i {
+.selected-car {
   display: flex;
   align-items: center;
 }
@@ -348,24 +341,16 @@ kbd svg {
 kbd:last-of-type {
   margin-right: 0.55em;
 }
-.radio {
-  gap: 1vw;
+.selected-car {
+  gap: clamp(4px, 0.8vh, 10px);
   filter: drop-shadow(1px 3px 6px #000);
 }
-.song {
-  gap: 1.2vw;
-  text-align: left;
+.selected-car img {
+  flex: none;
+  width: clamp(68px, 12vh, 156px);
+  height: auto;
 }
-.song i {
-  gap: 0.085em;
-  font-size: clamp(24px, 3.6vh, 48px);
-}
-.song u {
-  background: currentColor;
-  width: 0.115em;
-  transform: skew(-6deg);
-}
-.song strong {
+.selected-car strong {
   display: block;
   font: 700 italic clamp(20px, 2.8vh, 36px) var(--motor);
   letter-spacing: 0.025em;
@@ -375,12 +360,11 @@ small,
   font: 800 clamp(12px, 1.65vh, 22px) Barlow;
   letter-spacing: 0.12em;
 }
-.song small {
+.selected-car small {
   font-size: clamp(10px, 1.34vh, 19px);
   color: #d6d1df;
   letter-spacing: 0.17em;
 }
-.radio .square,
 .choice .square {
   border: none;
   background: none;
@@ -760,14 +744,12 @@ body.still *:before {
   footer {
     bottom: max(3.25vh, env(safe-area-inset-bottom));
     right: var(--side);
-    justify-content: flex-start;
   }
-  .radio {
-    width: 100%;
-    justify-content: space-between;
+  .selected-car img {
+    width: min(18vw, 12vh);
   }
-  .song {
-    gap: 4vw;
+  .selected-car strong {
+    font-size: clamp(16px, 4.85vw, 32px);
   }
   #utility {
     right: 5vw;
@@ -858,14 +840,11 @@ body.still *:before {
   small {
     font-size: 2.6vh;
   }
-  .radio .song strong {
+  .selected-car strong {
     font-size: 4.7vh;
   }
-  .radio .song small {
+  .selected-car small {
     font-size: 2.2vh;
-  }
-  .song i {
-    font-size: 6vh;
   }
   .touch button {
     width: 8vw;
