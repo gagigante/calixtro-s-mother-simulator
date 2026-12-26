@@ -46,7 +46,7 @@ Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa 
 - **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
 - **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
 
-Os dez carros da garagem participam de cada prova com as pinturas originais. O Palio de manobras prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro.
+O Palio de manobras prata e o Palio Morde Fronha branco largam em todas as provas. Se você escolher o Fiat Palio do Kaykó, ele ocupa a vaga do Fluence e os três Palios hatch correm juntos.
 
 Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
 
@@ -95,15 +95,15 @@ Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence do Naldeco, o Fiat Palio de manobras, o Fiat Palio Morde Fronha, o Fiat Argo com avarias, o Hyundai HB20 roedores, o VW Golf Reels, o Hyundai Creta da tia Carla, a Fiat Palio Weekend nicotinado, o GM Cruze do pmminho e o VW Gol G2 baixo. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence do Naldeco, o Fiat Palio de manobras, o Fiat Palio Morde Fronha, o Fiat Palio do Kaykó, o Fiat Argo com avarias, o Hyundai HB20 roedores, o VW Golf Reels, o Hyundai Creta da tia Carla, a Fiat Palio Weekend nicotinado, o GM Cruze do pmminho e o VW Gol G2 baixo. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio de manobras e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha, o Cruze e o Gol são brancos. Os dez compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio de manobras entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+O Fluence, o Palio de manobras e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha, o Cruze e o Gol são brancos. O Palio do Kaykó é prata verde. Os onze carros compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, os três Palios hatch entram em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
 ### Modelos dos rivais
 
-Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo.
+Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os Palios hatch compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo.
 
 A Corrida de rua e o Quarto de milha carregam esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
 
@@ -117,7 +117,7 @@ Modelo [Renault Fluence](https://sketchfab.com/3d-models/renault-fluence-473adbb
 
 ### Modelo 3D do Palio
 
-O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para o Palio de manobras e o Palio Morde Fronha. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria.
+O arquivo original é `palio.skp`. O Palio de manobras, o Palio Morde Fronha e o Palio do Kaykó usam o mesmo `public/models/palio.glb`. Só muda a pintura da carroceria, em prata, branco e prata verde, respectivamente.
 
 A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. O material `Material#17` identifica os faróis em vários grupos. O grupo `Agrupar#33` tem sua própria regra para o emblema e os cromados. O conversor centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
 

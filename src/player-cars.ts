@@ -54,7 +54,7 @@ const palioTemplates = new Map<string, Promise<T.Group>>()
 export function loadCarModel(url: string) {
   const load = () => new GLTFLoader().loadAsync(url).then(({ scene }) => scene)
   if (!url.endsWith('/palio.glb')) return load()
-  // Share geometry between the two paints, keeping the full and lightweight
+  // Share geometry across Palio paints, keeping the full and lightweight
   // templates separate. Each driver needs independent wheels and materials.
   let pending = palioTemplates.get(url)
   if (!pending) {
@@ -135,14 +135,15 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
   return { node, fx, flare, lamps, drive, prepare, radius, env, paintColor }
 }
 
-export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
-  const white = version === 'mordeFronha'
-  const car = playerCar(
-    white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio de manobras',
-    palioModel,
-    0.3,
-    white ? 0xffffff : undefined,
-  )
+export const palios = {
+  palio: { name: 'Fiat Palio de manobras', paintColor: undefined, credits: null },
+  palioMordeFronha: { name: 'Fiat Palio Morde Fronha', paintColor: 0xffffff, credits: null },
+  palioKayko: { name: 'Fiat Palio do Kaykó', paintColor: 0xa7bdae, credits: null },
+}
+
+export function palio(version: keyof typeof palios = 'palio') {
+  const { name, paintColor } = palios[version]
+  const car = playerCar(name, palioModel, 0.3, paintColor)
   const { node, fx, flare, lamps } = car
   node.scale.setScalar(1.06)
   box(node, flat(0x211e26), 0.516, 0.164, 0.022, 0, 0.786, 1.911).rotation.x = -0.12

@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Model } from './contact'
 import { plate, shadow, trafficPaints, vehicle } from './models'
 import { GroundSparks } from './particles'
-import { loadCarModel } from './player-cars'
+import { loadCarModel, palios } from './player-cars'
 import type { PlayerCar, Players } from './world'
 
 // What a driver needs to expose for their car to be drawn, in any race.
@@ -66,7 +66,7 @@ export class RivalCars {
         this.models.set(model, levels(node, near, far))
         return
       }
-      const asset = model === 'palioMordeFronha' ? 'palio' : model
+      const asset = model in palios ? 'palio' : model
       const scene = await loadCarModel('/models/rivals/' + asset + '.glb')
       scene.name = model
       if (!scene.getObjectByName('near') || !scene.getObjectByName('far'))
