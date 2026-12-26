@@ -1,0 +1,193 @@
+body[data-screen='finish'] #shade {
+  backdrop-filter: none;
+  background: linear-gradient(#060411b0, transparent 42%, transparent 72%, #06041188);
+  border-block: 4vh solid #060411;
+}
+[data-screen='finish'] #utility {
+  display: none;
+}
+.finish-place {
+  position: absolute;
+  inset: 12vh 0 auto;
+  display: grid;
+  justify-items: center;
+  font: 800 italic min(10vh, 15vw)/1 var(--motor);
+  color: #ffe364;
+  text-shadow:
+    0 0.04em 0 #783020,
+    0 0.07em 0.24em #090618;
+  animation: place 2.6s both;
+}
+.finish-place span {
+  margin-top: 0.42em;
+  color: white;
+  font: 400 0.34em var(--menu-font);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0.05em 0.25em #090618;
+}
+@keyframes place {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+  11%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+body[data-mode='street'][data-screen='over'] #shade {
+  backdrop-filter: none;
+  background:
+    linear-gradient(90deg, #070515fa, #0e0921ec 31%, #100a2280 44%, transparent 56%),
+    linear-gradient(0deg, #070515bb, transparent 24%, transparent 80%, #07051588);
+}
+.panel.street-results {
+  --unit: min(1dvh, 0.8vw);
+  position: absolute;
+  left: 4.4vw;
+  top: 5dvh;
+  width: min(40vw, 58dvh);
+  font-size: var(--unit);
+}
+.street-results header {
+  gap: 2.2em;
+  height: 9em;
+  margin-bottom: 2.6em;
+}
+.street-results header small {
+  font: 800 1.72em Barlow;
+  color: var(--cyan);
+  letter-spacing: 0.14em;
+}
+.street-results h1 {
+  font-size: 7em;
+}
+.street-results .standings h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0;
+  height: 2.1em;
+  padding: 0 0.7em;
+  font: italic 800 2.5em var(--motor);
+  letter-spacing: 0.045em;
+  background: linear-gradient(105deg, #da0a49, #fe175b 62%, #b20c45);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.45em) 100%, 0 100%);
+}
+#finished-count {
+  margin-left: auto;
+  padding-right: 0.32em;
+  font: 800 0.82em Barlow;
+}
+#finishers {
+  margin: 0;
+  padding: 0;
+  height: 44em;
+  list-style: none;
+  background: linear-gradient(#0706138c, #08061730);
+}
+#finishers li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5.2em 8em 1fr auto;
+  padding-right: 1.35em;
+  height: 4.4em;
+  background: #0b0a19aa;
+  border-bottom: 1px solid #f3ecff21;
+  animation: enter 0.28s ease-out;
+}
+#finishers b,
+#finishers strong {
+  font: italic 800 2.56em/1 var(--motor);
+}
+#finishers b {
+  text-align: center;
+  color: var(--marker);
+}
+#finishers strong {
+  padding-left: 0.4em;
+  border-left: 0.14em solid var(--marker);
+}
+#finishers span {
+  font: 700 1.85em/1 Barlow;
+  text-transform: none;
+  color: #d4d1e5;
+}
+#finishers time {
+  font: 800 2.14em Barlow;
+  font-variant-numeric: tabular-nums;
+}
+#finishers .mine {
+  color: var(--marker);
+  background: linear-gradient(105deg, #66441e, #382220ef);
+}
+#finishers .mine span {
+  color: #fff1c0;
+}
+.street-results .result {
+  margin: 1.8em 0 2.1em;
+}
+.street-results .result > div {
+  border: 0;
+  padding: 0 0.7em;
+  font-size: 1.92em;
+}
+.street-results .result span {
+  gap: 0.12em;
+  font-size: 1em;
+}
+.street-results .result b {
+  font-size: 1.33em;
+}
+.street-results .row {
+  font-size: 3em;
+  padding: 0 0.72em;
+  gap: 0.52em;
+  height: 2.06em;
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-mode='street'][data-screen='over'] #shade {
+    background: linear-gradient(0deg, #070515 4%, #0e0921f2 51%, transparent 70%);
+  }
+  .panel.street-results {
+    --unit: 0.64dvh;
+    top: auto;
+    bottom: max(2.4dvh, env(safe-area-inset-bottom));
+    width: min(90vw, 58dvh);
+    left: max(5vw, calc(50vw - 29dvh));
+  }
+  .street-results header {
+    margin-bottom: 1.7em;
+  }
+  #finishers time {
+    font-size: 2.55em;
+  }
+  #finishers span {
+    font-size: 2.14em;
+  }
+  .street-results .result > div {
+    font-size: 2.12em;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .panel.street-results {
+    width: 41vw;
+  }
+  #finishers span {
+    font-size: 2.3em;
+  }
+  #finishers time,
+  .street-results .result > div {
+    font-size: 2.45em;
+  }
+  #finishers strong,
+  #finishers b {
+    font-size: 2.9em;
+  }
+  #finishers li {
+    grid-template-columns: 5.7em 9em 1fr auto;
+  }
+}

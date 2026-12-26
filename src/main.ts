@@ -1,9 +1,11 @@
 import './style.css'
 import './workshop.css'
 import './drag.css'
+import './street-finish.css'
 import { logo, icon, illustration, type Icon } from './art'
-import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
+import { Race, challenges, district, districts, clamp, neutral, type Controls } from './simulation'
 import { rivals, StreetRace } from './street'
+import { turnDuration } from './street-finish'
 import { checkpoints } from './course'
 import { clock, streetHud, streetText } from './street-hud'
 import { DragRace, type Tap } from './drag'
@@ -33,6 +35,7 @@ type Screen =
   | 'options'
   | 'help'
   | 'race'
+  | 'finish'
   | 'pause'
   | 'over'
   | 'crash'
@@ -180,6 +183,41 @@ function hints(home = false) {
 }
 function panel(title: string, body: string, kicker = '', foot = '') {
   return `<div class="panel"><header>${button('back', 'Voltar', 'ArrowLeft')}<div>${kicker ? '<small>' + kicker + '</small>' : ''}<h1>${title}</h1></div></header>${body}${foot}</div><footer>${hints()}</footer>`
+}
+function streetResult(r: StreetRace) {
+  return `<section class="panel street-results">
+    <header>${button('back', 'Voltar', 'ArrowLeft')}
+      <div><small>Corrida de rua · Chegada</small><h1>${r.position}º lugar</h1></div>
+    </header>
+    <div class="standings">
+      <h2>${icon('Flag')} Classificação <b id="finished-count"></b></h2>
+      <ol id="finishers" aria-label="Classificação por tempo de chegada" aria-live="polite"></ol>
+    </div>
+    <div class="result"><div>
+      <span>Checkpoints<b>${r.gates} / ${checkpoints.length}</b></span>
+      <span>Batidas<b>${r.hits}</b></span><span>Máxima<b>${Math.round(r.peak)} km/h</b></span>
+    </div></div>
+    <nav>${row('retry', 'Correr de novo', 'RotateCcw')}${row('songs', 'Trocar modo', 'Flag')}${row('home', 'Menu principal', 'House')}</nav>
+  </section>`
+}
+// Preserve selection, focus and existing rows as the pack crosses the line.
+function updateStandings(r: StreetRace) {
+  const list = $('finishers')
+  const count = list.childElementCount
+  const finishers = r.finishers
+  if (count === finishers.length) return
+  $('finished-count').textContent = finishers.length + ' / ' + (r.bots.length + 1)
+  for (const [i, d] of finishers.entries()) {
+    if (i < count) continue
+    const player = d instanceof StreetRace
+    const model = typeof d.model === 'number' ? 'SUV' : cars[d.model].name
+    list.insertAdjacentHTML(
+      'beforeend',
+      `<li${player ? ' class="mine"' : ''} style="--marker:${player ? '#ffe364' : d.marker}">
+      <b>${i + 1}º</b><strong>${player ? 'Você' : d.name}</strong>
+      <span>${model}</span><time>${clock(d.finish!)}</time></li>`,
+    )
+  }
 }
 function choice(cmd: string, label: string, value: string) {
   return `<div class="row choice" data-action="${cmd}" tabindex="0" role="group"><span>${label}</span><div>${button(cmd + '-', 'Anterior', 'ChevronLeft')}<b>${value}</b>${button(cmd + '+', 'Próximo', 'ChevronRight')}</div></div>`
@@ -338,17 +376,7 @@ function screen() {
           newBest ? 'Novo recorde!' : kicker,
         )
       }
-      if (race instanceof StreetRace)
-        return panel(
-          race.position === 1 ? 'Vitória!' : race.position + 'º lugar',
-          `<div class="result"><strong>${clock(race.time)}</strong><div>
-        <span>Checkpoints<b>${race.gates} / ${checkpoints.length}</b></span><span>Batidas<b>${race.hits}</b></span>
-        <span>Máxima<b>${Math.round(race.peak)} km/h</b></span></div></div>` +
-            row('retry', 'Correr de novo', 'RotateCcw') +
-            row('songs', 'Trocar modo', 'Flag') +
-            row('home', 'Menu principal', 'House'),
-          'Corrida de rua · Chegada',
-        )
+      if (race instanceof StreetRace) return streetResult(race)
       return panel(
         'Fim de corrida',
         `<div class="result"><strong>${num(lastResult.score)} <small>pts</small></strong><div><span>Distância<b>${distance(lastResult.distance)}</b></span><span>Raspões<b>${lastResult.passes}</b></span><span>Desafios<b>${race.wins}</b></span><span>Máxima<b>${lastResult.peak} km/h</b></span></div></div>` +
@@ -357,6 +385,8 @@ function screen() {
           row('home', 'Menu principal', 'House'),
         newBest ? 'Novo recorde!' : 'Deu ruim, Calixtrão!',
       )
+    case 'finish':
+      return `<div class="finish-place"><strong>${(race as StreetRace).position}º lugar</strong><span>${clock(race.time)}</span></div>`
     case 'race':
     case 'crash':
       return hud()
@@ -450,6 +480,7 @@ function render() {
     if (credits) link.href = '/models/' + credits
     else link.removeAttribute('href')
   } else ui.innerHTML = screen()
+  if (view === 'over' && race instanceof StreetRace) updateStandings(race)
   utility()
   highlight(selected)
   if (renderMenu() || view === 'garage' || view === 'race') startLoop()
@@ -471,7 +502,12 @@ function go(next: Screen, n = 0) {
   selected = next === 'songs' && mode !== 'drag' ? options.song : n
   keys.clear()
   touches.clear()
-  if (next === 'home' || next === 'songs' || next === 'garage') {
+  if (
+    next === 'home' ||
+    next === 'songs' ||
+    next === 'garage' ||
+    (next === 'over' && race instanceof StreetRace)
+  ) {
     audio.select(next === 'garage' ? garageTheme : menuTheme)
     audio.stop()
   }
@@ -483,7 +519,7 @@ function back() {
   else if (view === 'pause') act('resume')
   else if (view === 'help') go(helpFrom, helpFrom === 'options' ? 3 : 0)
   else if (view === 'options') go(prev, 3)
-  else if (!['home', 'crash'].includes(view))
+  else if (!['home', 'crash', 'finish'].includes(view))
     go('home', ({ garage: 1, records: 2 } as Record<string, number>)[view] ?? 0)
 }
 function change(cmd: string, delta: number, repeat = false) {
@@ -696,8 +732,7 @@ function finish() {
     return
   }
   if (race instanceof StreetRace) {
-    audio.stop(true)
-    go('over')
+    go('finish')
     return
   }
   lastResult = {
@@ -758,6 +793,13 @@ function startLoop() {
 }
 let last = performance.now(),
   lag = 0
+function advanceRace(dt: number, input: Controls) {
+  lag += dt
+  while (lag >= 1 / 120) {
+    race.step(input, 1 / 120)
+    lag -= 1 / 120
+  }
+}
 function prepareCar(id: Look['car'], garage?: Workshop) {
   const player = players.get(id)
   if (!player) return 'error'
@@ -823,7 +865,7 @@ function loop(now: number) {
     return
   }
   if (view === 'race') {
-    const hits = race instanceof StreetRace ? race.hits : 0
+    const previousImpact = race.impact
     trackTime -= dt
     if (countdown > 0) {
       countdown -= dt
@@ -831,14 +873,9 @@ function loop(now: number) {
     } else {
       // Stretch the jump over the bridge.
       const slow = race instanceof DragRace && race.airborne && !race.out
-      lag += slow ? dt * 0.45 : dt
-      const input = read()
-      while (lag >= 1 / 120) {
-        race.step(input, 1 / 120)
-        lag -= 1 / 120
-      }
+      advanceRace(slow ? dt * 0.45 : dt, read())
     }
-    if (race instanceof StreetRace && race.hits > hits) audio.impact(race)
+    if (race instanceof StreetRace && race.impact && race.impact !== previousImpact) audio.impact(race)
     if (race instanceof DragRace) audio.drag(race)
     audio.update(race)
     showHud()
@@ -849,6 +886,15 @@ function loop(now: number) {
       (race instanceof DragRace && race.over)
     )
       finish()
+  } else if ((view === 'finish' || view === 'over') && race instanceof StreetRace) {
+    const previousImpact = race.impact
+    advanceRace(dt, neutral)
+    if (race.impact && race.impact !== previousImpact) audio.impact(race)
+    if (view === 'finish') {
+      if (race.finishAge >= turnDuration) go('over')
+      else audio.update(race)
+    } else updateStandings(race)
+    draw(dt)
   } else if (view === 'garage') {
     const target = status === 'ready' ? players.get(garageCar) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
@@ -893,7 +939,7 @@ function release(e: PointerEvent) {
 document.addEventListener('pointerup', release)
 document.addEventListener('pointercancel', release)
 document.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || view === 'crash') return
+  if (e.metaKey || e.ctrlKey || e.altKey || view === 'crash' || view === 'finish') return
   audio.unlock()
   if (beginOpening() || menu?.playingOpening) {
     e.preventDefault()
@@ -962,7 +1008,8 @@ document.addEventListener('visibilitychange', () => {
     audio.stop(true)
   } else if (beforeMenuTheme()) return
   else if (
-    ['home', 'garage', 'records', 'songs'].includes(view) ||
+    ['home', 'garage', 'records', 'songs', 'finish'].includes(view) ||
+    (view === 'over' && race instanceof StreetRace) ||
     (['help', 'options'].includes(view) && prev === 'home')
   )
     audio.stop()
