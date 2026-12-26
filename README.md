@@ -62,7 +62,7 @@ Abra **Iniciar corrida → Quarto de milha**, escolha o mapa e largue. A música
 - **Obstáculos.** O sorteio muda a cada corrida e sempre deixa uma saída. O trânsito anda a 90 km/h e bater nele é PT. Alguns carros dão seta e mudam de faixa. Buraco tira 20% da velocidade e cones tiram 12%. Na Dom Pedro, o trânsito encosta perto da ponte interditada, e a carreta atravessa a pista: passe por baixo do meio, entre as placas listradas, para ganhar nitro. O cavalo e os eixos dão PT.
 - **Ponte.** No fim, o vão de 66 m exige 220 km/h na rampa. O aviso dos últimos 500 m fica verde quando a velocidade basta. Quem chega devagar cai na represa. O salto passa em câmera lenta, exceto com **Movimento → Reduzido**.
 - **Chegada.** Uma cena acompanha o resultado e depende da colocação. O 1º foge da PRF, com quatro viaturas e um helicóptero. O 2º foge da PM de São Paulo, com duas viaturas. O 3º é perseguido pela Guarda Municipal de Nazaré Paulista, de charrete e a cavalo. O 4º é ultrapassado por uma idosa em um carro igual ao seu. Com **Movimento → Reduzido**, a cena fica parada.
-- **Guincho.** Em caso de PT, motor fundido ou queda, o guincho da Valdecyr's Custom recolhe o carro ao lado do resultado. Ele iça o carro da represa ou do barranco. Com **Movimento → Reduzido**, a cena fica parada com o carro já embarcado.
+- **Guincho.** Em caso de PT, motor fundido ou queda, o Pedrão Guincho recolhe o carro ao lado do resultado. A plataforma desce e o guincho puxa o carro, ou o braço iça o carro da represa ou do barranco. Com **Movimento → Reduzido**, a cena fica parada com o carro já embarcado.
 
 Os três rivais usam a mesma física, encontram os mesmos obstáculos e também erram, batem e fundem o motor. O resultado mostra os tempos de todos, a parcial dos 402 m, a contagem de trocas por tipo e a velocidade máxima. Os cinco melhores tempos de cada mapa ficam no navegador, separados dos recordes da infinita. A tela de recordes mostra os três primeiros.
 
@@ -70,8 +70,10 @@ Os três rivais usam a mesma física, encontram os mesmos obstáculos e também 
 
 São 3,2 km de mão dupla em uma manhã na serra, com 16 curvas e vista da represa. Da esquerda para a direita, as faixas são acostamento, contramão, mão normal e acostamento. O acostamento não tira velocidade, mas concentra os obstáculos.
 
-- **Curvas.** Cada uma tem uma velocidade máxima, que aparece no painel a partir de 260 m. O aviso fica verde quando a velocidade serve, amarelo quando será preciso frear e pisca em vermelho na hora de frear. No celular, use o botão **Frear**.
-- **Barranco.** Não há guard-rail. Cerca de 10% acima da máxima, o pneu canta e o carro escorrega uma faixa para fora. Cerca de 25% acima, ele cai no barranco e dá PT. Frear assim que o pneu canta ainda salva o carro na maioria dos casos.
+- **Curvas.** Não há um limite fixo. Quanto maior a velocidade e mais fechada a curva, mais o carro abre sozinho para as faixas de fora. As curvas suaves dão para fazer de pé embaixo, as médias custam uma ou duas faixas em alta velocidade, e só as duas de 120° pedem freio. Entrar por dentro deixa mais pista para abrir.
+- **Segurar o carro.** Enquanto ele escorrega, um toque para o lado de dentro segura a faixa. Aliviar o acelerador ou frear também reduz a escorregada. No celular, use o botão **Frear**.
+- **Aviso.** O painel mostra a próxima curva a partir de 260 m, com o ângulo e o que a velocidade atual vai causar. Verde segura a faixa, amarelo diz quantas faixas o carro vai abrir e vermelho piscando manda frear.
+- **Barranco.** Não há guard-rail. Quem abre além do acostamento cai no barranco e dá PT.
 - **Contramão.** Os carros vêm de frente, com o farol aceso. Bater em um deles é PT.
 - **Carro quebrado.** Fica no acostamento, com o capô aberto, o pisca-alerta ligado e um triângulo antes. Bater nele é PT. O sorteio nunca bloqueia os dois acostamentos no mesmo trecho.
 - **Galho caído.** Tira 25% da velocidade. Aparece em qualquer faixa, mais na mata.
@@ -83,11 +85,11 @@ A Rodovia Dom Pedro tem 2,4 km e termina na represa de Nazaré Paulista. É uma 
 Cada mapa é um item da lista em `src/maps.ts`, com comprimento, curvas e um destes dois campos:
 
 - `jump` define a ponte: rampa, vão e pontos onde a carreta pode cruzar. A ponte e os cruzamentos precisam ficar em trechos retos.
-- `touge` define a serra: aderência, relevo, trechos de mata e pontos das cenas de chegada. A estrada passa a ter mão dupla, e a velocidade máxima de cada curva sai do raio e da aderência.
+- `touge` define a serra: aderência, relevo, trechos de mata e pontos das cenas de chegada. A estrada passa a ter mão dupla. A força que empurra o carro para fora sai da velocidade, do raio da curva e da aderência.
 
 Cada curva em `bends` tem início, extensão em metros e ângulo em graus. A seleção, a simulação e os recordes leem essa lista, e `src/drag-layout.ts` sorteia os obstáculos de cada tipo de mapa. Um lugar diferente precisa do próprio cenário, como `buildHighway` e `buildTouge`, com a luz e a névoa do horário.
 
-Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs 300` e `node scripts/drag-balance.mjs 300 touge-nazare`. Cada comando simula 300 corridas por perfil. Hoje, nos dois mapas, o piloto quase perfeito vence cerca de 80%, o mediano entre 40% e 45% e quem troca mal cerca de 10%.
+Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs 300` e `node scripts/drag-balance.mjs 300 touge-nazare`. Cada comando simula 300 corridas por perfil. Hoje, nos dois mapas, o piloto quase perfeito vence entre 70% e 80%, o mediano entre 40% e 45% e quem troca mal menos de 10%.
 
 ## Garagem
 

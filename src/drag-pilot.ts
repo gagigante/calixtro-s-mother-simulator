@@ -12,7 +12,7 @@ import {
   wreckX,
 } from './drag.ts'
 import { chassis } from './contact.ts'
-import { approachSpeed, jumpSpeed } from './maps.ts'
+import { approachSpeed, curvature, jumpSpeed } from './maps.ts'
 import { clamp, lane } from './simulation.ts'
 
 // Presses the same buttons as the player. Skill decides how often they miss.
@@ -113,10 +113,13 @@ function choose(race: DragRace, r: Runner, p: Pilot, random: () => number) {
 // Whether whatever is ahead in this lane is already within braking distance.
 function tailgating(race: DragRace, r: Runner, p: Pilot) {
   return race.obstacles.some((o) => {
-    const solid = o.kind === 'broken' || (o.kind === 'car' && !o.oncoming)
+    const solid = o.kind === 'broken' || o.kind === 'car'
     if (!solid || race.shoves(r, o) || p.noticed.get(o.id) === false) return false
     const gap = o.s - r.s - 4.8
     const closing = (r.speed - pace(o)) / 3.6
+    // Stuck in the wrong lane, let the car alongside go ahead and tuck in behind it.
+    if (o.kind === 'car' && o.oncoming)
+      return gap > 0 && gap < closing * 3 && Math.abs(o.x - lane(r.lane)) < 1
     if (gap < -4 || gap > 90 || closing <= -1) return false
     const x = o.kind === 'car' ? civilianX(o, race.time) : lane(o.lane)
     const apart = Math.abs(x - r.x)
@@ -128,15 +131,15 @@ function tailgating(race: DragRace, r: Runner, p: Pilot) {
   })
 }
 
-// Slow down for the bend ahead. A poor judge arrives too fast now and then.
+// Slow down for the bend ahead. A poor judge is timid in most and far too fast in a few.
 function corner(race: DragRace, r: Runner, p: Pilot, random: () => number) {
   const { map } = race
   const next = map.bends.findIndex(([from, length]) => from + length > r.s)
   if (p.bend !== next) {
     p.bend = next
     const sloppy = 1 - p.skill
-    const blunder = random() < sloppy * 0.12 ? 0.05 + random() * 0.14 : 0
-    p.nerve = 0.985 - random() * 0.2 * sloppy + blunder
+    const blunder = random() < sloppy * 0.12 ? 0.08 + random() * 0.2 : 0
+    p.nerve = 0.985 - random() * 0.4 * sloppy + blunder
   }
   // The pedal takes a moment to bite.
   const target = approachSpeed(map, r.s + r.speed * 0.03) * p.nerve!
@@ -157,6 +160,9 @@ export function pilot(race: DragRace, r: Runner, p: Pilot, random: () => number)
     p.think = race.time + 0.1
     const target = choose(race, r, p, random)
     if (target !== r.lane) race.command(r, target < r.lane ? 'left' : 'right')
+    // Running wide with nowhere better to go, steer back towards the inside.
+    else if (race.time > r.pull && race.slid(r) > 0.6)
+      race.command(r, curvature(race.map, r.s) < 0 ? 'left' : 'right')
   }
   const reserve = 40 * clamp(p.skill, 0, 1)
   const spend = r.gear >= 1 && r.fuel > reserve + (r.boosting ? 0 : 14)

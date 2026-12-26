@@ -953,7 +953,7 @@ export class DragWorld {
   }
   // After a lost race the tow truck comes for the car.
   private rescue(r: DragRace, player: PlayerCar, settings: Look, dt: number) {
-    this.tow ??= new TowTruck(glowTex)
+    this.tow ??= new TowTruck(glowTex, this.env)
     if (!this.rescued) {
       const sunk = r.out === 'water'
       const twist = r.out === 'crash' ? (this.poses.get(r)?.roll ?? 1) * 1.05 : 0

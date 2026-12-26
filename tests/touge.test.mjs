@@ -2,7 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DragRace, civilianX, cruising, fullBoost, gears, pace } from '../src/drag.ts'
 import { pilot } from '../src/drag-pilot.ts'
-import { approachSpeed, brink, cornerSpeed, curvature, deck, limit, maps, spot } from '../src/maps.ts'
+import {
+  approachSpeed,
+  brink,
+  cornerSpeed,
+  curvature,
+  deck,
+  drift,
+  maps,
+  push,
+  spot,
+} from '../src/maps.ts'
 import { lane, neutral } from '../src/simulation.ts'
 
 const map = maps.find((m) => m.touge)
@@ -48,38 +58,96 @@ test('the road is mostly bends, with a square one and two hairpins, and never me
   for (let s = 0; s < map.end; s += 5) assert.ok(Math.abs(deck(map, s + 5) - deck(map, s)) / 5 < 0.08)
 })
 
-test('each bend has a speed that holds the lane, one that runs wide and one that ends in the ravine', () => {
-  // Arrive a given share too fast and keep the foot in.
-  const take = (bend, share) => {
-    const target = cornerSpeed(map, bend) * share
-    const r = solo({ s: bend[0] - 30, ...at(target) })
-    while (!r.out && r.s < bend[0] + bend[1] + 40) r.step({ ...neutral, gas: r.speed < target }, 1 / 120)
-    return r
+// Go round a bend at a steady speed. A tapping driver steers towards the inside while the car slides.
+function take(bend, speed, { lane: from = 2, tapping = false } = {}) {
+  const r = solo({ s: bend[0] - 20, ...at(speed), lane: from, x: lane(from) })
+  let next = 0
+  while (!r.out && r.s < bend[0] + bend[1] + 30) {
+    if (tapping && r.skid > 0.25 && r.time > next) {
+      r.tap(bend[2] < 0 ? 'left' : 'right')
+      next = r.time + 0.3
+    }
+    r.step({ ...neutral, gas: r.speed < speed + 3 }, 1 / 120)
   }
+  return r
+}
+const outwards = (bend, r) => (lane(2) - r.x) * Math.sign(bend[2])
+
+test('the faster the car and the tighter the bend, the further it runs wide', () => {
   for (const bend of map.bends) {
-    assert.equal(take(bend, 1).lane, 2)
-    assert.equal(take(bend, 1.05).lane, 2)
-    const wide = take(bend, 1.15)
-    const outside = -Math.sign(bend[2])
-    if (wide.out) assert.equal(wide.out, 'ravine')
-    else assert.ok((wide.lane - 2) * outside >= 1, bend.join(' ') + ': ' + wide.lane)
-    if (cornerSpeed(map, bend) < 162) assert.equal(take(bend, 1.25).out, 'ravine')
-    assert.equal(take(bend, 1.42).out, 'ravine')
+    let before = 0
+    for (let speed = 120; speed <= 260; speed += 20) {
+      const r = take(bend, speed)
+      if (r.out) {
+        assert.equal(r.out, 'ravine')
+        before = 99
+        continue
+      }
+      // Once a speed ends in the ravine, no higher one gets through.
+      const wide = outwards(bend, r)
+      assert.ok(wide >= before - 0.3, bend.join(' ') + ' at ' + speed)
+      before = wide
+    }
+  }
+  const by = (degrees) => map.bends.filter((b) => Math.abs(b[2]) === degrees)
+  // Gentle bends can be taken flat out, and ordinary ones cost a lane or two at full speed.
+  for (const bend of [...by(30), ...by(35)]) assert.equal(take(bend, 240).lane, 2)
+  for (const bend of [...by(60), ...by(65)]) {
+    assert.equal(take(bend, 180).lane, 2)
+    assert.notEqual(take(bend, 220).lane, 2)
+  }
+  // Only the hairpins ask for the brake.
+  for (const bend of by(120)) {
+    assert.equal(take(bend, 140).lane, 2)
+    assert.equal(take(bend, 200).out, 'ravine')
+    assert.equal(take(bend, 250, { tapping: true }).out, 'ravine')
   }
 })
 
-test('braking when the tyres squeal saves the car, and the fall ends the race down the slope', () => {
+test('steering towards the inside holds the lane without throwing the car into the next one', () => {
+  for (const bend of map.bends) {
+    const speed = Math.min(230, cornerSpeed(map, bend) * 1.3)
+    const r = take(bend, speed, { tapping: true })
+    assert.equal(r.out, undefined, bend.join(' '))
+    assert.ok(Math.abs(outwards(bend, r)) < 4.2, bend.join(' ') + ': ' + outwards(bend, r))
+  }
+  // Right after losing a lane, one tap goes back to it.
+  for (const delay of [0, 0.1, 0.25, 0.5]) {
+    const bend = map.bends.find((b) => b[2] === 75)
+    const r = solo({ s: bend[0], ...at(215) })
+    while (r.lane === 2) run(r, 1 / 120)
+    run(r, delay)
+    r.tap('right')
+    assert.equal(r.lane, 2, String(delay))
+    run(r, 1.5)
+    assert.ok(r.lane === 2 && Math.abs(r.x - lane(2)) < 1, delay + ': ' + r.x)
+  }
+  // A tap that comes late, with the car already settling, still counts as holding the lane.
   const [from, length] = map.bends.find((b) => b[2] === 90)
-  const enter = () => solo({ s: from, ...at(cornerSpeed(map, [from, length]) * 1.35) })
+  const r = solo({ s: from, ...at(205) })
+  while (r.slid(r) < 0.8) run(r, 1 / 120)
+  r.tap('right')
+  run(r, 0.3)
+  r.tap('right')
+  assert.equal(r.lane, 2)
+  while (r.s < from + length + 90) run(r, 1 / 120, { gas: false })
+  // With the bend behind, the same tap changes lanes as usual.
+  r.tap('right')
+  assert.equal(r.lane, 3)
+})
+
+test('braking brings a sliding car back, and the fall ends the race down the slope', () => {
+  const [from] = map.bends.find((b) => b[2] === -120)
+  const enter = () => solo({ s: from, ...at(200) })
   const saved = enter()
-  while (saved.skid < 0.3) run(saved, 1 / 120)
-  assert.ok(Math.abs(saved.slideAngle) > 0.1)
-  run(saved, 0.25)
-  run(saved, 1.6, { gas: false, brake: true })
+  while (saved.skid < 0.5) run(saved, 1 / 120)
+  assert.ok(Math.abs(saved.slideAngle) > 0.16)
+  run(saved, 0.3)
+  run(saved, 1.4, { gas: false, brake: true })
   assert.equal(saved.out, undefined)
 
   const lost = enter()
-  while (!lost.out) run(lost, 1 / 120, { gas: lost.speed < 211 })
+  while (!lost.out) run(lost, 1 / 120)
   assert.equal(lost.outcome, 'ravine')
   assert.ok(lost.airborne && Math.abs(lost.x) > brink && lost.events.includes('ravine'))
   const top = lost.y
@@ -91,18 +159,29 @@ test('braking when the tyres squeal saves the car, and the fall ends the race do
   assert.equal(lost.standings.length, 1)
 })
 
-test('the advised speed always leaves room to brake for the next bend', () => {
+test('the pace the rivals plan for leaves room to brake, and other maps have none of this', () => {
   for (const start of [120, 560, 1000, 1400, 1960]) {
     const r = solo({ s: start, ...at(Math.min(320, approachSpeed(map, start))) })
     while (r.s < start + 330) {
-      assert.ok(r.speed < limit(map, r.s) * 1.02, r.s.toFixed(0) + ' m at ' + r.speed.toFixed(0))
       const slow = r.speed > approachSpeed(map, r.s) - 2
+      if (r.slid(r) > 0.6 && r.time > r.pull) r.tap(curvature(map, r.s) < 0 ? 'left' : 'right')
       r.step({ ...neutral, gas: !slow, brake: slow }, 1 / 120)
+      assert.ok(r.speed < approachSpeed(map, r.s) * 1.03, r.s.toFixed(0) + ' m at ' + r.speed.toFixed(0))
     }
-    assert.equal(r.lane, 2)
+    assert.equal(r.out, undefined)
   }
-  // The other map keeps its bends free of any limit.
   assert.equal(approachSpeed(maps[0], 500), Infinity)
+  assert.equal(push(maps[0], 500, 300), 0)
+})
+
+test('the forecast in the notice matches where the car ends up', () => {
+  for (const bend of map.bends)
+    for (const speed of [160, 200, 240]) {
+      const wide = drift(map, bend, bend[0], speed)
+      const r = take(bend, speed)
+      if (wide < 1) assert.equal(r.lane, 2, bend.join(' ') + ' at ' + speed)
+      if (wide > 13) assert.equal(r.out, 'ravine', bend.join(' ') + ' at ' + speed)
+    }
 })
 
 test('oncoming and broken-down cars end the race, and a branch only costs speed', () => {
@@ -210,10 +289,13 @@ test('the draw keeps a way through: one shoulder free, few holes and nobody stra
     assert.ok(broken.length >= 4, seed + ': ' + broken.length)
     assert.ok(of('branch').length >= 6)
     // Far fewer than on the motorway, where a race draws about twenty.
-    assert.ok(holes.filter((o) => o.lane === 1 || o.lane === 2).length <= 5)
+    assert.ok(holes.filter((o) => o.lane === 1 || o.lane === 2).length <= 2)
     broken.forEach((o, i) => {
       assert.ok(o.lane === 0 || o.lane === 3)
       for (const other of broken.slice(i + 1)) assert.ok(Math.abs(other.s - o.s) >= 200)
+      // Nor on the side where a fast car runs wide.
+      for (const [from, length, turn] of map.bends)
+        if (o.s > from && o.s < from + length) assert.equal(o.lane, turn < 0 ? 0 : 3)
       for (const bend of map.bends)
         if (cornerSpeed(map, bend) < 162) assert.ok(o.s < bend[0] || o.s > bend[0] + bend[1] + 60)
     })
@@ -245,7 +327,7 @@ function play(seed, skill, reaction = 0) {
   }
   return r
 }
-test('a careful driver who takes 250 ms to react nearly always gets home, in about 70 s', () => {
+test('a careful driver who takes 250 ms to react nearly always gets home, in little over a minute', () => {
   const lost = []
   const times = []
   for (let seed = 1; seed <= 120; seed++) {
@@ -255,7 +337,7 @@ test('a careful driver who takes 250 ms to react nearly always gets home, in abo
   }
   assert.ok(lost.length <= 2, lost.join(', '))
   const mean = times.reduce((a, b) => a + b, 0) / times.length
-  assert.ok(mean > 68 && mean < 78, String(mean))
+  assert.ok(mean > 62 && mean < 72, String(mean))
 })
 
 test('rivals brake for the bends, light their lamps and lose to a clean drive', () => {
@@ -266,7 +348,7 @@ test('rivals brake for the bends, light their lamps and lose to a clean drive', 
     watch.step(neutral, 1 / 120)
     braked += watch.bots.filter((b) => b.speedLimit < b.speed).length
   }
-  assert.ok(braked > 300, String(braked))
+  assert.ok(braked > 120, String(braked))
   const wins = [0.97, 0.75, 0.35].map((skill) => {
     let won = 0
     for (let seed = 1; seed <= races; seed++) {

@@ -220,7 +220,7 @@ function help() {
   const [intro, tips] = dragHelp
     ? [
         'O ícone na tela diz a hora da troca: azul é boa, verde é perfeita e vermelho é atrasada. Se piscar, o motor vai fundir.<br>Trânsito e carro quebrado são PT. Buraco, cone e galho tiram velocidade.',
-        'O carro faz as curvas sozinho. Pé embaixo enche o turbo. Soltar ou trocar mal esvazia.<br>Dom Pedro: passe por baixo do meio da carreta para ganhar nitro e chegue à ponte acima de 220 km/h.<br>Touge: freie até a velocidade do aviso antes da curva ou caia no barranco. A segunda faixa é contramão.',
+        'O carro faz as curvas sozinho. Pé embaixo enche o turbo. Soltar ou trocar mal esvazia.<br>Dom Pedro: passe por baixo do meio da carreta para ganhar nitro e chegue à ponte acima de 220 km/h.<br>Touge: rápido na curva, o carro abre para a faixa de fora. Puxe para dentro ou alivie, ou caia no barranco. A segunda faixa é contramão.',
       ]
     : [
         'Na infinita, desvie do trânsito. Uma batida e já era.<br>Na rua, passe pelos 7 checkpoints em ordem. Batidas custam tempo, mas você continua na prova.',

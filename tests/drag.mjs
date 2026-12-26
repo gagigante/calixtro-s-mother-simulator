@@ -83,7 +83,7 @@ async function desktop() {
   // The text above the maps follows the highlighted one.
   assert.match(await page.locator('.rules').innerText(), /salto na ponte/i)
   await page.keyboard.press('ArrowDown')
-  assert.match(await page.locator('.rules').innerText(), /barranco/i)
+  assert.match(await page.locator('.rules').innerText(), /16 curvas/i)
   const link = await page.locator('.link').boundingBox()
   assert.ok(link.y + link.height <= (await page.locator('.hints').boundingBox()).y)
   // On the song row the same arrows change the track.
@@ -289,29 +289,45 @@ async function mountain() {
   assert.equal(await page.evaluate(() => window.race.map.id), 'touge-nazare')
   await clear(page)
   const need = page.locator('#need')
-  const before = (metres, speed) =>
+  const before = (metres, speed, bend = 3) =>
     page.evaluate(
-      ([metres, speed]) => {
+      ([metres, speed, bend]) => {
         const { race } = window
-        const [from] = race.map.bends[3]
+        const [from] = race.map.bends[bend]
         Object.assign(race, { s: from - metres, speed, gear: speed > 170 ? 4 : 2, lane: 2, x: 1.925 })
       },
-      [metres, speed],
+      [metres, speed, bend],
     )
-  await before(200, 90)
-  await page.waitForFunction(() => /Curva à .+ máx\. \d+ km\/h/.test(need.textContent))
+  await before(65, 90)
+  await page.waitForFunction(() => /120° à esquerda em \d+ m$/.test(need.textContent))
   assert.equal(await need.getAttribute('class'), 'ok')
   const notice = await need.boundingBox()
   assert.ok(notice.x >= 0 && notice.x + notice.width <= 390 && notice.height < 30)
 
   // The brake button slows the car, which then takes the bend in its lane.
-  await before(120, 180)
+  await before(70, 180)
   await page.waitForFunction(() => need.className !== 'ok')
   await page.locator('[data-key=ArrowDown]').dispatchEvent('pointerdown', { pointerId: 1 })
   await page.waitForFunction(() => window.race.braking && window.race.speed < 110)
   await page.locator('[data-key=ArrowDown]').dispatchEvent('pointerup', { pointerId: 1 })
   assert.equal(await page.evaluate(() => window.race.out), undefined)
   assert.equal(await page.evaluate(() => window.race.lane), 2)
+
+  // At speed the car runs into the next lane by itself, and steering inwards brings it back.
+  await page.keyboard.down('KeyW')
+  await before(0, 215, 5)
+  await page.waitForFunction(() => /vai abrir \d faixa/.test(need.textContent))
+  // Pressed in the same frame, because software rendering may take a whole bend to deliver a tap.
+  await page.waitForFunction(() => {
+    if (window.race.lane !== 1) return false
+    const button = document.querySelector('[data-key=ArrowRight]')
+    for (const type of ['pointerdown', 'pointerup'])
+      button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1 }))
+    return true
+  })
+  await page.waitForFunction(() => window.race.lane === 2 && window.race.x > 1)
+  await page.keyboard.up('KeyW')
+  assert.equal(await page.evaluate(() => window.race.out), undefined)
 
   // Far too fast, the notice blinks and the car ends in the ravine.
   await before(-10, 260)

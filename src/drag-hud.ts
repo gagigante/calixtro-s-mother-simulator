@@ -1,6 +1,6 @@
 import { icon } from './art'
 import { patience, redline, type DragRace } from './drag'
-import { approachSpeed, cornerSpeed, jumpSpeed, maps, quarterMile, spot, type TrackMap } from './maps'
+import { brink, drift, jumpSpeed, maps, quarterMile, spot, type TrackMap } from './maps'
 import { clamp } from './simulation'
 import { clock } from './street-hud'
 
@@ -151,15 +151,27 @@ function demand(r: DragRace): [text: string, look: string] {
     const text = `Salto em ${Math.ceil(left)} m · mín. ${minimum} km/h`
     return [text, speed >= minimum ? 'ok' : 'low']
   }
-  // A bend stays up until its tightest point is behind.
-  const bend = map.touge && map.bends.find(([from, length]) => from + length / 2 > s)
+  // A bend stays up until the hard part is behind.
+  const bend = map.touge && map.bends.find(([from, length]) => from + length * 0.7 > s)
   if (!bend || bend[0] - s > 260) return ['', '']
-  const [from, , degrees] = bend
-  const maximum = Math.floor(cornerSpeed(map, bend))
+  const [from, length, degrees] = bend
   const where = s < from ? ` em ${Math.ceil(from - s)} m` : ''
-  const text = `Curva à ${degrees < 0 ? 'esquerda' : 'direita'}${where} · máx. ${maximum} km/h`
-  if (speed > approachSpeed(map, s) * 0.97 && speed > maximum) return [text, 'low blink']
-  return [text, speed <= maximum ? 'ok' : 'soon']
+  const text = `${Math.abs(degrees)}° à ${degrees < 0 ? 'esquerda' : 'direita'}${where}`
+  // What this speed would do from here, and how much road there is to do it on.
+  const wide = drift(map, bend, s, speed)
+  const room = brink + Math.sign(degrees) * r.x
+  if (wide > room) {
+    let safe = speed
+    while (safe > 60 && drift(map, bend, s, safe) > room) safe -= 5
+    const needed = (speed ** 2 - safe ** 2) / 440 + speed / 7
+    return needed > from + length * 0.25 - s
+      ? [text + ' · freie!', 'low blink']
+      : [text + ' · alivie', 'soon']
+  }
+  // A lane is lost a little past its line, as in the simulation.
+  const lanes = Math.floor((wide + 1.75) / 3.85)
+  if (!lanes) return [text, 'ok']
+  return [`${text} · vai abrir ${lanes} ${lanes > 1 ? 'faixas' : 'faixa'}`, 'soon']
 }
 
 const words = { good: 'Boa', perfect: 'Perfeita', late: 'Atrasada' }
@@ -246,10 +258,10 @@ export function mapCard(map: TrackMap, best?: DragResult) {
 }
 
 const reasons = {
-  crash: ['Perda total', "O guincho da Valdecyr's Custom está a caminho."],
+  crash: ['Perda total', 'O Pedrão Guincho está a caminho.'],
   blown: ['Motor fundiu', 'Troque de marcha antes de o ícone piscar.'],
   water: ['Caiu na represa', 'Faltou velocidade para vencer o vão.'],
-  ravine: ['Caiu no barranco', 'Entrou rápido demais na curva. Freie quando o aviso piscar.'],
+  ravine: ['Caiu no barranco', 'O carro abriu demais na curva. Puxe para dentro ou alivie antes.'],
 }
 const counted = { early: 'Cedo', good: 'Boas', perfect: 'Perfeitas', late: 'Atrasadas' }
 export function dragResult(r: DragRace) {

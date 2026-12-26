@@ -727,7 +727,7 @@ export function buildTouge(map: Mountain): Track {
     const [start, length, turn] = bend
     const outside = -Math.sign(turn)
     const top = cornerSpeed(map, bend)
-    const advice = board(['CURVA', `${Math.floor(top)} km/h`], 1.9, 1.25, yellow, ink)
+    const advice = board(['CURVA', `${Math.abs(turn)}°`], 1.9, 1.25, yellow, ink)
     if (top < 185) sign(start - 46, 9.5, advice, 1.9, 1.25, 2.2)
     // Arrows on the outside point the way round.
     const gap = top < 160 ? 15 : 20

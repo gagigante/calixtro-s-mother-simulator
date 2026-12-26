@@ -56,10 +56,13 @@ function highway(map: TrackMap, jump: Jump, random: () => number, due: Due) {
   // Holes and cones only cost speed, so they may tempt but never seal the open lane.
   for (let s = 170 + random() * 40; s < jump.lip - 150; s += 74 + random() * 62) {
     if (used.some((at) => Math.abs(at - s) < 34)) continue
+    // Many stretches have neither, and a hole always comes alone.
+    const draw = random()
+    if (draw > 0.24 && draw < 0.58) continue
+    const kind = draw < 0.58 ? 'hole' : 'cones'
     const nearest = openings.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a))
     const free = lanes.filter((i) => i !== nearest.lane)
-    const count = 1 + Number(random() < 0.4)
-    const kind = random() < 0.58 ? 'hole' : 'cones'
+    const count = 1 + Number(kind === 'cones' && random() < 0.4)
     for (let i = 0; i < count; i++) list.push({ ...base(s + i * 5), kind, lane: pick(free) })
   }
   return list.sort((a, b) => a.s - b.s)
@@ -83,22 +86,28 @@ function mountain(map: TrackMap, random: () => number, due: Due) {
     }
     return meets
   }
-  const slow = flow(330, 215, 120, lane(2), false)
-  flow(400, 165, 130, lane(1), true)
+  const slow = flow(330, 270, 130, lane(2), false)
+  flow(400, 215, 140, lane(1), true)
 
   // Nobody breaks down inside a sharp bend or right after one, where a sliding car ends up.
   const sharp = map.bends.filter((bend) => cornerSpeed(map, bend) < 162)
   const blind = (s: number) => sharp.some(([from, length]) => s > from - 25 && s < from + length + 70)
+  // Fast cars run wide in the other bends too, so the outer shoulder stays clear all the way round.
+  const outer = (s: number, at: number) =>
+    map.bends.some(
+      ([from, length, turn]) => s > from && s < from + length + 40 && at === (turn < 0 ? 3 : 0),
+    )
   const broken: number[] = []
   // The stops alternate sides, so one shoulder is always free.
   let side = random() < 0.5 ? 0 : 3
   for (let s = 290 + random() * 90; s < last; s += 40) {
     if (blind(s) || close(s, broken, 240 + random() * 90)) continue
+    const at = outer(s, side) ? 3 - side : side
     // The right shoulder is the way round a slower car.
-    if (side === 3 && close(s, slow, 85)) continue
+    if (outer(s, at) || (at === 3 && close(s, slow, 85))) continue
     broken.push(s)
-    list.push({ ...base(s), kind: 'broken', lane: side, ...look() })
-    side = 3 - side
+    list.push({ ...base(s), kind: 'broken', lane: at, ...look() })
+    side = 3 - at
   }
 
   const taken = list.map((o) => o.s)
@@ -115,8 +124,8 @@ function mountain(map: TrackMap, random: () => number, due: Due) {
     }
   }
   scatter(8, 32, 'branch', [0, 1, 2, 2, 3])
-  scatter(4 + Number(random() < 0.5), 32, 'hole', [1, 2])
-  scatter(4, 30, 'hole', [0, 3])
+  scatter(1 + Number(random() < 0.5), 32, 'hole', [1, 2])
+  scatter(2, 30, 'hole', [0, 3])
   scatter(3, 30, 'cones', [0, 1, 2, 3])
   return list.sort((a, b) => a.s - b.s)
 }

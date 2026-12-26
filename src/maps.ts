@@ -61,7 +61,7 @@ export const maps: TrackMap[] = [
     id: 'touge-nazare',
     name: 'Touge de Nazaré',
     place: 'SP-036 · Nazaré Paulista',
-    about: 'Mão dupla, 16 curvas e nenhum guard-rail. Freie antes da curva ou caia no barranco.',
+    about: 'Mão dupla, 16 curvas e nenhum guard-rail. Quanto mais rápido, mais o carro abre.',
     length: 3200,
     end: 3700,
     crossings: [],
@@ -175,7 +175,7 @@ export function jumpSpeed({ gap, ramp }: Jump) {
   return 3.6 * Math.sqrt((gap * gravity) / Math.sin(2 * ramp))
 }
 
-// Fastest a car can go round at this point, in km/h, before it starts to slide.
+// Speed at which the tyres start to give at this point, in km/h. Above it the car runs wide.
 export function limit(map: TrackMap, s: number) {
   const pull = Math.abs(curvature(map, s))
   return map.touge && pull > 1e-6 ? 3.6 * Math.sqrt(map.touge.grip / pull) : Infinity
@@ -183,11 +183,31 @@ export function limit(map: TrackMap, s: number) {
 // The same for the tightest point of a bend.
 export const cornerSpeed = (map: TrackMap, [from, length]: TrackMap['bends'][number]) =>
   limit(map, from + length / 2)
+// How hard the bend pushes the car to the outside, in m/s of sideways speed. It grows with the speed
+// and with the angle, so there is no single limit: a little too fast costs a lane, a lot costs the car.
+export const push = (map: TrackMap, s: number, speed: number) =>
+  Math.max(0, 14 * (speed / limit(map, s) - 1))
+// What a driver holds without steering against it, in m/s, and while pulling back in.
+export const holding = { idle: 1, pulling: 4.5 }
+// Metres the car runs wide by the end of the bend at this speed, with nobody pulling it back.
+export function drift(
+  map: TrackMap,
+  [from, length]: TrackMap['bends'][number],
+  s: number,
+  speed: number,
+) {
+  let wide = 0
+  for (let at = Math.max(s, from); at < from + length; at += 5)
+    wide += (Math.max(0, push(map, at, speed) - holding.idle) * 5) / (speed / 3.6)
+  return wide
+}
+// How far past the grip a quick driver goes: about as much as steering against it can hold.
+const lean = 1.32
 // Braking used to plan ahead, in m/s². The car itself stops a little harder.
 const braking = 17
 const step = 5
 const approaches = new Map<TrackMap, Float64Array>()
-// Fastest speed that still leaves room to brake for every bend ahead, in km/h.
+// Fastest speed that still leaves room to brake to a quick pace in every bend ahead, in km/h.
 export function approachSpeed(map: TrackMap, s: number) {
   if (!map.touge) return Infinity
   let speeds = approaches.get(map)
@@ -195,7 +215,7 @@ export function approachSpeed(map: TrackMap, s: number) {
     speeds = new Float64Array(Math.ceil((map.end + 400) / step))
     for (let i = speeds.length - 1; i >= 0; i--) {
       const next = (speeds[i + 1] ?? 400) / 3.6
-      speeds[i] = Math.min(limit(map, i * step), 3.6 * Math.sqrt(next ** 2 + 2 * braking * step))
+      speeds[i] = Math.min(lean * limit(map, i * step), 3.6 * Math.sqrt(next ** 2 + 2 * braking * step))
     }
     approaches.set(map, speeds)
   }

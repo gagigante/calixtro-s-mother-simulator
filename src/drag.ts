@@ -6,9 +6,10 @@ import {
   curvature,
   deck,
   gravity,
+  holding,
   jumpSpeed,
-  limit,
   maps,
+  push,
   quarterMile,
   slope,
   type TrackMap,
@@ -85,6 +86,11 @@ export type Runner = {
   boosting: boolean
   // How much the tyres have let go in a bend, from 0 to 1.
   skid: number
+  // Until when the driver steers against the slide, when the car was last seen running wide and when
+  // it last slid into another lane.
+  pull: number
+  stray: number
+  lost: number
   jolt: number
   // Off the throttle until this moment, to let a trapped neighbour in.
   lift: number
@@ -217,6 +223,9 @@ export class DragRace extends Race implements Runner {
   pressure = vacuum
   surge = 0
   skid = 0
+  pull = -9
+  stray = -9
+  lost = -9
   jolt = -9
   lift = 0
   out?: Outcome
@@ -389,7 +398,15 @@ export class DragRace extends Race implements Runner {
         Math.abs(o.s - r.s) < chassis[o.model].halfLength + chassis[r.model].halfLength + 0.3,
     )
   }
+  // How far a sliding car has already left its lane towards the outside of the bend, in metres.
+  slid(r: Runner) {
+    return r.skid > 0 ? (lane(r.lane) - r.x) * Math.sign(curvature(this.map, r.s)) : 0
+  }
   private steer(r: Runner, step: number) {
+    // Steering against a slide holds the lane. Only a settled car moves on to the next one, or a
+    // tap that comes a moment late would send it into the oncoming traffic.
+    if (this.map.touge) r.pull = this.time + 1.2
+    if (this.time - r.stray < 0.4 && step === Math.sign(curvature(this.map, r.s))) return
     const target = r.lane + step
     if (target < 0 || target > 3) return
     // A repeated tap for a change that just went through must not reach the wrong side of the road.
@@ -513,7 +530,7 @@ export class DragRace extends Race implements Runner {
     if (touge && Math.abs(r.x) > brink) {
       r.airborne = true
       r.climb = 0
-      r.vx = Math.sign(r.x) * clamp(Math.abs(r.vx), 6, 8.5)
+      r.vx = Math.sign(r.x) * 8.2
       // The verge takes most of the speed, so the car goes down here and not far ahead.
       r.speed = Math.min(r.speed * 0.5, 85)
       this.end(r, 'ravine')
@@ -560,22 +577,29 @@ export class DragRace extends Race implements Runner {
       r.boosting = false
     }
   }
-  // Too fast for the bend, the car runs wide and settles for whichever lane it slid into.
+  // The faster the car and the tighter the bend, the more it runs wide, lane by lane.
   private drift(r: Runner, aim: number, dt: number) {
-    const over = r.finish === undefined && !r.out ? r.speed / limit(this.map, r.s) - 1 : 0
-    r.skid = approach(r.skid, clamp(over / 0.12, 0, 1), over > 0 ? 9 : 5, dt)
-    if (over <= 0) return aim
+    const force = r.finish === undefined && !r.out ? push(this.map, r.s, r.speed) : 0
+    r.skid = approach(r.skid, clamp(force / 4, 0, 1), force > 0 ? 9 : 5, dt)
+    if (!force) return aim
     const outside = -Math.sign(curvature(this.map, r.s))
     // Sliding tyres also wash off some speed.
-    r.speed -= Math.min(26, 150 * over) * dt
-    const slid = (r.x - lane(r.lane)) * outside
+    r.speed -= Math.min(20, 3 * force) * dt
+    const pulling = this.time < r.pull
+    if (this.slid(r) > 0.35 && this.time - r.lost > 1) r.stray = this.time
     const wide = r.lane + outside
-    if (slid > 2.1 && wide >= 0 && wide <= 3) {
+    // Past the line, the car belongs to the next lane. A driver pulling back in gets longer.
+    if (this.slid(r) > (pulling ? 5.8 : 2.1) && wide >= 0 && wide <= 3) {
       r.lane = wide
-      this.say(r, 'Abriu demais!', 'warn')
+      // For a moment, a tap towards the inside goes back to the lane just lost.
+      r.stray = -9
+      r.lost = this.time
+      const last = wide === 0 || wide === 3
+      this.say(r, last ? `Puxa pra ${outside > 0 ? 'esquerda' : 'direita'}!` : 'Abriu!', 'warn')
     }
-    const hold = clamp(over / 0.05, 0, 1)
-    return aim * (1 - hold) + outside * over * (25 + 150 * over)
+    const grip = pulling ? holding.pulling : holding.idle
+    const inward = -outside * Math.min(-outside * aim, grip)
+    return inward + outside * force
   }
   // Off the road there is only the slope. It takes the speed out of the car on the way down.
   private tumble(r: Runner, dt: number) {
@@ -878,6 +902,9 @@ function grid(random: () => number): Bot[] {
       fuel: 60,
       boosting: false,
       skid: 0,
+      pull: -9,
+      stray: -9,
+      lost: -9,
       jolt: -9,
       lift: 0,
       wheelDistance: 0,
