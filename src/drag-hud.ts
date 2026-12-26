@@ -1,0 +1,257 @@
+import { icon } from './art'
+import { patience, redline, type DragRace } from './drag'
+import { jumpSpeed, maps, quarterMile, spot, type TrackMap } from './maps'
+import { clamp } from './simulation'
+import { clock } from './street-hud'
+
+// Seven strokes per digit, as on a dashboard clock. The unlit ones stay faintly visible.
+const strokes: Record<string, string> = {
+  a: 'M2.6 1.5H9.4',
+  b: 'M10.5 2.6V8.9',
+  c: 'M10.5 11.1V17.4',
+  d: 'M2.6 18.5H9.4',
+  e: 'M1.5 11.1V17.4',
+  f: 'M1.5 2.6V8.9',
+  g: 'M2.6 10H9.4',
+}
+const lit: Record<string, string> = {
+  '0': 'abcdef',
+  '1': 'bc',
+  '2': 'abged',
+  '3': 'abgcd',
+  '4': 'fgbc',
+  '5': 'afgcd',
+  '6': 'afgedc',
+  '7': 'abc',
+  '8': 'abcdefg',
+  '9': 'abcdfg',
+  N: 'ceg',
+}
+function digits(id: string, count: number) {
+  const cell = `<svg viewBox="0 0 12 20">${Object.values(strokes)
+    .map((d) => `<path d="${d}"/>`)
+    .join('')}</svg>`
+  return `<strong id="${id}" class="unseen"></strong><span id="${id}-lit" class="digits" aria-hidden="true">${cell.repeat(count)}</span>`
+}
+function light(id: string, text: string) {
+  const box = document.getElementById(id + '-lit')!
+  if (box.dataset.shown === text) return
+  box.dataset.shown = text
+  const padded = text.padStart(box.children.length)
+  ;[...box.children].forEach((cell, i) => {
+    const on = lit[padded[i]] ?? ''
+    Object.keys(strokes).forEach((key, k) => cell.children[k].classList.toggle('on', on.includes(key)))
+  })
+}
+
+// Both gauges are arcs of one circle: the tachometer bows left, the temperature bows right.
+const radius = 190
+const polar = (deg: number, r: number) => {
+  const a = (deg * Math.PI) / 180
+  return `${(200 + r * Math.cos(a)).toFixed(2)} ${(150 + r * Math.sin(a)).toFixed(2)}`
+}
+const arc = (from: number, to: number, r = radius) =>
+  `M${polar(from, r)}A${r} ${r} 0 0 ${to > from ? 1 : 0} ${polar(to, r)}`
+const full = 8000
+const byRevs = (rpm: number) => 132 + (rpm / full) * 96
+const [cool, boiling] = [50, 130]
+const byHeat = (celsius: number) => 132 + ((celsius - cool) / (boiling - cool)) * 54
+const scale = (
+  at: (v: number) => number,
+  [from, to, step, every]: number[],
+  [major, minor, outer]: number[],
+) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => {
+    const long = i % every === 0
+    const deg = at(from + i * step)
+    return `<path class="${long ? 'major' : ''}" d="M${polar(deg, long ? major : minor)}L${polar(deg, outer)}"/>`
+  }).join('')
+const needle = '<path d="M326 147.6L394 149v2L326 152.4z"/>'
+
+// It fills the left side of the screen, so its strokes and figures are finer.
+const revCounter = `<div id="tach" role="img" aria-label="Conta-giros, marcha e nitro">
+  <svg viewBox="0 0 150 300" aria-hidden="true">
+    <path class="plate" d="${arc(129, 231, 184.5)}"/>
+    <path class="band" d="${arc(132, 228)}"/>
+    <path class="band red" d="${arc(byRevs(redline), byRevs(full))}"/>
+    <g class="ticks">${scale(byRevs, [0, full, 500, 2], [184.5, 188, 195])}</g>
+    <g class="numbers">${Array.from({ length: 9 }, (_, i) => {
+      const [x, y] = polar(byRevs(i * 1000), 176).split(' ')
+      return `<text x="${x}" y="${y}">${i}</text>`
+    }).join('')}</g>
+    <path class="rail" d="${arc(130, 178, 203.5)}"/>
+    <path id="nitro" pathLength="100" d="${arc(130, 178, 203.5)}"/>
+    <g id="needle" class="needle"><path d="M358 148.4L395 149.4v1.2L358 151.6z"/></g>
+  </svg>
+  <span class="gearbox">${digits('gear', 1)}</span>
+  <span class="mark">${icon('Flame')}</span>
+</div>`
+// Drawn like the tachometer and mirrored, so the scale also reads from the bottom up.
+const thermometer = `<div id="temp" role="img" aria-label="Temperatura do motor">
+  <svg viewBox="0 0 150 300" aria-hidden="true">
+    <g transform="matrix(-1 0 0 1 150 0)">
+      <path class="plate" d="${arc(129, 189, 172)}"/>
+      <path class="band" d="${arc(132, 186)}"/>
+      <path class="band red" d="${arc(byHeat(112), byHeat(boiling))}"/>
+      <g class="ticks">${scale(byHeat, [cool, boiling, 10, 2], [183, 187, 197])}</g>
+      <path class="rail" d="${arc(130, 188, 206)}"/>
+      <path id="heat" pathLength="100" d="${arc(130, 188, 206)}"/>
+      <g id="mercury" class="needle">${needle}</g>
+    </g>
+    <g class="numbers">${[50, 70, 90, 110, 130]
+      .map((c) => {
+        const [x, y] = polar(byHeat(c), 164).split(' ')
+        return `<text x="${150 - Number(x)}" y="${y}">${c}</text>`
+      })
+      .join('')}</g>
+  </svg>
+  <span class="mark">${icon('Thermometer')}</span>
+</div>`
+
+const share = (map: TrackMap, s: number) => clamp(s / map.length, 0, 1) * 100
+export const dragHud = (r: DragRace) => `
+  <div class="cluster">
+    <div class="place" role="img" aria-label="Posição"><b id="place"></b><b>${r.racers.length}</b></div>
+    <div class="clock">${icon('Timer')}<b id="timer"></b></div>
+    <div class="pace"><small>km/h</small>${digits('speed', 3)}</div>
+  </div>
+  <div id="shift" role="img" aria-label="Hora de subir a marcha">${icon('ChevronsUp')}<b id="advice"></b></div>
+  <div class="strip">
+    <div class="course" aria-hidden="true">
+      <u style="left:${share(r.map, quarterMile)}%"></u>
+      <s style="left:${share(r.map, r.map.lip)}%;width:${share(r.map, r.map.gap) * 1.4}%"></s>
+      ${r.bots.map((b, i) => `<i id="bot${i}" style="background:${b.marker}"></i>`).join('')}<i id="me"></i>
+    </div>
+    <div class="ends"><span id="left"></span><span>${icon('Flag')}</span></div>
+    <div class="lanes" role="img" aria-label="Perigos nas quatro faixas">${[0, 1, 2, 3].map((i) => `<i id="lane${i}">${icon('TriangleAlert')}</i>`).join('')}</div>
+    <div id="need"></div>
+    <div id="shout"></div>
+  </div>`
+
+export const dragInstruments = revCounter + thermometer
+
+const words = { good: 'Boa', perfect: 'Perfeita', late: 'Atrasada' }
+export function dragText(r: DragRace, write: (id: string, text: string) => void, countdown: number) {
+  const at = (id: string) => document.getElementById(id)!
+  const { map } = r
+  write('place', String(r.position))
+  write('timer', clock(r.finish ?? r.time))
+  write('left', Math.max(0, Math.ceil(map.length - r.s)) + ' m')
+  write('gear', countdown > 0 ? 'N' : String(r.gear + 1))
+  light('gear', countdown > 0 ? 'N' : String(r.gear + 1))
+  light('speed', String(Math.round(r.speed)))
+  at('me').style.left = share(map, r.s) + '%'
+  r.bots.forEach((b, i) => {
+    const dot = at('bot' + i)
+    dot.style.left = share(map, b.s) + '%'
+    dot.classList.toggle('out', !!b.out)
+  })
+
+  const racing = !r.outcome
+  at('needle').style.transform = `rotate(${byRevs(r.rpm)}deg)`
+  at('mercury').style.transform = `rotate(${byHeat(86 + r.heat * 44)}deg)`
+  at('temp').classList.toggle('hot', r.heat > 0.4)
+  at('heat').style.strokeDashoffset = String(100 - r.heat * 100)
+  at('nitro').style.strokeDashoffset = String(100 - r.fuel)
+  // The gauge never marks the best moment. The call to shift does, in its own colour.
+  const { advice } = r
+  at('shift').className = advice ? advice + (r.overdue > patience ? ' blink' : '') : ''
+  at('hud').dataset.shift = advice ?? ''
+  write('advice', advice ? (countdown > 0 && advice === 'late' ? 'Alivie' : words[advice]) : '')
+
+  const hazards = countdown > 0 || !racing || r.airborne ? [0, 0, 0, 0] : r.hazards()
+  hazards.forEach((level, i) => {
+    const cell = at('lane' + i)
+    cell.classList.toggle('slow', level === 1)
+    cell.classList.toggle('deadly', level === 2)
+    cell.classList.toggle('mine', r.lane === i)
+  })
+
+  const left = map.lip - r.s
+  const need = racing && left > 0 && left < 500 && countdown <= 0
+  const minimum = Math.ceil(jumpSpeed(map))
+  write('need', need ? `Salto em ${Math.ceil(left)} m · mín. ${minimum} km/h` : '')
+  at('need').className = need ? (r.speed >= minimum ? 'ok' : 'low') : ''
+
+  const { cue } = r
+  const fresh = cue && (r.time - cue.time < 0.95 || (cue.tone === 'bad' && !r.over))
+  const hint = countdown > 0 ? 'Acelere e deixe o ícone verde' : ''
+  write('shout', fresh ? cue.text : hint)
+  at('shout').className = fresh ? cue.tone : ''
+}
+
+export type DragResult = { time: number; split: number; peak: number; place: number; date: string }
+export type DragRecords = Record<string, DragResult[]>
+
+// A sketch of the course shown while choosing where to race.
+export function mapCard(map: TrackMap, best?: DragResult) {
+  const w = 460
+  const stops = Array.from({ length: 121 }, (_, i) => spot(map, (i / 120) * map.length))
+  const across = stops.map((p) => p.x)
+  const [low, high] = [Math.min(...across), Math.max(...across)]
+  // Up the road is left to right, and a right-hand bend goes down.
+  const x = (s: number) => 12 + (spot(map, s).z / stops[120].z) * (w - 24)
+  const y = (s: number) => 14 + ((spot(map, s).x - low) / Math.max(1, high - low)) * 40
+  let road = ''
+  for (let s = 0; s <= map.lip; s += 40)
+    road += (s ? 'L' : 'M') + x(s).toFixed(1) + ' ' + y(s).toFixed(1)
+  const land = map.lip + map.gap
+  return `<span class="mapcard"><span class="mapinfo"><strong>${map.name}</strong><small>${map.place}</small></span>
+    <svg viewBox="0 0 ${w} 68" preserveAspectRatio="none" aria-hidden="true">
+      <rect class="lake" x="${x(map.bridge)}" y="0" width="${w - x(map.bridge)}" height="68"/>
+      <path class="road" d="${road}"/><path class="road" d="M${x(land)} ${y(land)}L${x(map.length)} ${y(map.length)}"/>
+      ${map.crossings.map((s) => `<path class="cross" d="M${x(s)} ${y(s) - 13}V${y(s) + 13}"/>`).join('')}
+      <path class="jump" d="M${x(map.lip) - 4} ${y(map.lip) - 6}Q${(x(map.lip) + x(land)) / 2} ${y(map.lip) - 26} ${x(land) + 5} ${y(land) - 6}"/>
+    </svg>
+    <span class="mapfoot"><span>${(map.length / 1000).toFixed(1).replace('.', ',')} km</span><span>Salto a ${Math.round(jumpSpeed(map))} km/h</span><span>${best ? 'Recorde ' + clock(best.time) : 'Sem recorde'}</span></span></span>`
+}
+
+const reasons = {
+  crash: ['Perda total', "O guincho da Valdecyr's Custom está a caminho."],
+  blown: ['Motor fundiu', 'Troque de marcha antes de o ícone piscar.'],
+  water: ['Caiu na represa', 'Faltou velocidade para vencer o vão.'],
+}
+const counted = { early: 'Cedo', good: 'Boas', perfect: 'Perfeitas', late: 'Atrasadas' }
+export function dragResult(r: DragRace) {
+  const won = r.finish !== undefined
+  const [title, why] = won
+    ? [r.position === 1 ? 'Vitória!' : r.position + 'º lugar', '']
+    : reasons[r.out ?? 'crash']
+  const line = (name: string, value: string, mine = false) =>
+    `<span class="${mine ? 'mine' : ''}">${name}<b>${value}</b></span>`
+  const names = { crash: 'PT', blown: 'Motor', water: 'Represa' }
+  const order = r.standings
+    .map((car, i) => {
+      const bot = r.bots.find((b) => b === car)
+      const value = car.finish !== undefined ? clock(car.finish) : names[car.out ?? 'crash']
+      return line(`${i + 1}º ${bot ? bot.name : 'Você'}`, value, !bot)
+    })
+    .join('')
+  return {
+    title,
+    kicker: r.map.name,
+    body: `<div class="result drag-result"><strong>${won ? clock(r.finish!) : Math.floor(r.s) + ' <small>m</small>'}</strong>
+      ${why ? `<p>${why}</p>` : ''}
+      <div>${line('402 m', r.split === undefined ? '–' : clock(r.split))}${line('Máxima', Math.round(r.peak) + ' km/h')}</div>
+      <div class="shifts">${(['early', 'good', 'perfect', 'late'] as const)
+        .map((k) => `<span class="${k}">${counted[k]}<b>${r.shifts[k]}</b></span>`)
+        .join('')}</div>
+      <div class="order">${order}</div></div>`,
+  }
+}
+
+export function dragRecords(records: DragRecords) {
+  return maps
+    .filter((map) => records[map.id]?.length)
+    .map(
+      (map) =>
+        `<h2>Quarto de milha · ${map.name}</h2><div class="board">${records[map.id]
+          .slice(0, 3)
+          .map(
+            (r, i) =>
+              `<div><b>0${i + 1}</b><small>${r.date}</small><span>${r.peak} km/h</span><strong>${clock(r.time)}</strong></div>`,
+          )
+          .join('')}</div>`,
+    )
+    .join('')
+}

@@ -1,0 +1,239 @@
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+import assert from 'node:assert/strict'
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
+await server.listen()
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const errors = []
+
+async function open({ reduced = true, ...options }) {
+  const page = await browser.newPage({ reducedMotion: 'reduce', ...options })
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.route('**/music/', (route) => route.fulfill({ json: [] }))
+  await page.addInitScript((reduced) => {
+    // The lightest settings keep software rendering close to real time.
+    const settings = { car: 'golf', quality: 0, reduced, mute: false, fx: 40 }
+    localStorage.setItem('calix.settings', JSON.stringify(settings))
+  }, reduced)
+  await page.goto(server.resolvedUrls.local[0])
+  await page.locator('.home [data-action=songs]').waitFor()
+  // Expose the live race, without changing how it runs.
+  await page.evaluate(async () => {
+    const { DragRace } = await import('/src/drag.ts')
+    for (const name of ['step', 'rev']) {
+      const run = DragRace.prototype[name]
+      DragRace.prototype[name] = function (...args) {
+        window.race = this
+        return run.apply(this, args)
+      }
+    }
+    const { TowTruck } = await import('/src/tow.ts')
+    const { stage } = TowTruck.prototype
+    TowTruck.prototype.stage = function (scene, time, car) {
+      window.tow = { time, sunk: scene.sunk }
+      return stage.call(this, scene, time, car)
+    }
+  })
+  return page
+}
+const screen = (page, name) => page.waitForFunction((n) => document.body.dataset.screen === n, name)
+const pressed = (page, mode) => page.locator(`[data-action=${mode}]`).getAttribute('aria-pressed')
+const launched = (page) => page.waitForFunction(() => window.race?.launched, null, { timeout: 60000 })
+// An open road, so each check depends only on the control under test.
+const clear = (page) =>
+  page.evaluate(() => {
+    const { race } = window
+    race.obstacles.length = race.near.length = 0
+    race.bots.forEach((b) => (b.s = -400))
+  })
+
+async function desktop() {
+  const page = await open({ viewport: { width: 960, height: 540 } })
+  const sounds = new Set()
+  page.on('request', (r) => {
+    const { pathname } = new URL(r.url())
+    if (pathname.startsWith('/audio/')) sounds.add(pathname.slice(7))
+  })
+  await page.locator('.home [data-action=songs]').click()
+  assert.equal(await pressed(page, 'endless'), 'true')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await pressed(page, 'street'), 'true')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await pressed(page, 'drag'), 'true')
+  // The last mode stays selected instead of wrapping around.
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await pressed(page, 'drag'), 'true')
+  assert.match(await page.locator('[data-action=map0]').innerText(), /Rodovia Dom Pedro/i)
+  // On the song row the same arrows change the track.
+  const song = page.locator('.choice[data-action=song] b')
+  const before = await song.innerText()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  assert.notEqual(await song.innerText(), before)
+  assert.equal(sounds.has('blown.wav'), false)
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await screen(page, 'race')
+
+  await page.keyboard.down('ArrowUp')
+  await page.waitForFunction(() => window.race?.rpm > 3000, null, { timeout: 60000 })
+  assert.equal(await page.locator('#gear').innerText(), 'N')
+  await launched(page)
+  assert.ok(sounds.has('blown.wav') && sounds.has('shift.wav'))
+  // The key held through the countdown must not shift by itself.
+  assert.equal(await page.evaluate(() => window.race.gear), 0)
+  await page.keyboard.up('ArrowUp')
+  await clear(page)
+
+  const gear = () => page.evaluate(() => window.race.gear)
+  const engaged = () => page.waitForFunction(() => window.race.cut === 0)
+  await page.keyboard.down('KeyE')
+  await page.waitForFunction(() => window.race.gear === 1)
+  // Key repeat must not run through the gears.
+  await page.keyboard.down('KeyE')
+  await engaged()
+  assert.equal(await gear(), 1)
+  await page.keyboard.up('KeyE')
+  await page.keyboard.press('KeyQ')
+  assert.equal(await gear(), 0)
+  for (const [key, expected] of [
+    ['Digit3', 2],
+    ['Numpad2', 1],
+    ['Digit1', 0],
+  ]) {
+    await engaged()
+    await page.keyboard.press(key)
+    assert.equal(await gear(), expected)
+  }
+
+  // The throttle is manual, and S brakes.
+  await page.waitForFunction(() => window.race.speed < 1, null, { timeout: 60000 })
+  await page.keyboard.down('KeyW')
+  await page.waitForFunction(() => window.race.speed > 45, null, { timeout: 60000 })
+  await page.keyboard.up('KeyW')
+  await page.keyboard.down('KeyS')
+  await page.waitForFunction(() => window.race.braking && window.race.speed < 20)
+  await page.keyboard.up('KeyS')
+  await page.keyboard.press('KeyA')
+  assert.equal(await page.evaluate(() => window.race.lane), 1)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(() => window.race.lane), 3)
+
+  await page.keyboard.press('Escape')
+  await screen(page, 'pause')
+  const time = await page.evaluate(() => window.race.time)
+  await page.waitForTimeout(250)
+  assert.equal(await page.evaluate(() => window.race.time), time)
+  await page.keyboard.press('Escape')
+  await screen(page, 'race')
+  await page.waitForFunction((t) => window.race.time > t, time)
+
+  // Never shifting melts the engine. The call goes blue, green, red and then blinks.
+  await page.evaluate(() => {
+    const icon = document.getElementById('shift')
+    window.calls = []
+    new MutationObserver(() => {
+      if (icon.className && window.calls.at(-1) !== icon.className) window.calls.push(icon.className)
+    }).observe(icon, { attributeFilter: ['class'] })
+  })
+  // Third gear holds each colour long enough for slow software rendering.
+  await page.evaluate(() => Object.assign(window.race, { gear: 2, speed: 120, heat: 0 }))
+  await page.keyboard.down('KeyW')
+  await page.waitForFunction(() => window.race.out === 'blown', null, { timeout: 60000 })
+  assert.equal(await page.locator('#shout').innerText(), 'MOTOR FUNDIU')
+  assert.deepEqual(await page.evaluate(() => window.calls), ['good', 'perfect', 'late', 'late blink'])
+  await page.keyboard.up('KeyW')
+  await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
+  assert.match(await page.locator('.panel h1').innerText(), /Motor fundiu/i)
+  // The tow truck shares the results screen. Reduced motion shows the car already loaded.
+  await page.waitForFunction(() => window.tow?.time === 9 && document.body.matches('.towing'))
+  assert.equal(await page.evaluate(() => localStorage.getItem('calix.drag')), null)
+
+  // Restart, then take the bridge fast enough to finish.
+  const old = await page.evaluateHandle(() => window.race)
+  await page.locator('[data-action=retry]').click()
+  await page.waitForFunction((r) => window.race !== r && window.race.launched, old, { timeout: 60000 })
+  assert.equal(await gear(), 0)
+  assert.equal(await page.locator('body.towing').count(), 0)
+  await clear(page)
+  await page.keyboard.down('KeyW')
+  await page.evaluate(() => Object.assign(window.race, { s: 2050, speed: 280, gear: 5, split: 12 }))
+  await page.waitForFunction(() => document.getElementById('need').textContent.includes('220 km/h'))
+  assert.equal(await page.locator('#need').getAttribute('class'), 'ok')
+  await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
+  await page.keyboard.up('KeyW')
+  assert.match(await page.locator('.panel h1').innerText(), /Vitória!/i)
+  assert.equal(await page.locator('body.towing').count(), 0)
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('calix.drag')))
+  assert.equal(saved['dom-pedro'].length, 1)
+  assert.equal(await page.evaluate(() => localStorage.getItem('calix.records')), null)
+  await page.locator('[data-action=home]').click()
+  await page.locator('.home [data-action=records]').click()
+  assert.match(await page.locator('.panel').innerText(), /Rodovia Dom Pedro/i)
+
+  // Records of the endless race still open the endless mode, which must run as before.
+  await page.locator('.panel [data-action=songs]').click()
+  assert.equal(await pressed(page, 'endless'), 'true')
+  await page.locator('[data-action=start0]').click()
+  await page.waitForFunction(() => parseInt(document.getElementById('dist')?.textContent) > 5, null, {
+    timeout: 60000,
+  })
+  assert.equal(await page.locator('#tach').count(), 0)
+  await page.close()
+}
+
+async function mobile() {
+  const page = await open({
+    reduced: false,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await page.locator('.home [data-action=songs]').tap()
+  await page.locator('[data-action=drag]').tap()
+  const card = await page.locator('.mapcard').boundingBox()
+  assert.ok(card.x >= 0 && card.x + card.width <= 390)
+  await page.locator('[data-action=map0]').tap()
+  await launched(page)
+  await clear(page)
+  await page.locator('[data-key=KeyE]').tap()
+  assert.equal(await page.evaluate(() => window.race.gear), 1)
+  await page.locator('[data-key=ArrowLeft]').tap()
+  assert.equal(await page.evaluate(() => window.race.lane), 1)
+  const dial = await page.locator('#tach').boundingBox()
+  const cluster = await page.locator('.cluster').boundingBox()
+  assert.ok(cluster.y + cluster.height < (await page.locator('.course').boundingBox()).y)
+  for (const key of await page.locator('.touch button').all()) {
+    const button = await key.boundingBox()
+    assert.ok(button.y > dial.y + dial.height && button.x >= 0 && button.x + button.width <= 390)
+  }
+  // Too slow for the gap.
+  await page.evaluate(() => Object.assign(window.race, { s: 2200, speed: 120, gear: 2 }))
+  await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
+  assert.match(await page.locator('.panel h1').innerText(), /Caiu na represa/i)
+  // The recovery keeps playing behind the results, and leaving the screen ends it.
+  await page.waitForFunction(() => window.tow?.sunk && window.tow.time > 1, null, { timeout: 60000 })
+  const menu = await page.locator('[data-action=home]').boundingBox()
+  assert.ok(menu.y + menu.height <= 844)
+  await page.locator('[data-action=home]').tap()
+  await screen(page, 'home')
+  assert.equal(await page.locator('body.towing').count(), 0)
+  await page.close()
+}
+
+try {
+  await Promise.all([desktop(), mobile()])
+  assert.deepEqual(errors, [])
+  console.log(
+    'Quarter mile: map, launch, shifting, lanes, pause, blown engine, tow truck, jump, records and touch OK',
+  )
+} finally {
+  await browser.close()
+  await server.close()
+}

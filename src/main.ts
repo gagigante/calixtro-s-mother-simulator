@@ -1,10 +1,23 @@
 import './style.css'
 import './workshop.css'
+import './drag.css'
 import { logo, icon, illustration, type Icon } from './art'
 import { Race, challenges, district, districts, clamp, type Controls } from './simulation'
 import { rivals, StreetRace } from './street'
 import { checkpoints } from './course'
 import { clock, streetHud, streetText } from './street-hud'
+import { DragRace, type Tap } from './drag'
+import {
+  dragHud,
+  dragInstruments,
+  dragRecords,
+  dragResult,
+  dragText,
+  mapCard,
+  type DragRecords,
+} from './drag-hud'
+import { DragWorld } from './drag-world'
+import { maps } from './maps'
 import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed } from './audio'
 import { Display } from './display'
 import { MenuScene } from './menu'
@@ -80,6 +93,7 @@ let records = load<Result[]>('records', [])
 if (!Array.isArray(records)) records = []
 else if (records.length > 5) records = topFive(records.filter((r) => Number.isFinite(r?.score)))
 let recordsDirty = false
+const dragTimes = load<DragRecords>('drag', {})
 const audio = new AudioDeck()
 function save() {
   try {
@@ -101,6 +115,7 @@ let menu: MenuScene | undefined
 const players = new Players()
 let workshop: Workshop | undefined
 let world: World | undefined
+let strip: DragWorld | undefined
 function getDisplay() {
   if (!sharedDisplay) {
     sharedDisplay = new Display()
@@ -120,7 +135,9 @@ try {
 let view: Screen = 'home',
   prev: Screen = 'home',
   helpFrom: Screen = 'options'
-let streetMode = false
+let mode: Race['mode'] = 'endless'
+const modes: Race['mode'][] = ['endless', 'street', 'drag']
+let course = maps[0]
 let race = new Race(),
   selected = 0
 let countdown = 0,
@@ -168,24 +185,53 @@ function choice(cmd: string, label: string, value: string) {
   return `<div class="row choice" data-action="${cmd}" tabindex="0" role="group"><span>${label}</span><div>${button(cmd + '-', 'Anterior', 'ChevronLeft')}<b>${value}</b>${button(cmd + '+', 'Próximo', 'ChevronRight')}</div></div>`
 }
 function modeHint() {
-  return streetMode
+  if (mode === 'drag') return course.about
+  return mode === 'street'
     ? `${rivals.length} rivais · ${checkpoints.length} checkpoints. Use WASD ou os botões na tela.`
     : 'Desvie do trânsito. Uma batida e já era.'
 }
+function note() {
+  const song = mode === 'drag' ? options.song : selected
+  return (
+    (mode === 'drag' ? 'Selecione o mapa para largar.' : 'Selecione uma faixa para largar.') +
+    (audio.has(song) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
+  )
+}
+let dragHelp = false
 function help() {
-  return `<div class="guide">
- <p>Na infinita, desvie do trânsito. Uma batida e já era.<br>Na rua, passe pelos 7 checkpoints em ordem. Batidas custam tempo, mas você continua na prova.</p>
- ${[
-   ['W / S', 'Acelerar / Frear'],
-   ['A / D', 'Esquerda / Direita'],
-   ['Espaço + direção', 'Drift'],
-   ['Shift', 'Nitro'],
-   ['C / M', 'Câmera / Música'],
-   ['Esc', 'Pausar'],
- ]
-   .map(([k, t]) => '<div><kbd>' + k + '</kbd>' + t + '</div>')
-   .join('')}
- <p>Use WASD ou as setas. Na rua, segure W para acelerar e S para dar ré após parar. Alivie o gás para fechar a curva. No drift, acelere para abrir a traseira ou vire para o outro lado para alinhar. Use nitro junto com o acelerador. Na infinita, o carro acelera sozinho.</p></div>`
+  const keys = dragHelp
+    ? [
+        ['W / S', 'Acelerar / Frear'],
+        ['A / D', 'Trocar de faixa'],
+        ['E / Q', 'Marcha + / Marcha −'],
+        ['1 a 6', 'Marcha direta'],
+        ['Shift', 'Nitro'],
+        ['Esc', 'Pausar'],
+      ]
+    : [
+        ['W / S', 'Acelerar / Frear'],
+        ['A / D', 'Esquerda / Direita'],
+        ['Espaço + direção', 'Drift'],
+        ['Shift', 'Nitro'],
+        ['C / M', 'Câmera / Música'],
+        ['Esc', 'Pausar'],
+      ]
+  const [intro, tips] = dragHelp
+    ? [
+        'O ícone na tela diz a hora da troca: azul é boa, verde é perfeita e vermelho é atrasada. Se piscar, o motor vai fundir.<br>Trânsito é PT. Buraco e cone tiram velocidade.',
+        'O carro faz as curvas sozinho. Você acelera, troca de marcha e escolhe a faixa. Passe por baixo do meio da carreta para ganhar nitro. Depois de um buraco, reduza para recuperar o giro. Chegue à ponte acima de 220 km/h ou caia na represa.',
+      ]
+    : [
+        'Na infinita, desvie do trânsito. Uma batida e já era.<br>Na rua, passe pelos 7 checkpoints em ordem. Batidas custam tempo, mas você continua na prova.',
+        'Use WASD ou as setas. Na rua, segure W para acelerar e S para dar ré após parar. Alivie o gás para fechar a curva. No drift, acelere para abrir a traseira ou vire para o outro lado para alinhar. Use nitro junto com o acelerador. Na infinita, o carro acelera sozinho.',
+      ]
+  return `<div class="modes">
+ <button data-action="guide-run" aria-pressed="${!dragHelp}">Infinita e rua</button>
+ <button data-action="guide-drag" aria-pressed="${dragHelp}">Quarto de milha</button></div>
+ <div class="guide">
+ <p>${intro}</p>
+ <section class="keys">${keys.map(([k, t]) => '<div><kbd>' + k + '</kbd>' + t + '</div>').join('')}</section>
+ <p>${tips}</p></div>`
 }
 function screen() {
   switch (view) {
@@ -200,17 +246,25 @@ function screen() {
       </section><footer>${hints(true)}${radio()}</footer>`
     case 'songs':
       return panel(
-        'Modo e música',
+        mode === 'drag' ? 'Modo e mapa' : 'Modo e música',
         `<div class="modes">
-          <button data-action="endless" aria-pressed="${!streetMode}">Infinita</button>
-          <button data-action="street" aria-pressed="${streetMode}">Corrida de rua</button>
+          <button data-action="endless" aria-pressed="${mode === 'endless'}">Infinita</button>
+          <button data-action="street" aria-pressed="${mode === 'street'}">Corrida de rua</button>
+          <button data-action="drag" aria-pressed="${mode === 'drag'}">Quarto de milha</button>
         </div><p class="rules">${modeHint()}</p>` +
-          songs
-            .slice(0, raceSongCount)
-            .map((s, i) => row('start' + i, s, 'Disc3'))
-            .join(''),
+          (mode === 'drag'
+            ? maps
+                .map(
+                  (m, i) =>
+                    `<button class="row map" data-action="map${i}">${mapCard(m, dragTimes[m.id]?.[0])}</button>`,
+                )
+                .join('') + choice('song', 'Música', songs[options.song])
+            : songs
+                .slice(0, raceSongCount)
+                .map((s, i) => row('start' + i, s, 'Disc3'))
+                .join('')),
         'Escolha a corrida',
-        `<div class="note">${icon('Flag')}<span>Selecione uma faixa para largar.${audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.'}</span></div><button class="link" data-action="help">${icon('Gamepad2')} Como jogar</button>`,
+        `<div class="note">${icon('Flag')}<span>${note()}</span></div><button class="link" data-action="help">${icon('Gamepad2')} Como jogar</button>`,
       )
     case 'garage':
       return `<section class="workshop">
@@ -255,11 +309,15 @@ function screen() {
     case 'records':
       return panel(
         'Recordes',
-        records.length
-          ? `<div class="board">${records.map((r, i) => '<div><b>0' + (i + 1) + '</b><small>' + r.date + '</small><span>' + distance(r.distance) + '</span><strong>' + num(r.score) + ' pts</strong></div>').join('')}</div>`
-          : '<div class="empty">' +
-              icon('Trophy') +
-              '<p>Nenhuma corrida registrada.<br>Marque seus primeiros pontos na pista.</p></div>',
+        dragRecords(dragTimes) +
+          (records.length
+            ? (Object.keys(dragTimes).length ? '<h2>Infinita</h2>' : '') +
+              `<div class="board">${records.map((r, i) => '<div><b>0' + (i + 1) + '</b><small>' + r.date + '</small><span>' + distance(r.distance) + '</span><strong>' + num(r.score) + ' pts</strong></div>').join('')}</div>`
+            : Object.keys(dragTimes).length
+              ? ''
+              : '<div class="empty">' +
+                icon('Trophy') +
+                '<p>Nenhuma corrida registrada.<br>Marque seus primeiros pontos na pista.</p></div>'),
         'Melhores corridas',
         row('songs', 'Iniciar corrida', 'Flag'),
       )
@@ -273,9 +331,22 @@ function screen() {
           row('home', 'Menu principal', 'House'),
         race instanceof StreetRace
           ? 'Corrida de rua · ' + race.position + 'º · ' + clock(race.time)
-          : districts[district(race.s)] + ' • ' + distance(race.s),
+          : race instanceof DragRace
+            ? race.map.name + ' · ' + race.position + 'º · ' + clock(race.time)
+            : districts[district(race.s)] + ' • ' + distance(race.s),
       )
     case 'over':
+      if (race instanceof DragRace) {
+        const { title, body, kicker } = dragResult(race)
+        return panel(
+          title,
+          body +
+            row('retry', 'Correr de novo', 'RotateCcw') +
+            row('songs', 'Trocar modo ou mapa', 'Flag') +
+            row('home', 'Menu principal', 'House'),
+          newBest ? 'Novo recorde!' : kicker,
+        )
+      }
       if (race instanceof StreetRace)
         return panel(
           race.position === 1 ? 'Vitória!' : race.position + 'º lugar',
@@ -309,9 +380,7 @@ function highlight(n: number) {
   selected = (n + els.length) % els.length
   els.forEach((el, i) => el.classList.toggle('active', i === selected))
   if (view === 'songs') {
-    document.querySelector('.note span')!.innerHTML =
-      'Selecione uma faixa para largar.' +
-      (audio.has(selected) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
+    document.querySelector('.note span')!.innerHTML = note()
   }
 }
 // Follow the camera clock, including any wait for the browser to allow sound.
@@ -376,6 +445,8 @@ function renderMenu(dt = 0) {
 }
 function render() {
   document.body.dataset.screen = view
+  document.body.dataset.mode = race.mode
+  document.body.classList.toggle('towing', towing())
   if (view === 'garage') {
     // Keep the focused arrow and the live region in place across car changes.
     if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
@@ -392,15 +463,18 @@ function render() {
 }
 function go(next: Screen, n = 0) {
   if (next === 'home' || next === 'songs') prev = 'home'
-  if (next === 'songs' && view === 'records') streetMode = false
-  if (next === 'help') helpFrom = view
+  if (next === 'songs' && view === 'records') mode = 'endless'
+  if (next === 'help') {
+    helpFrom = view
+    dragHelp = mode === 'drag'
+  }
   if (next === 'options' && (view === 'home' || view === 'pause')) prev = view
   if (view === 'garage') {
     workshop!.reset()
     document.body.classList.remove('loading-car', 'switching')
   }
   view = next
-  selected = next === 'songs' ? options.song : n
+  selected = next === 'songs' && mode !== 'drag' ? options.song : n
   keys.clear()
   touches.clear()
   if (next === 'home' || next === 'songs' || next === 'garage') {
@@ -460,6 +534,7 @@ function change(cmd: string, delta: number, repeat = false) {
     // Keep the focused control and the current 3D frame when only the label changes.
     const selector = view === 'home' ? '.radio strong' : `.choice[data-action="${cmd}"] b`
     ui.querySelector(selector)!.textContent = cmd === 'song' ? songs[options.song] : options[cmd] + '%'
+    if (view === 'songs') highlight(selected)
   } else render()
 }
 function addFile(i: number) {
@@ -489,6 +564,7 @@ function loadScene(scene: 'garage' | 'race') {
   try {
     const display = getDisplay()
     if (scene === 'garage') workshop ??= new Workshop(display)
+    else if (mode === 'drag') strip ??= new DragWorld(display, players)
     else world ??= new World(display, players)
     return true
   } catch (e) {
@@ -502,13 +578,16 @@ function act(cmd: string) {
   audio.unlock()
   if (cmd !== 'mute') audio.play('click', 0.6)
   if (cmd.startsWith('file') && cmd !== 'files') return addFile(+cmd.slice(-1))
-  if (cmd.startsWith('start') || cmd === 'retry') {
+  const chosen = cmd.startsWith('map') ? maps[+cmd.slice(3)] : undefined
+  if (cmd.startsWith('start') || chosen || cmd === 'retry') {
     if (!loadScene('race')) return
-    if (cmd !== 'retry') options.song = +cmd.slice(-1)
+    if (chosen) course = chosen
+    else if (cmd !== 'retry') options.song = +cmd.slice(-1)
     save()
-    race = streetMode ? new StreetRace() : new Race()
+    race = mode === 'drag' ? new DragRace(course) : mode === 'street' ? new StreetRace() : new Race()
     race.model = options.car
-    world!.reset()
+    if (mode === 'drag') audio.prepareDrag()
+    else world!.reset()
     countdown = 3
     lag = 0
     trackTime = 5
@@ -520,7 +599,14 @@ function act(cmd: string) {
   switch (cmd) {
     case 'street':
     case 'endless':
-      streetMode = cmd === 'street'
+    case 'drag':
+      if ((mode === 'drag') !== (cmd === 'drag')) selected = cmd === 'drag' ? 0 : options.song
+      mode = cmd
+      render()
+      break
+    case 'guide-run':
+    case 'guide-drag':
+      dragHelp = cmd === 'guide-drag'
       render()
       break
     case 'mute':
@@ -564,20 +650,31 @@ function act(cmd: string) {
 function hud() {
   const touch = (key: string, img: Icon, label: string) =>
     `<button data-key="${key}" aria-label="${label || (key === 'ArrowLeft' ? 'Virar à esquerda' : 'Virar à direita')}">${icon(img)}${label}</button>`
+  const drag = race instanceof DragRace
   return `<div id="hud">
  ${
-   race instanceof StreetRace
-     ? streetHud
-     : `<div class="metric"><small>Pontos <span id="combo"></span></small><strong id="score"></strong><div id="dist"></div></div>
+   race instanceof DragRace
+     ? dragHud(race)
+     : race instanceof StreetRace
+       ? streetHud
+       : `<div class="metric"><small>Pontos <span id="combo"></span></small><strong id="score"></strong><div id="dist"></div></div>
  <div class="route"><div id="zone"></div><div id="mission"></div><div class="bar"><i id="progress"></i></div></div>`
  }
  <div class="pause">${button('pause', 'Pausar', 'Pause')}</div>
  <div id="count"></div>
- <div class="instruments"><div class="speed"><strong id="speed"></strong><small>km/h</small></div>
- <div class="fuel"><small>${icon('Flame')} Nitro</small><div><i id="fuel"></i></div></div></div>
+ <div class="instruments">${
+   drag
+     ? dragInstruments
+     : `<div class="speed"><strong id="speed"></strong><small>km/h</small></div>
+ <div class="fuel"><small>${icon('Flame')} Nitro</small><div><i id="fuel"></i></div></div>`
+ }</div>
  <div id="track"></div>
- ${race instanceof StreetRace ? `<div class="controls"><span>W</span> Acelerar <span>A D</span> Virar <span>S</span> Frear / Ré <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>` : `<div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>`}
- <div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', race instanceof StreetRace ? 'Freio/Ré' : 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>
+ ${drag ? `<div class="controls"><span>W S</span> Acelerar / Frear <span>A D</span> Faixa <span>E Q</span> Marcha + / − <span>1 a 6</span> Marcha direta <span>Shift</span> Nitro</div>` : race instanceof StreetRace ? `<div class="controls"><span>W</span> Acelerar <span>A D</span> Virar <span>S</span> Frear / Ré <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>` : `<div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>`}
+ ${
+   drag
+     ? `<div class="touch drag"><div>${touch('KeyQ', 'ArrowDown', 'Reduzir')}${touch('KeyE', 'ArrowUp', 'Subir')}${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowUp', 'Gauge', 'Gás')}</div></div>`
+     : `<div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', race instanceof StreetRace ? 'Freio/Ré' : 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>`
+ }
  </div>`
 }
 function hudText(id: string, text: string, symbol?: Icon) {
@@ -589,7 +686,8 @@ function hudText(id: string, text: string, symbol?: Icon) {
 function showHud() {
   const r = race
   hudText('speed', (r.speed < 0 ? 'R ' : '') + Math.round(Math.abs(r.speed)))
-  if (r instanceof StreetRace) streetText(r, hudText)
+  if (r instanceof DragRace) dragText(r, hudText, countdown)
+  else if (r instanceof StreetRace) streetText(r, hudText)
   else {
     hudText('dist', distance(r.s))
     hudText('score', num(r.score))
@@ -604,12 +702,36 @@ function showHud() {
     )
     $('progress').style.transform = 'scaleX(' + Math.min(r.challengeProgress / challenge.target, 1) + ')'
   }
-  $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
+  if (!(r instanceof DragRace)) $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
   hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : '')
   hudText('track', trackTime > 0 && audio.has(options.song) ? songs[options.song] : '', 'Music2')
   $('hud').classList.toggle('boost', r.boosting && !options.reduced)
 }
 function finish() {
+  if (race instanceof DragRace) {
+    race.settle()
+    newBest = false
+    if (race.finish !== undefined) {
+      const list = Array.isArray(dragTimes[race.map.id]) ? dragTimes[race.map.id] : []
+      newBest = !list.length || race.finish < list[0].time
+      list.push({
+        time: race.finish,
+        split: race.split ?? 0,
+        peak: Math.round(race.peak),
+        place: race.position,
+        date: new Date().toLocaleDateString('pt-BR'),
+      })
+      dragTimes[race.map.id] = list.sort((a, b) => a.time - b.time).slice(0, 5)
+      try {
+        localStorage.setItem('calix.drag', JSON.stringify(dragTimes))
+      } catch {
+        notify('Armazenamento local indisponível')
+      }
+    }
+    audio.stop(true)
+    go('over')
+    return
+  }
   if (race instanceof StreetRace) {
     audio.stop(true)
     go('over')
@@ -643,6 +765,26 @@ function read(): Controls {
     nitro: has('ShiftLeft', 'ShiftRight'),
   }
 }
+// Lanes and gears act once per press. The pedals are read while they are held.
+const taps: Record<string, Tap> = {
+  KeyE: 'up',
+  KeyQ: 'down',
+  KeyA: 'left',
+  ArrowLeft: 'left',
+  KeyD: 'right',
+  ArrowRight: 'right',
+}
+for (let gear = 1; gear <= 6; gear++) taps['Digit' + gear] = taps['Numpad' + gear] = gear
+function tap(code: string) {
+  if (race instanceof DragRace && countdown <= 0 && code in taps) race.tap(taps[code])
+}
+// A lost quarter mile ends with the car being collected.
+const towing = () => view === 'over' && race instanceof DragRace && !!race.out
+function draw(dt: number) {
+  if (towing()) return strip!.rescue(race as DragRace, options, dt)
+  if (race instanceof DragRace) strip!.render(race, options, dt)
+  else world?.render(race, options, dt)
+}
 let running = false
 // A screen change can happen inside a frame. Start only one loop and exclude time spent idle.
 function startLoop() {
@@ -671,7 +813,14 @@ function loop(now: number) {
       : view === 'race'
         ? prepareCar(options.car)
         : 'ready'
-  const grid = view === 'race' && race instanceof StreetRace ? world!.prepareStreet(race) : 'ready'
+  const grid =
+    view !== 'race'
+      ? 'ready'
+      : race instanceof StreetRace
+        ? world!.prepareStreet(race)
+        : race instanceof DragRace
+          ? strip!.prepare(race)
+          : 'ready'
   if (grid === 'error') {
     document.body.classList.remove('loading-car')
     go('songs')
@@ -709,9 +858,13 @@ function loop(now: number) {
   if (view === 'race') {
     const hits = race instanceof StreetRace ? race.hits : 0
     trackTime -= dt
-    if (countdown > 0) countdown -= dt
-    else {
-      lag += dt
+    if (countdown > 0) {
+      countdown -= dt
+      if (race instanceof DragRace) race.rev(read().gas, dt)
+    } else {
+      // Stretch the jump over the bridge, unless motion is reduced.
+      const slow = race instanceof DragRace && race.airborne && !race.out && !options.reduced
+      lag += slow ? dt * 0.45 : dt
       const input = read()
       while (lag >= 1 / 120) {
         race.step(input, 1 / 120)
@@ -719,18 +872,27 @@ function loop(now: number) {
       }
     }
     if (race instanceof StreetRace && race.hits > hits) audio.impact(race)
+    if (race instanceof DragRace) audio.drag(race)
     audio.update(race)
     showHud()
-    world!.render(race, options, dt)
-    if (race.crash || (race instanceof StreetRace && race.finished)) finish()
+    draw(dt)
+    if (
+      race.crash ||
+      (race instanceof StreetRace && race.finished) ||
+      (race instanceof DragRace && race.over)
+    )
+      finish()
   } else if (view === 'garage') {
     const target = status === 'ready' ? players.get(options.car) : undefined
     document.body.classList.toggle('switching', workshop!.render(target, options, dt))
     // Workshop preparation can need another frame, but the network wakes us itself.
     running = status === 'loading' || document.body.classList.contains('switching')
   } else if (view === 'crash') {
-    world!.render(race, options, dt)
+    draw(dt)
     if ((crashTime -= dt) <= 0) go('over')
+  } else if (towing()) {
+    draw(dt)
+    running = !options.reduced
   } else running = renderMenu(dt)
   if (running) requestAnimationFrame(loop)
 }
@@ -755,6 +917,7 @@ document.addEventListener('pointerdown', (e) => {
     key.setPointerCapture(e.pointerId)
     touches.set(e.pointerId, key.dataset.key!)
     key.classList.add('held')
+    tap(key.dataset.key!)
   }
 })
 function release(e: PointerEvent) {
@@ -783,6 +946,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (view === 'race') {
     keys.add(k)
+    if (!e.repeat) tap(k)
     if (!e.repeat && k === 'KeyM') change('song', 1)
     if (!e.repeat && k === 'KeyC') change('camera', 1)
     if (!e.repeat && k === 'KeyP') go('pause')
@@ -797,8 +961,10 @@ document.addEventListener('keydown', (e) => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     const delta = k === 'ArrowLeft' ? -1 : 1
     if (view === 'home') change('song', delta)
-    else if (view === 'songs' && !e.repeat) act(delta === 1 ? 'street' : 'endless')
-    else if (view === 'garage') change('car', delta, e.repeat)
+    else if (view === 'songs' && !current?.classList.contains('choice')) {
+      const next = modes[clamp(modes.indexOf(mode) + delta, 0, modes.length - 1)]
+      if (!e.repeat && next !== mode) act(next)
+    } else if (view === 'garage') change('car', delta, e.repeat)
     else if (current?.classList.contains('choice')) change(current.dataset.action!, delta)
   }
   if (!e.repeat && (k === 'Enter' || k === 'Space')) {
@@ -813,7 +979,7 @@ document.addEventListener('keyup', (e) => {
 })
 document.addEventListener('fullscreenchange', utility)
 window.addEventListener('resize', () => {
-  if (view === 'pause' || view === 'over') world?.render(race, options, 0)
+  if (view === 'pause' || view === 'over') draw(0)
   else if (view === 'garage') startLoop()
   else renderMenu()
 })

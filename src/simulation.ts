@@ -87,9 +87,9 @@ export class Race {
   private next = 70
   private gap = 1
   private random: () => number
-  readonly mode: 'endless' | 'street'
+  readonly mode: 'endless' | 'street' | 'drag'
   throttle = false
-  constructor(random = Math.random, mode: 'endless' | 'street' = 'endless') {
+  constructor(random = Math.random, mode: 'endless' | 'street' | 'drag' = 'endless') {
     this.random = random
     this.mode = mode
     if (mode === 'endless') this.populate()

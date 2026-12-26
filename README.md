@@ -1,6 +1,6 @@
 # Calixtrão’s Mother Simulator — DUB edition REMIX
 
-Jogo de corrida em terceira pessoa para navegador, inspirado no jogo original de Windows Forms. Em **Infinita**, o carro acelera sozinho e você desvia do trânsito para marcar pontos. Em **Corrida de rua**, controle os pedais e o volante para disputar a chegada com nove rivais.
+Jogo de corrida em terceira pessoa para navegador, inspirado no jogo original de Windows Forms. Em **Infinita**, o carro acelera sozinho e você desvia do trânsito para marcar pontos. Em **Corrida de rua**, controle os pedais e o volante para disputar a chegada com nove rivais. Em **Quarto de milha**, troque de marcha no tempo certo e salte a ponte da represa contra três rivais.
 
 ## Executar
 
@@ -50,6 +50,28 @@ Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando d
 
 Veja a [análise da direção e das colisões, com referências e medições](docs/dirigibilidade-e-colisoes.md) e o [histórico do percurso e das regras da prova](docs/corrida-de-rua.md).
 
+## Quarto de milha
+
+Abra **Iniciar corrida → Quarto de milha**, escolha o mapa e largue. A música se ajusta na mesma tela. O carro faz as curvas sozinho. Você controla o acelerador, o freio, as marchas e a faixa.
+
+- **Largada.** Segure W ou ↑ na contagem, solte e segure para manter o ícone verde até o sinal. Depois, mantenha o acelerador para arrancar. Giro de menos afoga o motor, giro demais faz os pneus patinarem.
+- **Marchas.** São seis, com corte em 7.000 rpm. E sobe, Q reduz e as teclas de 1 a 6 engatam a marcha direto. O conta-giros não marca o ponto ideal: um ícone ao lado do visor da marcha avisa. Azul é troca boa e anuncia o verde. Verde é troca perfeita: quase não corta o motor, rende nitro e dá 5 km/h na hora. Vermelho, acima de 6.800 rpm, é atrasada. As duas faixas apertam a cada marcha: o verde tem 450 rpm na 1ª e 150 rpm na 5ª. Sem ícone ainda é cedo, e trocar ali ou pular uma marcha deixa o carro sem força. Depois de um buraco, reduza para recuperar o giro. O jogo recusa a redução que passaria do corte.
+- **Motor.** Com o ícone vermelho e o pé no acelerador, a temperatura sobe no mostrador da direita. Depois de 2 s o ícone pisca, e com 3 s o motor funde, ou com 2,5 s no nitro. A fumaça clara no capô avisa. A sexta marcha não esquenta.
+- **Faixas.** Cada toque em A/D ou ←/→ muda uma faixa. Quanto mais rápido o carro, mais demorada a mudança. O painel no alto mostra as quatro: amarelo tira velocidade, vermelho acaba com a corrida. Encostar em um rival não dá PT, mas ele pode fechar a passagem. O destroço de um rival sai da frente com a batida e custa velocidade, como um buraco.
+- **Obstáculos.** O sorteio muda a cada corrida e sempre deixa uma saída. O trânsito anda a 90 km/h e bater nele é PT. Alguns carros dão seta e mudam de faixa. Perto da ponte interditada, todos encostam. Buraco tira 20% da velocidade e cones tiram 12%. A carreta atravessa a pista: passe por baixo do meio, entre as placas listradas, para ganhar nitro. O cavalo e os eixos dão PT.
+- **Ponte.** No fim, o vão de 66 m exige 220 km/h na rampa. O aviso dos últimos 500 m fica verde quando a velocidade basta. Quem chega devagar cai na represa. O salto passa em câmera lenta, exceto com **Movimento → Reduzido**.
+- **Guincho.** Em caso de PT, motor fundido ou queda na represa, o guincho da Valdecyr's Custom recolhe o carro ao lado do resultado. Na represa, ele iça o carro da água. Com **Movimento → Reduzido**, a cena fica parada com o carro já embarcado.
+
+Os três rivais usam a mesma física, encontram os mesmos obstáculos e também erram, batem e fundem o motor. O resultado mostra os tempos de todos, a parcial dos 402 m, a contagem de trocas por tipo e a velocidade máxima. Os cinco melhores tempos de cada mapa ficam no navegador, separados dos recordes da infinita. A tela de recordes mostra os três primeiros.
+
+### Mapas
+
+A Rodovia Dom Pedro tem 2,4 km e termina na represa de Nazaré Paulista. É uma versão livre da SP-065, sem as medidas reais da estrada. As texturas e os objetos são gerados por código em `src/highway.ts`.
+
+Cada mapa é um item da lista em `src/maps.ts`, com comprimento, curvas, rampa, vão e pontos onde a carreta pode cruzar. A seleção, a simulação e os recordes leem essa lista. Cada curva em `bends` tem início, extensão em metros e ângulo em graus, e a ponte e os cruzamentos precisam ficar em trechos retos. O cenário atual aceita outras medidas, mas as placas e a vegetação são da Dom Pedro. Um lugar diferente precisa da própria versão de `buildHighway`.
+
+Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs`. Ele simula 300 corridas por perfil. Hoje o piloto quase perfeito vence cerca de 80%, o mediano 40% e quem troca mal cerca de 10%.
+
 ## Garagem
 
 No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta e a Fiat Palio Weekend. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
@@ -62,7 +84,7 @@ O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB2
 
 Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. Os dois carros genéricos usam o gerador do trânsito e também têm uma versão simplificada para uso à distância.
 
-Apenas a Corrida de rua carrega esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
+A Corrida de rua e o Quarto de milha carregam esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
 
 Os conversores gravam posições, normais, cores e coordenadas de textura em blocos separados do GLB. Assim, ao enviar as cores de sombreamento à GPU, o Three.js não envia de novo os demais atributos dos vértices.
 
@@ -126,7 +148,10 @@ Modelo [Fiat+palio+sw_stls](https://sketchfab.com/3d-models/fiatpaliosw-stls-b5c
 | Acelerar ou frear | W / S ou ↑ / ↓ |
 | Engatar a ré na corrida de rua | Segurar S ou ↓ depois de parar |
 | Fazer drift | Espaço + direção |
-| Usar nitro | Shift junto com o acelerador na rua, Shift na infinita |
+| Usar nitro | Shift junto com o acelerador na rua, Shift nos outros modos |
+| Subir ou reduzir marcha no quarto de milha | E / Q |
+| Engatar a marcha direto no quarto de milha | 1 a 6 |
+| Mudar uma faixa no quarto de milha | A / D ou ← / → |
 | Alternar câmera | C |
 | Próxima música | M |
 | Pausar | Esc ou P |
@@ -152,6 +177,8 @@ for file in public/audio/*.wav; do
   ffmpeg -y -i "$file" -c:a libopus -b:a 96k -bitexact "${file%.wav}.ogg"
 done
 ```
+
+Os sons exclusivos do quarto de milha são WAVs pequenos, criados por `node scripts/synth-sfx.mjs`. O jogo usa os WAVs diretamente e só os carrega ao largar nesse modo.
 
 Use `node tests/effects.mjs` para verificar a reprodução e a recuperação de falhas no Chromium.
 
@@ -179,6 +206,7 @@ Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes ab
 - `npm test` executa os testes de física, trânsito, pontuação, rotas, colisões e chegada.
 - `node scripts/drive-measurements.mjs` mede toques de direção, ângulos de curva e três tipos de impacto.
 - `node scripts/race-discovery.mjs 20 12` simula 20 provas por perfil com sementes reproduzíveis e comandos a cada 100 ms.
+- `node scripts/drag-balance.mjs 300` mede vitórias, batidas e tempos do quarto de milha por perfil de piloto.
 - `npm run test:browser` inicia um servidor temporário, testa a interface em Chromium e encerra o servidor. Em uma máquina nova, instale o navegador de teste com `npx playwright install chromium`.
 - `npm run build` verifica o TypeScript e cria a versão estática em `dist/`. Sirva a pasta na raiz de um site ou rode `npm run preview` para testar localmente. Abrir o HTML diretamente via file:// não inicia o jogo.
 
