@@ -46,14 +46,14 @@ type Result = {
 }
 type Settings = Look & { mute: boolean; music: number; fx: number; song: number }
 const cars = {
-  fluence: { name: 'Renault Fluence', credits: 'renault_fluence.txt' },
-  palio: { name: 'Fiat Palio Fire', credits: null },
+  fluence: { name: 'Renault Fluence do Naldeco', credits: 'renault_fluence.txt' },
+  palio: { name: 'Fiat Palio de manobras', credits: null },
   palioMordeFronha: { name: 'Fiat Palio Morde Fronha', credits: null },
-  argo: { name: 'Fiat Argo', credits: 'fiat_argo.txt' },
-  hb20: { name: 'Hyundai HB20', credits: 'hyundai_hb20.txt' },
+  argo: { name: 'Fiat Argo com avarias', credits: 'fiat_argo.txt' },
+  hb20: { name: 'Hyundai HB20 roedores', credits: 'hyundai_hb20.txt' },
   golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
-  creta: { name: 'Hyundai Creta', credits: 'hyundai_creta.txt' },
-  weekend: { name: 'Fiat Palio Weekend', credits: 'palio_weekend.txt' },
+  creta: { name: 'Hyundai Creta da tia Carla', credits: 'hyundai_creta.txt' },
+  weekend: { name: 'Fiat Palio Weekend nicotinado', credits: 'palio_weekend.txt' },
   cruze: { name: 'GM Cruze do pmminho', credits: 'chevrolet_cruze.txt' },
 } satisfies Record<Look['car'], { name: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]

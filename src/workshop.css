@@ -52,7 +52,7 @@ body[data-screen='garage'].loading-car #world::after {
 .workshop .choice > b {
   margin: 0;
   letter-spacing: -0.01em;
-  font: 800 italic min(3.7vw, 6.1vh)/1 var(--motor);
+  font: 800 italic min(2.8vw, 4.6vh)/1 var(--motor);
   text-shadow:
     0 0.07em 0 #080c15,
     0 0 0.55em #070a15;
@@ -120,7 +120,7 @@ body[data-screen='garage'].loading-car #world::after {
     width: min(86vw, 55vh);
   }
   .workshop .choice > b {
-    font-size: min(7.6vw, 5vh);
+    font-size: min(5.7vw, 3.75vh);
   }
   .workshop .select-car {
     bottom: 7%;
