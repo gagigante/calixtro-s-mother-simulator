@@ -47,7 +47,7 @@ A escolha desse episódio aproxima a comparação da época de Midnight Club 3. 
 
 A simulação roda a 120 Hz. O [controle compartilhado](../src/simulation.ts) filtra o esterço e estima a carga pela aceleração longitudinal. Na [rua](../src/street.ts), a resposta cresce com o ângulo do volante, perde sensibilidade em alta e inverte na ré. O carro conserva o rumo escolhido após o giro residual. O drift entra acima de 92 km/h e sai ao cair para 89 km/h ou menos. A pequena diferença evita oscilar entre os dois estados. Nitro e drift continuam mutuamente exclusivos.
 
-Os dez carros da garagem mantêm a curva de potência e os limites de velocidade. O Palio de manobras e o Palio Morde Fronha têm o mesmo perfil físico. O comprimento de colisão acompanha os modelos publicados, incluindo as escalas de 1,06 dos dois Palios hatch, de 1,04 da Palio Weekend e de 1,10 do Gol G2. A largura útil exclui os retrovisores. Massa, resposta e aderência são valores relativos de jogabilidade. Os [perfis](../src/contact.ts) não representam especificações de fábrica.
+Os onze carros da garagem mantêm a curva de potência e os limites de velocidade. O Palio de manobras, o Palio Morde Fronha e o Palio do Kaykó têm o mesmo perfil físico. O comprimento de colisão acompanha os modelos publicados, incluindo as escalas de 1,06 dos três Palios hatch, de 1,04 da Palio Weekend e de 1,10 do Gol G2. A largura útil exclui os retrovisores. Massa, resposta e aderência são valores relativos de jogabilidade. Os [perfis](../src/contact.ts) não representam especificações de fábrica.
 
 ### Colisões
 
@@ -115,4 +115,4 @@ Na largada com o Fluence, em 1280 × 720 e qualidade intermediária, o contador 
 
 ### Limites da validação
 
-Os [testes de contato](../tests/contact.test.mjs) e de [direção](../tests/street.test.mjs) cobrem a recuperação, a ré, pancadas em cadeia, contravolante e os dez carros da garagem. O [teste no Chromium](../tests/browser.mjs) verifica também os mesmos veículos a 3,2 m e 5,5 m atrás do jogador, a chegada e a troca de modo. A simulação de colisão é plana e os rivais retomam trajetórias programadas. O ensaio em tela vertical usa emulação. O conforto em aparelhos físicos e a preferência de jogadores ainda exigem teste humano.
+Os [testes de contato](../tests/contact.test.mjs) e de [direção](../tests/street.test.mjs) cobrem a recuperação, a ré, pancadas em cadeia, contravolante e os onze carros da garagem. O [teste no Chromium](../tests/browser.mjs) verifica também os mesmos veículos a 3,2 m e 5,5 m atrás do jogador, a chegada e a troca de modo. A simulação de colisão é plana e os rivais retomam trajetórias programadas. O ensaio em tela vertical usa emulação. O conforto em aparelhos físicos e a preferência de jogadores ainda exigem teste humano.

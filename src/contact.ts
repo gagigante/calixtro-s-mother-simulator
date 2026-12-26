@@ -7,6 +7,7 @@ export const chassis = {
   fluence: { halfLength: 2.29, halfWidth: 0.91, mass: 1.32, response: 1, grip: 1 },
   palio,
   palioMordeFronha: palio,
+  palioKayko: palio,
   argo: { halfLength: 2.01, halfWidth: 0.88, mass: 1.15, response: 1.06, grip: 1.02 },
   hb20: { halfLength: 1.97, halfWidth: 0.86, mass: 1.09, response: 1.09, grip: 0.96 },
   creta: { halfLength: 2.12, halfWidth: 0.92, mass: 1.38, response: 1, grip: 1 },

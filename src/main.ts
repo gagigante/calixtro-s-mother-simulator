@@ -22,6 +22,7 @@ import { AudioDeck, garageTheme, menuTheme, raceSongCount, songs, soundAllowed }
 import { Display } from './display'
 import { MenuScene } from './menu'
 import { Players, preloadSkyline, World, type Look } from './world'
+import { palios } from './player-cars'
 import { Workshop } from './workshop'
 
 type Screen =
@@ -47,8 +48,7 @@ type Result = {
 type Settings = Look & { mute: boolean; music: number; fx: number; song: number }
 const cars = {
   fluence: { name: 'Renault Fluence do Naldeco', credits: 'renault_fluence.txt' },
-  palio: { name: 'Fiat Palio de manobras', credits: null },
-  palioMordeFronha: { name: 'Fiat Palio Morde Fronha', credits: null },
+  ...palios,
   argo: { name: 'Fiat Argo com avarias', credits: 'fiat_argo.txt' },
   hb20: { name: 'Hyundai HB20 roedores', credits: 'hyundai_hb20.txt' },
   golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },

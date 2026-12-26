@@ -310,6 +310,14 @@ try {
   assert.equal((await settings()).car, 'palioMordeFronha')
   assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
   await checkSelectedCar('palioMordeFronha', 'Fiat Palio Morde Fronha')
+  await click('garage')
+  await waitForArrival('Fiat Palio Morde Fronha')
+  await press('ArrowRight')
+  await waitForArrival('Fiat Palio do Kaykó')
+  assert.equal(palioRequests, 1)
+  await press('Enter')
+  await screen('home')
+  await checkSelectedCar('palioKayko', 'Fiat Palio do Kaykó')
   await press('Enter')
   await screen('songs')
   assert.equal(await page.locator('[data-action^=start]').count(), 4)
@@ -353,7 +361,8 @@ try {
   await screen('home')
   const prefs = await settings()
   assert.deepEqual([prefs.camera, prefs.song], [1, 2])
-  assert.equal(prefs.car, 'palioMordeFronha')
+  assert.equal(prefs.car, 'palioKayko')
+  await checkSelectedCar('palioKayko', 'Fiat Palio do Kaykó')
   await click('records')
   assert.equal(await page.locator('.board div').count(), 1)
   await press('Escape')
@@ -367,16 +376,24 @@ try {
   const savedPalio = modelResponse('palio')
   await click('garage')
   assert.ok((await savedPalio).ok())
-  await waitForArrival('Fiat Palio Morde Fronha')
+  await waitForArrival('Fiat Palio do Kaykó')
   await waitForTheme('garagem.mp3')
   const palioBody = { x: 80, y: 385, width: 190, height: 64 }
+  const greenPalio = await page.screenshot({ clip: palioBody })
+  await click('car-')
+  await waitForArrival('Fiat Palio Morde Fronha')
   const whitePalio = await page.screenshot({ clip: palioBody })
   await click('car-')
   await waitForArrival('Fiat Palio de manobras')
-  assert.notDeepEqual(await page.screenshot({ clip: palioBody }), whitePalio)
+  const silverPalio = await page.screenshot({ clip: palioBody })
+  assert.notDeepEqual(silverPalio, whitePalio)
+  assert.notDeepEqual(greenPalio, whitePalio)
+  assert.notDeepEqual(greenPalio, silverPalio)
   assert.equal(palioRequests, 1)
   await click('car+')
   await waitForArrival('Fiat Palio Morde Fronha')
+  await click('car+')
+  await waitForArrival('Fiat Palio do Kaykó')
   for (const [name, model] of [
     ['Fiat Argo com avarias', 'fiat_argo'],
     ['Hyundai HB20 roedores', 'hyundai_hb20'],
@@ -420,9 +437,15 @@ try {
         paint: paint.material.color.getHexString(),
       }
     }
-    return Promise.all([measure(gol(), 'gol'), measure(palio(), 'palio')])
+    return Promise.all([
+      measure(gol(), 'gol'),
+      measure(palio(), 'palio'),
+      measure(palio('palioKayko'), 'palioKayko'),
+    ])
   })
-  const [golSize, palioSize] = dimensions
+  const [golSize, palioSize, kaykoSize] = dimensions
+  assert.equal(palioSize.paint, 'b9bdc3')
+  assert.deepEqual(kaykoSize, { ...palioSize, paint: 'a7bdae' })
   assert.equal(golSize.paint, 'ffffff')
   assert.ok(Math.abs(golSize.length - golSize.collisionLength) < 0.02)
   for (const axis of ['length', 'width']) assert.ok(Math.abs(golSize[axis] / palioSize[axis] - 1) < 0.04)
@@ -478,12 +501,15 @@ try {
   await press('ArrowRight')
   await press('ArrowRight')
   await press('ArrowRight')
+  await press('ArrowRight')
   await waitForArrival('Fiat Argo com avarias')
   assert.equal((await settings()).car, 'gol')
 
   // Losing focus on re-render used to reverse the second Enter (PR #8).
   const previousCar = page.locator('[data-action="car-"]')
   await previousCar.focus()
+  await press('Enter')
+  await waitForArrival('Fiat Palio do Kaykó')
   await press('Enter')
   await waitForArrival('Fiat Palio Morde Fronha')
   assert.ok(await previousCar.evaluate((button) => button === document.activeElement))
@@ -861,11 +887,11 @@ try {
   await phone.locator('[data-action=pause]').tap()
   await phone.locator('[data-action=home]').tap()
   assert.equal(rivalLoads.length, 8)
-  // Switch cars after a retry. The two Palios should trade places with
-  // the player without fetching a second copy of the lightweight model.
-  for (const [name, driver, other] of [
-    ['Fiat Palio de manobras', 'palio', 'palioMordeFronha'],
-    ['Fiat Palio Morde Fronha', 'palioMordeFronha', 'palio'],
+  // All three paints use the same lightweight rival model across races.
+  for (const [name, driver, opponents] of [
+    ['Fiat Palio de manobras', 'palio', ['fluence', 'palioMordeFronha']],
+    ['Fiat Palio Morde Fronha', 'palioMordeFronha', ['fluence', 'palio']],
+    ['Fiat Palio do Kaykó', 'palioKayko', ['palio', 'palioMordeFronha']],
   ]) {
     await phone.locator('.home [data-action=garage]').tap()
     await phone.waitForSelector('body[data-screen=garage]:not(.loading-car) .workshop')
@@ -884,7 +910,7 @@ try {
           player: race.model,
           rivals: this.root.children
             .map((o) => o.name)
-            .filter((id) => ['palio', 'palioMordeFronha', 'fluence'].includes(id))
+            .filter((id) => ['palio', 'palioMordeFronha', 'palioKayko', 'fluence'].includes(id))
             .sort(),
         }
       }
@@ -893,7 +919,7 @@ try {
     await phone.waitForSelector('body:not(.loading-car) #place:not(:empty)')
     assert.deepEqual(await phone.evaluate(() => window.swapped), {
       player: driver,
-      rivals: ['fluence', other],
+      rivals: opponents,
     })
     assert.equal(rivalLoads.at(-1), 'fluence.glb')
     assert.equal(rivalLoads.length, 9)

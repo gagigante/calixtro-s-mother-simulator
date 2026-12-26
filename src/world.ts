@@ -13,7 +13,8 @@ import { Race, approach, center, clamp, district, sectorLength, slope } from './
 export const carFactories = {
   fluence,
   palio,
-  palioMordeFronha: () => palio('mordeFronha'),
+  palioMordeFronha: () => palio('palioMordeFronha'),
+  palioKayko: () => palio('palioKayko'),
   argo,
   hb20,
   golf,
