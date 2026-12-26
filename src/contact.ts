@@ -35,6 +35,7 @@ export type Body = {
   right: number
   spin: number
 }
+export type Kick = NonNullable<ReturnType<typeof collision>>['first']
 export type Impact = {
   time: number
   strength: number

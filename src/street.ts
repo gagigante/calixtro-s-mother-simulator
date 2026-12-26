@@ -1,5 +1,6 @@
-import { chassis, collision, trafficShapes, type Body, type Model } from './contact.ts'
+import { chassis, collision, trafficShapes, type Body, type Kick, type Model } from './contact.ts'
 import { Race, approach, clamp, lane, type Controls } from './simulation.ts'
+import { FinishTurn } from './street-finish.ts'
 import {
   advance,
   checkpoints,
@@ -24,6 +25,7 @@ import {
 type Vehicle = {
   path: Path
   pos: Pose
+  turn?: FinishTurn
   speed: number
   x: number
 }
@@ -51,7 +53,6 @@ type Bot = Driver &
     nextMove: number
     boosting: boolean
   }
-type Kick = NonNullable<ReturnType<typeof collision>>['first']
 
 // km/h gained per second. Everyone launches with the same traction limit.
 function acceleration(speed: number, boost: boolean) {
@@ -145,6 +146,7 @@ function arcScale(car: Guided) {
   return (Math.PI / 4) * (1 + (p.turn === 1 ? -car.x : car.x) / radius)
 }
 function body(car: Guided | StreetRace): Body {
+  if (car.turn) return car.turn.body
   if (car instanceof StreetRace)
     return {
       pos: car.pos,
@@ -167,6 +169,11 @@ function body(car: Guided | StreetRace): Body {
 // Resolve penetration even on a resting or separating contact. Keep the
 // correction in the guided car's path coordinates so it persists next tick.
 function push(car: Guided | StreetRace, kick: Kick, strength: number) {
+  if (car.turn) {
+    car.turn.hit(kick)
+    car.speed = car.turn.speed * 3.6
+    return
+  }
   const { pos } = car
   pos.x += kick.dx
   pos.z += kick.dz
@@ -189,9 +196,6 @@ function push(car: Guided | StreetRace, kick: Kick, strength: number) {
   }
 }
 
-function cruising(car: Guided) {
-  return 'color' in car || ('finish' in car && car.finish !== undefined)
-}
 function trackLane(car: Guided, dt: number, civilian: boolean) {
   // Most civilians are centred in their lane. The lateral controls are
   // already at equilibrium until a contact or a lane change disturbs them.
@@ -215,7 +219,7 @@ function trackLane(car: Guided, dt: number, civilian: boolean) {
   car.skew = approach(car.skew + car.spin * dt, car.vx * 0.014, car.recovery ? 1.4 : 7, dt)
 }
 function follow(car: Guided, dt: number) {
-  const civilian = cruising(car)
+  const civilian = 'color' in car
   trackLane(car, dt, civilian)
   const p = car.path
   const before = p.next
@@ -266,10 +270,13 @@ export class StreetRace extends Race implements Driver {
     return -this.slide
   }
   get travelAngle() {
-    return this.pos.angle - this.slide
+    return this.turn?.heading ?? this.pos.angle - this.slide
   }
   gates = 0
   finish?: number
+  finishAge = 0
+  turn?: FinishTurn
+  private readonly variation: () => number
   bots = rivals.map(rival)
   override get model() {
     return super.model
@@ -289,7 +296,18 @@ export class StreetRace extends Race implements Driver {
   get finished() {
     return this.finish !== undefined
   }
+  get settled() {
+    return this.turn?.stopped && this.bots.every((bot) => bot.turn?.stopped)
+  }
+  get finishers(): (Bot | StreetRace)[] {
+    // Keep the same tie break as position. Sort by the crossing instant,
+    // before rounding to the hundredths shown on the scoreboard.
+    return [...this.bots, this]
+      .filter((d) => d.finish !== undefined)
+      .sort((a, b) => a.finish! - b.finish!)
+  }
   get position() {
+    if (this.finished) return this.finishers.indexOf(this) + 1
     let rank = 1
     for (const b of this.bots)
       if (b.finish !== undefined ? b.finish <= this.time : difference(b, this) > 0) rank++
@@ -298,6 +316,7 @@ export class StreetRace extends Race implements Driver {
   constructor(random = Math.random) {
     super(random, 'street')
     this.cars = traffic(random)
+    this.variation = random
   }
   private chooseLane(bot: Bot) {
     const angle = bot.pos.angle - bot.skew
@@ -342,22 +361,25 @@ export class StreetRace extends Race implements Driver {
     for (let i = cell(x - 80); i <= cell(x + 80); i++)
       for (let j = cell(z - 80); j <= cell(z + 80); j++)
         for (let car = this.trafficGrid[i + j * stride]; car; car = car.neighbour) avoid(car)
-    for (const other of this.bots) avoid(other)
-    avoid(this)
+    for (const other of this.bots) if (other.finish === undefined) avoid(other)
+    if (!this.finished) avoid(this)
     let best = 0
     for (let i = 1; i < 4; i++) if (costs[i] < costs[best]) best = i
     bot.target = lane(best)
   }
-  private steer(bot: Bot, dt: number) {
+  private steer(bot: Bot, dt: number, now: number) {
     const p = bot.path
-    if (this.time >= bot.nextMove) {
+    if (now >= bot.nextMove) {
       if (p.left > radius) p.turn = suggest(p, bot.gates, bot.preference)
-      bot.nextMove = Math.max(bot.nextMove + 0.1, this.time)
+      bot.nextMove = Math.max(bot.nextMove + 0.1, now)
       this.chooseLane(bot)
     }
     // Adjust pace, never position. Ease out assistance before the finish.
-    const assist =
-      bot.gates === checkpoints.length - 1 ? clamp((remaining(p, bot.gates) - 180) / 350, 0, 1) : 1
+    const assist = this.finished
+      ? 0
+      : bot.gates === checkpoints.length - 1
+        ? clamp((remaining(p, bot.gates) - 180) / 350, 0, 1)
+        : 1
     const turning = p.turn && p.left < radius + 35
     const gap = difference(this, bot)
     const adjustment = this.detour
@@ -372,11 +394,27 @@ export class StreetRace extends Race implements Driver {
     )
     const previous = bot.pos
     follow(bot, dt)
-    checkGate(bot, previous, this.time, dt)
+    bot.wheelDistance += (bot.speed * arcScale(bot) * dt) / 3.6
+    checkGate(bot, previous, now, dt)
     if (bot.finish !== undefined) {
-      bot.target = bot.x > 4 ? lane(3) : lane(2)
+      const grip = typeof bot.model === 'number' ? 1 : chassis[bot.model].grip
+      const entry = body(bot)
+      entry.spin = clamp((bot.pos.angle - previous.angle) / dt, -4, 4)
+      bot.turn = new FinishTurn(entry, grip, this.variation)
+      bot.speed = bot.turn.speed * 3.6
+      bot.speedLimit = 0
       bot.boosting = false
     }
+  }
+  private slideBot(bot: Bot, turn: FinishTurn, now: number, dt: number) {
+    if (turn.stopped) return
+    const age = now - bot.finish!
+    bot.wheelDistance += turn.step(dt)
+    bot.pos = turn.body.pos
+    bot.speed = turn.speed * 3.6
+    bot.spin = turn.body.spin
+    bot.skew = bot.pos.angle - turn.heading
+    bot.vx = -turn.side * 14 * clamp(1 - age / 1.2, 0, 1)
   }
   private trafficContacts(driver: Guided, dt: number) {
     const { x, z } = driver.pos
@@ -389,7 +427,7 @@ export class StreetRace extends Race implements Driver {
     const x = other.pos.x - driver.pos.x,
       z = other.pos.z - driver.pos.z
     const distance = x * x + z * z
-    if (driver === this && distance < 900 && this.speed > 0 && !this.boosting) {
+    if (driver === this && !this.finished && distance < 900 && this.speed > 0 && !this.boosting) {
       const sin = Math.sin(this.pos.angle),
         cos = Math.cos(this.pos.angle)
       if (
@@ -403,20 +441,31 @@ export class StreetRace extends Race implements Driver {
     const hit = collision(body(driver), body(other), dt)
     if (!hit) return
     const { first, second, impact } = hit
-    push(driver, first, impact.strength)
+    if (driver.turn && 'color' in other) {
+      // Passing city traffic yields to the finishers. Between competitors
+      // both bodies receive the impulse, including one already at rest.
+      second.dx -= first.dx
+      second.dz -= first.dz
+    } else push(driver, first, impact.strength)
     push(other, second, impact.strength)
-    if (driver === this && cruising(other)) {
+    if ((driver === this || driver.turn) && 'color' in other) {
       // Pick the lane clear of the player's nose, including after a spin.
       // Reconsider it if opposing bumpers have come to a stop together.
       const course = other.pos.angle - other.skew
-      const blocked = Math.cos(this.pos.angle - course) < -0.6 && this.speed < 35 && other.speed < 35
+      const blocked = Math.cos(driver.pos.angle - course) < -0.6 && driver.speed < 35 && other.speed < 35
       if (blocked || (hit.closing > 3 && Math.abs(second.forward) > 1.5)) {
         const obstacle = other.x - x * Math.cos(course) - z * Math.sin(course)
         other.target =
           obstacle < 3.85 ? Math.max(lane(3), obstacle + 2.7) : Math.min(lane(2), obstacle - 2.7)
       }
     }
-    if (driver === this) {
+    if (driver === this && this.turn && other.turn && hit.closing > 3) {
+      const now = this.time + this.finishAge
+      if ((this.contacts.get(other) ?? 0) <= now) {
+        this.impact = { ...impact, time: now }
+        this.contacts.set(other, now + 0.35)
+      }
+    } else if (driver === this && !this.finished) {
       // Debounce the sound and counter per pair, never the physical response.
       if ((this.contacts.get(other) ?? 0) <= this.time) {
         this.hits++
@@ -523,9 +572,34 @@ export class StreetRace extends Race implements Driver {
     checkGate(this, previous, this.time, dt)
     if (this.detour && this.position === 1) this.detour = false
   }
+  private handbrake(turn: FinishTurn, dt: number) {
+    this.wheelDistance += turn.step(dt)
+    this.pos = turn.body.pos
+    this.speed = turn.speed * 3.6
+    this.yawRate = turn.body.spin
+    this.braking = this.drifting = this.speed > 2
+    this.load = approach(this.load, this.braking ? Math.cos(this.pos.angle - turn.heading) : 0, 8, dt)
+    this.steering = turn.side * clamp(1 - this.finishAge * 2.4, 0, 1)
+    this.slide = this.drifting ? clamp(this.yawRate * 0.2, -0.55, 0.55) : 0
+  }
   override step(input: Controls, dt: number) {
-    if (this.finished || dt <= 0) return
-    this.move(input, dt)
+    if (dt <= 0) return
+    if (this.turn) {
+      this.finishAge += dt
+      if (!this.turn.stopped) this.handbrake(this.turn, dt)
+    } else {
+      this.move(input, dt)
+      if (this.finish !== undefined) {
+        this.turn = new FinishTurn(body(this), this.tuning.grip, this.variation)
+        // Keep the fraction left over from this tick for the rivals' clock.
+        this.finishAge = this.time - this.finish
+        this.time = this.finish
+        this.impact = undefined
+        this.scrape = this.vx = this.spin = 0
+        this.throttle = this.boosting = false
+      }
+    }
+    const now = this.time + this.finishAge
     this.slip = false
     for (const index of this.occupied) this.trafficGrid[index] = undefined
     this.occupied.length = 0
@@ -541,14 +615,8 @@ export class StreetRace extends Race implements Driver {
       this.occupied.push(index)
     }
     for (const bot of this.bots) {
-      if (bot.finish === undefined) this.steer(bot, dt)
-      else {
-        // Cross the line and coast beyond it without disappearing in front
-        // of the player. The result remains fixed at the crossing time.
-        bot.speed = approach(bot.speed, 76, 0.9, dt)
-        follow(bot, dt)
-      }
-      bot.wheelDistance += (bot.speed * arcScale(bot) * dt) / 3.6
+      if (bot.turn) this.slideBot(bot, bot.turn, now, dt)
+      else if (bot.finish === undefined) this.steer(bot, dt, now)
     }
     for (let i = 0; i < this.bots.length; i++) {
       const b = this.bots[i]
@@ -557,6 +625,5 @@ export class StreetRace extends Race implements Driver {
       for (let j = 0; j < i; j++) this.contact(b, this.bots[j], dt)
     }
     if (this.slip) this.fuel = Math.min(100, this.fuel + 15 * dt)
-    if (this.finish !== undefined) this.time = this.finish
   }
 }

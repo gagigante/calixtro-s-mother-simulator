@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { neutral, lane } from '../src/simulation.ts'
 import { testDriver } from '../scripts/street-driver.mjs'
 import { StreetRace } from '../src/street.ts'
-import { chassis } from '../src/contact.ts'
+import { finishX, finishZ, turnDuration } from '../src/street-finish.ts'
+import { chassis, collision } from '../src/contact.ts'
 import {
   advance,
   checkpoints,
@@ -127,6 +128,36 @@ test('all nine navigate live traffic and finish even with the player left at the
   assert.ok(r.bots.every((b) => b.gates === checkpoints.length && b.finish <= r.time))
   assert.equal(r.position, 10)
   assert.ok(!r.finished)
+  driveFor(r, 120 * 3)
+  const stopped = r.bots.map((b) => ({ ...b.pos }))
+  const distances = stopped.map((pos) => Math.hypot(pos.x - finishX, pos.z - finishZ))
+  assert.ok(r.bots.every((bot) => bot.speed === 0))
+  assert.ok(Math.max(...distances) < gateRadius)
+  // This field has both fast straight entries and slower corner entries.
+  // No shared parking radius should pull them back into formation.
+  assert.ok(Math.max(...distances) - Math.min(...distances) > 6)
+  // A late player reaches a junction already occupied by nine drivers.
+  driveFor(r, 120 * 15)
+  assert.deepEqual(
+    r.bots.map((b) => b.pos),
+    stopped,
+  )
+  r.path = { next: checkpoints.at(-1), dir: 0, left: 28, turn: 0 }
+  r.pos = pose(r.path, 0)
+  r.gates = checkpoints.length - 1
+  r.speed = 220
+  driveFor(r, 120 * 6)
+  assert.ok(r.finished && r.position === 10)
+  // A late arrival can move another car, but the field must settle
+  // without interpenetrating even when two bumpers come to rest together.
+  assert.ok(r.settled)
+  for (const [i, driver] of r.finishers.entries()) {
+    assert.equal(driver.speed, 0)
+    for (const other of r.finishers.slice(0, i)) {
+      const contact = collision(driver.turn.body, other.turn.body, tick)
+      assert.ok(!contact || contact.depth < 0.001)
+    }
+  }
 })
 
 test('lifting off coasts to rest, cancels nitro and cannot create propulsion even during a drift', () => {
@@ -406,7 +437,7 @@ test('missing a gate cannot credit the next one, even on a different route', () 
   assert.equal(r.gates, 0)
   assert.ok(!r.finished)
 })
-test('sub-frame crossing order resolves the result and the simulation stops at the line', () => {
+test('sub-frame crossings fix the player time and place while the rest of the field finishes', () => {
   const r = new StreetRace(() => 0.1)
   r.cars = []
   for (const [i, d] of [r, ...r.bots].entries()) {
@@ -425,9 +456,112 @@ test('sub-frame crossing order resolves the result and the simulation stops at t
   r.step(neutral, tick)
   assert.equal(r.position, 2)
   assert.ok(r.finished && r.time < tick)
+  assert.deepEqual(r.finishers, [r.bots[0], r, r.bots[1], r.bots[2]])
+  const first = r.finishers.map((driver) => driver.finish)
   const end = r.time
-  r.step(neutral, tick)
+  assert.equal(r.time + r.finishAge, tick)
+  driveFor(r, 120)
+  assert.equal(r.finishers.length, 10)
+  assert.deepEqual(
+    r.finishers.slice(0, first.length).map((driver) => driver.finish),
+    first,
+  )
+  assert.equal(r.position, 2)
   assert.equal(r.time, end)
+})
+
+test('civil traffic keeps driving past the last finisher without changing the results', () => {
+  const r = new StreetRace(() => 0.5)
+  const civil = r.cars[0]
+  r.cars = [civil]
+  for (const bot of r.bots) bot.finish = 100
+  r.time = 120
+  r.gates = checkpoints.length - 1
+  r.path = { next: checkpoints.at(-1), dir: 0, left: 23, turn: 0 }
+  r.pos = pose(r.path, 0)
+  r.speed = 210
+  civil.path = { ...r.path, left: 13 }
+  civil.x = civil.target = lane(3)
+  civil.pos = pose(civil.path, civil.x)
+  driveFor(r, 120 * 3)
+  assert.equal(r.position, 10)
+  const { time, hits } = r
+  const before = civil.pos.z
+  driveFor(r, 120 * 2)
+  assert.ok(Math.abs(before - civil.pos.z - (2 * 76) / 3.6) < 1e-6)
+  assert.deepEqual([r.time, r.hits, r.position], [time, hits, 10])
+})
+
+test('a civilian in the path of the slide yields without moving the player or recording another hit', () => {
+  const r = new StreetRace(() => 0.5)
+  r.bots = []
+  r.cars.length = 1
+  r.gates = checkpoints.length - 1
+  r.path = { next: checkpoints.at(-1), dir: 0, left: 23, turn: 0 }
+  r.pos = pose(r.path, 0)
+  r.speed = 225
+  const car = r.cars[0]
+  car.path = { ...r.path, dir: 2, left: 10 }
+  car.x = car.target = lane(2)
+  car.pos = pose(car.path, car.x)
+  r.step(neutral, tick)
+  const time = r.time
+  let closest = Infinity
+  for (let i = 0; i < 120 * turnDuration; i++) {
+    r.step(neutral, tick)
+    closest = Math.min(closest, Math.hypot(car.pos.x - r.pos.x, car.pos.z - r.pos.z))
+  }
+  assert.ok(closest > 1.9 && closest < 5)
+  const clear = emptyRace()
+  clear.gates = checkpoints.length - 1
+  clear.path = { next: checkpoints.at(-1), dir: 0, left: 23, turn: 0 }
+  clear.pos = pose(clear.path, 0)
+  clear.speed = 225
+  driveFor(clear, 120 * 3)
+  assert.deepEqual(r.pos, clear.pos)
+  assert.deepEqual([r.time, r.hits, r.fuel], [time, 0, 60])
+})
+
+test('the finish slide turns across the road, countersteers and stops on all four approaches', () => {
+  for (const dir of [0, 1, 2, 3]) {
+    const r = emptyRace()
+    r.path = { next: checkpoints.at(-1), dir, left: 22.95, turn: 0 }
+    r.pos = pose(r.path, dir % 2 ? -1 : 1)
+    const start = r.pos
+    r.gates = checkpoints.length - 1
+    r.speed = 230
+    const held = { gas: true, turn: 1, nitro: true }
+    driveFor(r, 60, held)
+    assert.ok(r.finished && r.drifting && r.braking && !r.boosting)
+    assert.ok(Math.abs(Math.sin(r.pos.angle - start.angle)) > 0.95)
+    assert.ok(Math.abs(r.wheelAngle) > 0.3)
+    assert.ok(r.speed > 100 && r.speed < 230)
+    const time = r.time,
+      distance = r.s,
+      fuel = r.fuel
+    driveFor(r, 120 * turnDuration, held)
+    assert.ok(Math.cos(r.pos.angle - start.angle) < -0.95)
+    assert.ok(Math.hypot(r.pos.x - start.x, r.pos.z - start.z) > 40)
+    assert.equal(r.speed, 0)
+    assert.ok(!r.drifting && !r.braking)
+    const stopped = { ...r.pos }
+    driveFor(r, 120, held)
+    assert.deepEqual(r.pos, stopped)
+    assert.deepEqual([r.time, r.s, r.fuel], [time, distance, fuel])
+  }
+})
+
+test('reversing through the last gate still produces one half turn and a single result', () => {
+  const r = emptyRace()
+  r.path = { next: checkpoints.at(-1), dir: 0, left: 23.02, turn: 0 }
+  r.pos = pose(r.path, 0)
+  r.pos.angle = Math.PI
+  r.gates = checkpoints.length - 1
+  r.speed = -35
+  driveFor(r, 120 * 3, { brake: true })
+  assert.equal(r.finishers.length, 1)
+  assert.ok(Math.cos(r.pos.angle) > 0.95)
+  assert.equal(r.speed, 0)
 })
 test('a driver can recover from a missed turn and finish using the regular controls', () => {
   const r = new StreetRace(() => 0.36)
@@ -537,7 +671,7 @@ test('steering grows progressively, and reversing direction crosses centre witho
   for (let i = 1; i < angles.length; i++) assert.ok(angles[i] > angles[i - 1] * 1.3)
 })
 
-test('a rival crossing the finish keeps driving at a continuous speed and keeps the original time', () => {
+test('a rival turns, parks and holds the original time even before the player finishes', () => {
   const r = new StreetRace(() => 0.5)
   r.cars = []
   const bot = r.bots[0]
@@ -550,8 +684,119 @@ test('a rival crossing the finish keeps driving at a continuous speed and keeps 
   r.step(neutral, tick)
   const { finish, pos } = bot
   assert.ok(finish > 0 && finish < tick)
-  driveFor(r, 120)
+  driveFor(r, 60)
+  assert.ok(Math.abs(Math.sin(bot.pos.angle - pos.angle)) > 0.95)
+  assert.ok(pos.z - bot.pos.z > 15 && bot.speed > 0 && bot.speed < 210)
+  driveFor(r, 120 * turnDuration)
+  assert.equal(bot.speed, 0)
+  assert.ok(Math.cos(bot.pos.angle - pos.angle) < -0.95)
+  const parked = { ...bot.pos }
+  const wheels = bot.wheelDistance
+  driveFor(r, 120 * 5)
+  assert.deepEqual(bot.pos, parked)
+  assert.equal(bot.wheelDistance, wheels)
   assert.equal(bot.finish, finish)
-  assert.ok(pos.z - bot.pos.z > 35 && bot.speed > 76 && bot.speed < 210)
   assert.ok(!r.finished && r.position === 2)
+})
+
+test('a late rival completes its slide after the scoreboard already shows all ten times', () => {
+  const r = new StreetRace(() => 0.5)
+  r.cars = []
+  for (const [i, driver] of [r, ...r.bots].entries()) {
+    const x = lane(i % 4)
+    if (driver !== r) driver.target = driver.x = x
+    driver.path = { next: checkpoints.at(-1), dir: i % 2, left: 25 + 36 * i, turn: 0 }
+    driver.pos = pose(driver.path, x)
+    driver.speed = 220
+    driver.gates = checkpoints.length - 1
+  }
+  for (let i = 0; i < 1200 && r.finishers.length < 10; i++) r.step(neutral, tick)
+  assert.equal(r.finishers.length, 10)
+  assert.ok(r.finishAge > turnDuration)
+  const last = r.finishers.at(-1)
+  const times = r.finishers.map((d) => d.finish)
+  driveFor(r, 60)
+  assert.ok(last.speed > 0)
+  driveFor(r, 120 * 3)
+  const parked = r.finishers.map((d) => ({ ...d.pos }))
+  assert.ok(r.finishers.every((d) => d.speed === 0))
+  driveFor(r, 120 * 3)
+  assert.deepEqual(
+    r.finishers.map((d) => d.pos),
+    parked,
+  )
+  assert.ok(r.settled)
+  assert.deepEqual(
+    r.finishers.map((d) => d.finish),
+    times,
+  )
+})
+
+test('a free slide carries the entry speed and direction through the gate', () => {
+  function run(speed, angle) {
+    const r = emptyRace()
+    r.gates = checkpoints.length - 1
+    r.path = { next: checkpoints.at(-1), dir: 0, left: 22.98, turn: 0 }
+    r.pos = { ...pose(r.path, 0), angle }
+    r.speed = speed
+    driveFor(r, 360)
+    assert.ok(r.settled)
+    return r.pos
+  }
+  const slow = run(120, 0)
+  const fast = run(230, 0)
+  const angled = run(230, 0.15)
+  assert.ok(slow.z - fast.z > 10)
+  assert.ok(angled.x - fast.x > 4)
+  assert.ok(angled.angle - fast.angle > 0.1)
+})
+
+test('two rivals crossing side by side deflect each other instead of returning to a path', () => {
+  function run(count) {
+    const r = new StreetRace(() => 0.5)
+    r.cars = []
+    r.bots.length = count
+    for (const [i, b] of r.bots.entries()) {
+      b.path = { next: checkpoints.at(-1), dir: 0, left: 22.95, turn: 0 }
+      b.x = b.target = lane(i + 1)
+      b.pos = pose(b.path, b.x)
+      b.speed = 213
+      b.gates = checkpoints.length - 1
+    }
+    driveFor(r, 120 * 4)
+    assert.ok(r.bots.every((b) => b.turn.stopped))
+    return r.bots[0]
+  }
+  const alone = run(1),
+    together = run(2)
+  assert.equal(alone.finish, together.finish)
+  assert.ok(alone.pos.x - together.pos.x > 2)
+  assert.ok(Math.abs(alone.pos.angle - together.pos.angle) > 0.3)
+})
+
+test('an incoming rival can shove a stopped player without changing the result', () => {
+  const r = new StreetRace(() => 0.5)
+  r.cars = []
+  r.bots.length = 1
+  const bot = r.bots[0]
+  r.path = { next: checkpoints.at(-1), dir: 0, left: 23, turn: 0 }
+  r.pos = pose(r.path, 0)
+  r.speed = 142
+  bot.path = { ...r.path, left: 285 }
+  bot.target = bot.x = 0
+  bot.pos = pose(bot.path, bot.x)
+  bot.speed = 200
+  bot.gates = r.gates = checkpoints.length - 1
+  driveFor(r, 120 * 3)
+  const before = { ...r.pos }
+  const result = [r.time, r.position, r.hits, r.fuel]
+  assert.ok(r.turn.stopped && !bot.turn)
+  for (let i = 0; i < 120 * 4 && !r.impact; i++) r.step(neutral, tick)
+  assert.ok(r.impact && r.speed > 10 && bot.turn)
+  const time = bot.finish
+  driveFor(r, 120 * 4)
+  assert.ok(r.settled)
+  assert.ok(Math.hypot(r.pos.x - before.x, r.pos.z - before.z) > 1)
+  assert.equal(bot.finish, time)
+  assert.deepEqual([r.time, r.position, r.hits, r.fuel], result)
 })

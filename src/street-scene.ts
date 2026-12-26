@@ -1,9 +1,46 @@
 import * as T from 'three'
-import { batch, box, flat, plane, texture } from './models'
+import { batch, box, flat, glow, plane, texture } from './models'
 import { asphalt } from './scenery'
 import { checkpoints, col, curbRadius, gateRadius, radius, row, size, span } from './course'
 import type { StreetRace } from './street'
 import type { RivalCars } from './rival-cars'
+import { finishX, finishZ } from './street-finish'
+import type { filmLineup } from './street-camera'
+import type { Players } from './world'
+import { clamp } from './simulation'
+
+function finishLights() {
+  const set = new T.Group()
+  const banner = new T.MeshBasicMaterial({
+    map: texture(1024, 128, (c) => {
+      c.fillStyle = '#150f24'
+      c.fillRect(0, 0, 1024, 128)
+      c.fillStyle = '#fff6db'
+      for (let i = 0; i < 32; i++) {
+        if (i >= 8 && i < 24) continue
+        for (let j = 0; j < 4; j++) if ((i + j) % 2) c.fillRect(i * 32, j * 32, 32, 32)
+      }
+      c.textAlign = 'center'
+      c.font = 'italic 900 89px sans-serif'
+      c.fillText('CHEGADA', 512, 96)
+    }),
+  })
+  plane(set, banner, 18.5, 2.3, 0, 6, 0)
+  const post = flat(0x170d28)
+  for (const side of [-1, 1]) {
+    const color = side < 0 ? 0xff145d : 0x5cf4ff
+    const tube = flat(color),
+      spill = glow(color, 0.35)
+    // Leave the whole street clear for long slides and passing traffic.
+    const x = side * 9.25
+    box(set, post, 0.36, 7, 0.36, x, 3.5, 0)
+    box(set, tube, 0.18, 7, 0.1, x, 3.5, 0.21)
+    box(set, tube, 9.25, 0.12, 0.16, x / 2, 4.86, 0)
+    plane(set, spill, 4, 12, x, 3.3, 0.3)
+    plane(set, spill, 7, 14, x, 0.01, 1, true)
+  }
+  return batch(set)
+}
 
 function junction() {
   const group = new T.Group()
@@ -95,7 +132,7 @@ export function marker(text: string, bg: string) {
 // A bounded strip per rear tyre shows the actual line through a slide.
 // Positions are in city space so a turning camera cannot move old marks.
 function skidMarks() {
-  const segments = 128
+  const segments = 512
   const geo = new T.BufferGeometry()
   const vertices = new T.BufferAttribute(new Float32Array(segments * 12 * 3), 3)
   geo.setAttribute('position', vertices)
@@ -110,21 +147,17 @@ function skidMarks() {
     }),
   )
   mesh.frustumCulled = false
-  let last: StreetRace['pos'] | undefined
+  const previous: (StreetRace['pos'] | undefined)[] = []
   let cursor = 0
   function reset() {
     geo.setDrawRange(0, 0)
-    last = undefined
+    previous.length = 0
     cursor = 0
   }
   reset()
-  function update(r: StreetRace) {
-    if (Math.abs(r.slideAngle) < 0.16 && Math.abs(r.vx) < 6) {
-      last = undefined
-      return
-    }
-    const at = r.pos
-    if (last) {
+  function update(index: number, at?: StreetRace['pos']) {
+    const last = previous[index]
+    if (last && at) {
       const length = Math.hypot(at.x - last.x, at.z - last.z)
       if (length < 0.25) return
       if (length < 8) {
@@ -142,7 +175,7 @@ function skidMarks() {
         geo.setDrawRange(0, Math.min(segments, cursor) * 12)
       }
     }
-    last = at
+    previous[index] = at
   }
   return { mesh, update, reset }
 }
@@ -151,7 +184,10 @@ export class StreetScene {
   root = new T.Group()
   private city = new T.Group()
   private marks = skidMarks()
+  private lights = finishLights()
+  private featured?: T.Group
   private traffic = new Map<object, T.Group>()
+  private returning = new Set<object>()
   private rivals: ReturnType<RivalCars['get']>[] = []
   private tags: T.Sprite[] = []
   private labels: { tag: T.Sprite; view: T.Vector3 }[] = []
@@ -179,6 +215,7 @@ export class StreetScene {
     private templates: T.Group[],
     private pieces: T.Group[],
     private models: RivalCars,
+    private players: Players,
   ) {
     const crossroads = junction()
     const length = span - 2 * radius
@@ -222,7 +259,7 @@ export class StreetScene {
       }
     const ground = flat(0x231e32)
     plane(this.root, ground, 4000, 4000, 1100, -0.14, 1100, true)
-    this.root.add(this.city, ...this.gates, this.marks.mesh)
+    this.root.add(this.city, ...this.gates, this.marks.mesh, this.lights)
     race.bots.forEach((bot) => {
       const tag = marker(bot.name.toUpperCase(), bot.marker)
       this.labels.push({ tag, view: new T.Vector3() })
@@ -231,15 +268,38 @@ export class StreetScene {
     })
   }
   reset() {
+    if (this.featured) this.root.remove(this.featured)
+    this.featured = undefined
     for (const c of this.traffic.values()) this.root.remove(c)
     this.traffic.clear()
+    this.returning.clear()
     for (const car of this.rivals) this.root.remove(car.node)
     this.rivals.length = 0
     this.marks.reset()
   }
-  update(r: StreetRace, fog: T.Color, angle: number, quality = 1, still = false) {
-    this.marks.update(r)
-    const { x, z } = r.pos
+  update(
+    r: StreetRace,
+    fog: T.Color,
+    angle: number,
+    quality = 1,
+    still = false,
+    lineup?: ReturnType<typeof filmLineup>,
+  ) {
+    this.lights.visible = !!lineup
+    if (lineup && r.turn) {
+      const heading = Math.round(r.turn.heading / (Math.PI / 2)) * (Math.PI / 2)
+      this.lights.position.set(
+        finishX + radius * Math.sin(heading),
+        0,
+        finishZ - radius * Math.cos(heading),
+      )
+      this.lights.rotation.y = -heading
+    }
+    const time = still ? undefined : r.time + r.finishAge
+    this.marks.mesh.visible = !lineup?.still
+    this.marks.update(0, Math.abs(r.slideAngle) >= 0.16 || Math.abs(r.vx) >= 6 ? r.pos : undefined)
+    const x = lineup ? finishX : r.pos.x
+    const z = lineup ? finishZ : r.pos.z
     const sin = Math.sin(angle),
       cos = Math.cos(angle)
     this.root.rotation.y = angle
@@ -269,11 +329,14 @@ export class StreetScene {
       this.tiles.forEach((list, k) => list.slice(count[k]).forEach((o) => (o.visible = false)))
     }
     this.gates.forEach((g, i) => (g.visible = i === r.gates))
+    if (!this.rivals.length) {
+      this.rivals = r.bots.map((b) => this.models.get(b.model))
+      for (const car of this.rivals) this.root.add(car.node)
+    }
     for (const car of r.cars) {
       const dx = car.pos.x - x,
         dz = car.pos.z - z
-      // The chase camera is up to 11 m behind the player. Let Three.js
-      // frustum-cull nearby geometry, including cars overtaking from behind.
+      // Let the camera frustum handle nearby traffic throughout the handbrake turn.
       const visible = dx * dx + dz * dz < 310 ** 2
       let obj = this.traffic.get(car)
       if (!obj && !visible) continue
@@ -283,31 +346,72 @@ export class StreetScene {
         this.traffic.set(car, obj)
       }
       obj.visible = visible
-      if (visible) {
+      if (!visible) this.returning.delete(car)
+      else {
         obj.position.set(car.pos.x, 0, car.pos.z)
         obj.rotation.y = -car.pos.angle
+        if (lineup) this.routeAroundLineup(car, obj, dx, dz)
       }
     }
-    if (!this.rivals.length) {
-      this.rivals = r.bots.map((b) => this.models.get(b.model))
-      for (const car of this.rivals) this.root.add(car.node)
-    }
     const detail = [10, 14, 20][quality]
+    let featured: T.Group | undefined
     r.bots.forEach((b, i) => {
       const { node, update } = this.rivals[i]
       const tag = this.tags[i]
-      const dx = b.pos.x - x,
-        dz = b.pos.z - z
-      const d = Math.hypot(dx, dz)
+      const at = b.pos
+      if (b.turn) this.marks.update(i + 1, b.speed > 2 && Math.abs(b.skew) > 0.16 ? at : undefined)
+      const d = Math.hypot(at.x - x, at.z - z)
+      tag.visible = !r.finished && !b.turn && d < 145
+      tag.position.set(at.x, 2.05, at.z)
       node.visible = d < 310
-      if (node.visible) {
-        node.position.set(b.pos.x, 0, b.pos.z)
-        node.rotation.y = -b.pos.angle
-        update(b, d, detail, still ? undefined : r.time)
+      if (!node.visible) return
+      // The close-up may upgrade the mesh, never the driver's pose.
+      if (
+        quality &&
+        lineup &&
+        typeof b.model !== 'number' &&
+        (b === lineup.subject || b === lineup.next)
+      ) {
+        const full = this.players.get(b.model)
+        if (full?.prepare() === 'ready' && b === lineup.subject) {
+          featured = full.node
+          full.flare.opacity = 0
+          full.lamps.opacity = 0.85
+          full.drive(b.wheelDistance / full.node.scale.x, 0, false, 0, 0, b.speed, time)
+          featured.position.set(at.x, 0, at.z)
+          featured.rotation.set(0, -at.angle, 0)
+          node.visible = false
+          return
+        }
       }
-      tag.visible = d < 145
-      tag.position.set(b.pos.x, 2.05, b.pos.z)
+      node.position.set(at.x, 0, at.z)
+      node.rotation.y = -at.angle
+      update(b, lineup && b.turn ? 0 : d, detail, time)
     })
+    if (featured !== this.featured) {
+      if (this.featured) this.root.remove(this.featured)
+      if (featured) this.root.add(featured)
+      this.featured = featured
+    }
+  }
+
+  // Divert approaching traffic before the parked cars. Civilians already
+  // in the junction at the cut continue on their original trajectories.
+  private routeAroundLineup(car: StreetRace['cars'][number], node: T.Group, dx: number, dz: number) {
+    const heading = (car.path.dir * Math.PI) / 2
+    const sin = Math.sin(heading),
+      cos = Math.cos(heading)
+    const along = dx * sin - dz * cos
+    if (along < -radius) {
+      this.returning.add(car)
+      return
+    }
+    if (!this.returning.has(car)) return
+    const turn = Math.PI * clamp((along + radius) / (2 * radius), 0, 1)
+    const back = Math.max(radius, along) - Math.abs(car.x) * Math.sin(turn)
+    const across = car.x * Math.cos(turn)
+    node.position.set(finishX + across * cos - back * sin, 0, finishZ + across * sin + back * cos)
+    node.rotation.y += Math.sign(car.x) * turn
   }
 
   // Resolve nameplates in camera space. Prioritize the nearer car when

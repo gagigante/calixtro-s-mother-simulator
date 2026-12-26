@@ -530,6 +530,85 @@ try {
   })
   assert.equal(grain.bytes, grain.texels)
   assert.equal(grain.mipmaps, true)
+  // Start just outside the last gate. Stagger the arrivals on either side of
+  // the camera cut and let the normal clock, physics and audio run throughout.
+  await page.evaluate(async () => {
+    const { StreetRace } = await import('/src/street.ts')
+    const { StreetScene } = await import('/src/street-scene.ts')
+    const { pose, checkpoints } = await import('/src/course.ts')
+    const { lane } = await import('/src/simulation.ts')
+    const update = StreetScene.prototype.update
+    let vehicle
+    window.civilTraffic = {}
+    window.rivalAtFinish = {}
+    StreetScene.prototype.update = function (r, ...args) {
+      update.call(this, r, ...args)
+      if (r.cars.length !== 1) return
+      const rival = r.bots[0]
+      if (rival.turn) {
+        const mesh = this.rivals[0].node
+        if (
+          !mesh.visible ||
+          mesh.position.x !== rival.pos.x ||
+          mesh.position.z !== rival.pos.z ||
+          mesh.rotation.y !== -rival.pos.angle
+        )
+          throw Error('Camera moved the rival')
+        if (!this.lights.visible) window.rivalAtFinish.turn = true
+        else if (rival.speed === 0) window.rivalAtFinish.parked = true
+      }
+      const car = r.cars[0]
+      const node = this.traffic.get(car)
+      vehicle ??= node
+      if (!node?.visible || node !== vehicle) throw Error('Civilian vanished at the finish')
+      const distance = Math.hypot(car.pos.x - r.pos.x, car.pos.z - r.pos.z)
+      if (!r.finished) window.civilTraffic.before = node.position.z
+      else if (this.lights.visible) window.civilTraffic.results = node.position.z
+      else if (distance < 15) window.civilTraffic.turn = node.position.z
+    }
+    const step = StreetRace.prototype.step
+    StreetRace.prototype.step = function (input, dt) {
+      StreetRace.prototype.step = step
+      this.time = 125
+      this.cars.length = 1
+      const civil = this.cars[0]
+      civil.path = { next: checkpoints.at(-1), dir: 0, turn: 0, left: 15 }
+      civil.x = civil.target = lane(2)
+      civil.pos = pose(civil.path, civil.x)
+      for (const [i, d] of [this, this.bots[0], this.bots[1]].entries()) {
+        d.path = { next: checkpoints.at(-1), dir: 0, turn: 0, left: [28, 64, 325][i] }
+        if (d !== this) d.x = lane(i)
+        d.pos = pose(d.path, lane(i))
+        d.speed = 220
+        d.gates = checkpoints.length - 1
+      }
+      step.call(this, input, dt)
+    }
+  })
+  await click('street')
+  await click('start0')
+  await screen('finish')
+  assert.match(await page.locator('.finish-place').innerText(), /1º LUGAR/i)
+  assert.equal(await themePlaying(), false)
+  await screen('over')
+  const arrivals = page.locator('#finishers li')
+  assert.equal(await arrivals.count(), 2)
+  const myTime = await page.locator('#finishers .mine time').textContent()
+  assert.match(myTime, /^02:05,/)
+  await press('ArrowDown')
+  await waitForTheme('menu.mp3')
+  await arrivals.nth(2).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.rivalAtFinish), { turn: true, parked: true })
+  const trafficAtFinish = await page.evaluate(() => window.civilTraffic)
+  assert.ok(
+    trafficAtFinish.before > trafficAtFinish.turn && trafficAtFinish.turn > trafficAtFinish.results,
+  )
+  assert.deepEqual(await arrivals.locator('strong').allTextContents(), ['Você', 'Nina', 'Beto'])
+  assert.equal(await page.locator('#finished-count').textContent(), '3 / 10')
+  assert.equal(await page.locator('#finishers .mine time').textContent(), myTime)
+  assert.equal(await page.locator('.street-results .active').getAttribute('data-action'), 'songs')
+  await press('Enter')
+  await screen('songs')
   await page.close()
   // An undecodable AVIF should recover both the race sky and the no-WebGL cover.
   const flat = await browser.newPage({ reducedMotion: 'reduce' })
@@ -871,6 +950,7 @@ try {
     const drive = testDriver()
     StreetRace.prototype.step = function (input, dt) {
       for (let i = 0; i < 90 && !this.finished; i++) step.call(this, drive(this), dt)
+      if (this.finished) StreetRace.prototype.step = step
     }
   })
   await phone.locator('[data-action=retry]').tap()
@@ -881,6 +961,15 @@ try {
   assert.ok(grid.includes('palio') && grid.includes('palioMordeFronha'))
   assert.deepEqual(await phone.evaluate(() => window.nearCars), [true, true, true, true])
   assert.match(await phone.locator('.result').innerText(), /7 \/ 7/)
+  assert.equal(await phone.locator('#finishers .mine').count(), 1)
+  assert.ok(
+    await phone
+      .locator('#finishers')
+      .evaluate(
+        (list) =>
+          list.getBoundingClientRect().bottom <= innerHeight && list.scrollWidth <= list.clientWidth,
+      ),
+  )
   assert.equal(await phone.evaluate(() => localStorage.getItem('calix.records')), beforeStreet)
   await phone.locator('[data-action=retry]').tap()
   await phone.locator('#map').waitFor()

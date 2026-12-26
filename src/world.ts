@@ -6,6 +6,8 @@ import * as T from 'three'
 import { trafficTemplates, glowTex } from './models'
 import { StreetRace } from './street'
 import { StreetScene } from './street-scene'
+import { filmLineup, filmTurn } from './street-camera'
+import { finishX, finishZ, turnDuration } from './street-finish'
 import { RivalCars } from './rival-cars'
 import { road, tile, gantry } from './scenery'
 import { Race, approach, center, clamp, district, sectorLength, slope } from './simulation'
@@ -117,6 +119,7 @@ export class World {
   private effects = new Particles()
   private crashProgress = 0
   private chaseAngle = 0
+  private finishShot?: ReturnType<typeof filmLineup>
   private pitch = 0
   private ambient = new T.HemisphereLight(0xffeaff, 0x9c72ae, 1.64)
   private street?: StreetScene
@@ -132,6 +135,8 @@ export class World {
   private copies = new Map<T.Group, T.Group[]>()
   private traffic = new Map<number, T.Group>()
   private smoke: T.Sprite[] = []
+  private smokeIndex = 0
+  private lastSmoke = 0
   private dark = 0
   private fov = 58
   private roll = 0
@@ -295,36 +300,55 @@ export class World {
     }
   }
   private tireSmoke(r: Race, dt: number) {
-    this.smoke.forEach((p, i) => {
-      if (p.visible) {
-        if (p.parent === this.scene) p.position.z += (dt * r.speed) / 3.6
-        p.material.opacity -= dt * 0.92
-        p.scale.addScalar(dt * 5)
-        p.position.y += dt * 2.15
-        if (p.material.opacity <= 0) p.visible = false
-      }
-      if (
-        !r.crash &&
-        (Math.abs(r.slideAngle) > 0.16 || (r.scrape > 0 && Math.abs(r.speed) > 12)) &&
-        Math.floor(r.time * 55) % 14 === Math.floor(i / 2)
-      ) {
+    const time = r instanceof StreetRace ? r.time + r.finishAge : r.time
+    for (const p of this.smoke) {
+      if (!p.visible) continue
+      if (p.parent === this.scene) p.position.z += (dt * r.speed) / 3.6
+      p.material.opacity -= dt * 0.92
+      p.scale.addScalar(dt * 5)
+      p.position.y += dt * 2.15
+      if (p.material.opacity <= 0) p.visible = false
+    }
+    if (r.crash) return
+    // Share a bounded pool across the field. Keep the puffs in city
+    // coordinates so a passing car and a camera cut leave them behind.
+    const emit = (opacity: number, at?: StreetRace['pos']) => {
+      for (const x of [-0.8, 0.8]) {
+        const p = this.smoke[this.smokeIndex++ % this.smoke.length]
         p.visible = true
-        p.material.opacity = r.scrape ? 0.42 : clamp(Math.abs(r.slideAngle) * 1.15, 0.12, 0.6)
+        p.material.opacity = opacity
         p.scale.set(1.7, 1.06, 1)
-        p.material.rotation = i * 5
-        const x = (i % 2 ? 1 : -1) * 0.8
-        if (r instanceof StreetRace) {
-          // Leave the smoke at the tyre contact patch in city coordinates.
+        p.material.rotation = this.smokeIndex * 5
+        if (at) {
           if (p.parent !== this.street!.root) this.street!.root.add(p)
-          const sin = Math.sin(r.pos.angle),
-            cos = Math.cos(r.pos.angle)
-          p.position.set(r.pos.x + x * cos - 1.4 * sin, 0.48, r.pos.z + 1.4 * cos + x * sin)
+          const sin = Math.sin(at.angle),
+            cos = Math.cos(at.angle)
+          p.position.set(at.x + x * cos - 1.4 * sin, 0.48, at.z + 1.4 * cos + x * sin)
         } else {
           if (p.parent !== this.scene) this.scene.add(p)
           p.position.set(r.x + x + 1.4 * Math.sin(r.yaw), 0.48, 1.4)
         }
       }
-    })
+    }
+    if (Math.abs(r.slideAngle) > 0.16 || (r.scrape > 0 && Math.abs(r.speed) > 12)) {
+      emit(
+        r.scrape ? 0.42 : clamp(Math.abs(r.slideAngle) * 1.15, 0.12, 0.6),
+        r instanceof StreetRace ? r.pos : undefined,
+      )
+    }
+    if (!(r instanceof StreetRace) || Math.floor(time * 14) === Math.floor(this.lastSmoke * 14)) return
+    this.lastSmoke = time
+    for (const bot of r.bots) {
+      if (
+        !bot.turn ||
+        bot.speed < 18 ||
+        Math.abs(bot.pos.x - r.pos.x) > 80 ||
+        Math.abs(bot.pos.z - r.pos.z) > 80
+      )
+        continue
+      const slip = Math.abs(Math.sin(bot.skew)) * bot.speed
+      if (slip > 15) emit(Math.min(0.32, slip * 0.004), bot.pos)
+    }
   }
   prepareStreet(race: StreetRace) {
     return this.rivals.prepare(race)
@@ -353,6 +377,7 @@ export class World {
           this.templates,
           this.pieces[1].map((p) => p.street!),
           this.rivals,
+          players,
         )
         this.scene.add(this.street.root)
       }
@@ -362,9 +387,33 @@ export class World {
       this.fog.density = 0.008
       this.skyIntensity.value = 0.52
       this.ambient.intensity = 1.32
-      this.chaseAngle = still
-        ? r.travelAngle
-        : approach(this.chaseAngle, r.travelAngle + r.slideAngle * 0.36, 15, dt)
+      if (r.turn && (still || r.finishAge >= turnDuration)) {
+        this.finishShot = filmLineup(camera, r, still, this.finishShot)
+        this.street.update(r, this.fog.color, 0, settings.quality, still, this.finishShot)
+        this.effects.lines.visible = false
+        if (still) this.smoke.forEach((p) => (p.visible = false))
+        else this.tireSmoke(r, dt)
+        player.flare.opacity = 0
+        player.lamps.opacity = 0.88
+        player.drive(
+          r.wheelDistance / player.node.scale.x,
+          r.wheelAngle,
+          r.braking,
+          0,
+          0,
+          r.speed,
+          still ? undefined : r.time + r.finishAge,
+        )
+        player.node.position.set(r.pos.x - finishX, 0.005, r.pos.z - finishZ)
+        player.node.rotation.set(0, -r.pos.angle, 0)
+        sky.offset.set((1 - skyWidth) * 0.5, 0.165 - sky.repeat.y * 0.56)
+        return this.paint(settings.quality)
+      }
+      this.chaseAngle = r.turn
+        ? r.turn.heading
+        : still
+          ? r.travelAngle
+          : approach(this.chaseAngle, r.travelAngle + r.slideAngle * 0.36, 15, dt)
       sky.offset.x = (1 - skyWidth) * (0.5 + 0.45 * Math.sin(this.chaseAngle))
       this.street.update(r, this.fog.color, this.chaseAngle, settings.quality, still)
     } else {
@@ -374,7 +423,7 @@ export class World {
     this.tireSmoke(r, dt)
     const high = settings.camera === 1
     const strike = r.impact
-    const age = strike ? r.time - strike.time + end * 0.72 : Infinity
+    const age = strike ? r.time - strike.time + (street ? r.finishAge : end * 0.72) : Infinity
     const force = still ? 0 : (strike?.strength ?? 0)
     const kick = force * Math.exp(-age * 7)
     const side = strike?.side ?? 0
@@ -396,7 +445,7 @@ export class World {
       this.pitch,
       this.lean,
       r.speed,
-      still || r.crash ? undefined : r.time,
+      still || r.crash ? undefined : r.time + (street ? r.finishAge : 0),
     )
     player.node.position.set(r.x, 0.005, 0)
     const twist = clamp((strike?.twist ?? 0) * 0.02, -0.32, 0.32)
@@ -426,10 +475,15 @@ export class World {
     )
     camera.rotateZ(this.roll)
     camera.updateProjectionMatrix()
-    if (street) this.street!.layoutLabels(camera)
+    if (street && r.turn) filmTurn(camera, r.turn, r.finishAge)
+    else if (street) this.street!.layoutLabels(camera)
     else this.updateTiles()
     sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
-    const renderer = this.display.prepare(settings.quality)
+    this.paint(settings.quality)
+  }
+  private paint(quality: number) {
+    const { sky, camera } = this
+    const renderer = this.display.prepare(quality)
     const { width, height } = renderer.domElement
     // Keep the ordinary background up to the low-quality pixel budget. At
     // small resolutions the extra depth test can cost more than it saves.
@@ -467,6 +521,9 @@ export class World {
     return backdrop
   }
   reset() {
+    this.finishShot = undefined
+    this.lastSmoke = this.smokeIndex = 0
+    this.camera.clearViewOffset()
     this.street?.reset()
     for (const piece of this.tileGroups) piece.solids.visible = false
     for (const o of this.traffic.values()) this.scene.remove(o)
