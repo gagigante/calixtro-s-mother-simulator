@@ -9,18 +9,22 @@ import {
   lorryX,
   underLorry,
   type Bot,
+  type Branch,
+  type Broken,
   type Civilian,
   type Cones,
   type DragRace,
   type Lorry,
   type Runner,
 } from './drag'
-import { buildHighway, fog, haze, sunDirection, waterLevel } from './highway'
-import { curvature, deck, spot, type TrackMap } from './maps'
+import { buildHighway, isHighway } from './highway'
+import { brink, curvature, deck, grade, slope, spot, type TrackMap } from './maps'
 import {
   batch,
   box,
   disk,
+  flat,
+  front,
   glow,
   glowTex,
   halo,
@@ -29,13 +33,16 @@ import {
   plane,
   shadow,
   texture,
+  trafficPaints,
   trafficTemplates,
 } from './models'
 import { Particles } from './particles'
 import { RivalCars } from './rival-cars'
 import { approach, clamp, lane } from './simulation'
 import { marker } from './street-scene'
+import { art, buildTouge, isTouge } from './touge'
 import { TowTruck, type Scene } from './tow'
+import type { Air, Track } from './track-kit'
 import type { Look, PlayerCar, Players } from './world'
 
 // Sideways pull of a bend at a given speed, from -1 to 1.
@@ -51,26 +58,18 @@ const vary = (n: number) => {
   return x - Math.floor(x)
 }
 
-// Warm sky for paint and glass reflections.
-function reflections() {
-  const map = texture(512, 256, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 256)
-    for (const [at, color] of [
-      [0, '#3c5c78'],
-      [0.3, '#8d9690'],
-      [0.46, '#f0c281'],
-      [0.5, '#ffdf9c'],
-      [0.52, '#7d7038'],
-      [1, '#3b3224'],
-    ] as const)
-      g.addColorStop(at, color)
-    c.fillStyle = g
-    c.fillRect(0, 0, 512, 256)
-    const u = Math.atan2(sunDirection.z, sunDirection.x) / (2 * Math.PI) + 0.5
-    halo(c, u * 512, 112, 90, 60, '#fff1c4ff')
-  })
-  map.mapping = T.EquirectangularReflectionMapping
-  return map
+// Sky seen in the paint and the glass, repainted for the light of each map.
+function reflect(env: T.CanvasTexture, air: Air) {
+  const c = (env.image as HTMLCanvasElement).getContext('2d')!
+  const g = c.createLinearGradient(0, 0, 0, 256)
+  for (const [at, color] of air.reflection) g.addColorStop(at, color)
+  c.fillStyle = g
+  c.fillRect(0, 0, 512, 256)
+  const u = Math.atan2(air.sun.z, air.sun.x) / (2 * Math.PI) + 0.5
+  halo(c, u * 512, 112, 90, 60, air.glare)
+  // Dropping the old copy makes the renderer build the reflection again.
+  env.dispose()
+  env.needsUpdate = true
 }
 
 function potholes() {
@@ -248,6 +247,58 @@ function buildLorry(paint: string, name: string) {
   return { node: g, flashers }
 }
 
+// A broken-down car: bonnet up, engine bay open and all four indicators on.
+function breakdown(paint: string, amber: T.Material) {
+  const kit = new T.Group()
+  const panel = plane(kit, matte(paint), 1.62, 0.98, 0, 1.36, -1.3)
+  panel.rotation.x = -0.52
+  plane(kit, flat(0x0d0c0f), 1.56, 0.94, 0, 0.99, -1.62, true)
+  for (const x of [-0.86, 0.86]) for (const z of [-2.38, 2.36]) plane(kit, amber, 1.7, 1.7, x, 0.74, z)
+  return kit
+}
+// The triangle a driver leaves on the road some metres before the car.
+function warning() {
+  const g = new T.Group()
+  const outline = (r: number) =>
+    [0, 1, 2].map(
+      (i) => new T.Vector2(Math.sin((i * Math.PI * 2) / 3) * r, Math.cos((i * Math.PI * 2) / 3) * r),
+    )
+  const shape = new T.Shape(outline(0.52))
+  shape.holes.push(new T.Path(outline(0.27).reverse()))
+  mesh(g, new T.ShapeGeometry(shape), flat(0xf0231a), 0, 0.29, 0)
+  box(g, matte(0x1b1512), 0.5, 0.03, 0.24, 0, 0.02, 0.02)
+  return g
+}
+// A fallen branch across one lane, leaves and all.
+function fallen(seed: number, leaves: T.Material) {
+  const g = new T.Group()
+  const bark = matte(0x5d4631)
+  const stick = (from: T.Vector3, to: T.Vector3, r: number) => {
+    const span = to.clone().sub(from)
+    const o = mesh(g, new T.CylinderGeometry(r * 0.55, r, span.length(), 8), bark)
+    o.position.copy(from).addScaledVector(span, 0.5)
+    o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), span.normalize())
+  }
+  const way = seed % 2 ? 1 : -1
+  stick(new T.Vector3(-1.9 * way, 0.15, 0.25), new T.Vector3(0.3 * way, 0.22, 0), 0.15)
+  stick(new T.Vector3(0.3 * way, 0.22, 0), new T.Vector3(1.8 * way, 0.42, -0.35), 0.1)
+  for (let i = 0; i < 6; i++) {
+    const x = (-0.9 + i * 0.48) * way
+    const tip = new T.Vector3(
+      x + 0.55 * way,
+      0.45 + vary(seed + i) * 0.6,
+      (i % 2 ? 1 : -1) * (0.6 + vary(i) * 0.4),
+    )
+    stick(new T.Vector3(x, 0.2, 0.05), tip, 0.045)
+    for (const turn of [0, 1.4]) {
+      const size = 1.25 + vary(seed * 3 + i) * 0.6
+      const card = plane(g, leaves, size, size * 0.72, tip.x, tip.y * 0.7 + 0.16, tip.z * 0.8)
+      card.rotation.set((vary(i + seed) - 0.5) * 0.7, turn + i, 0)
+    }
+  }
+  return batch(g)
+}
+
 type Puff = {
   sprite: T.Sprite
   velocity: T.Vector3
@@ -314,7 +365,14 @@ export class DragWorld {
   private sparksAt = new T.Group()
   private templates: T.Group[]
   private rivals: RivalCars
-  private tracks = new Map<TrackMap, ReturnType<typeof buildHighway>>()
+  private tracks = new Map<TrackMap, Track>()
+  private track!: Track
+  private air?: Air
+  private env: T.CanvasTexture
+  private sun = new T.DirectionalLight()
+  // Light bounced from the road behind keeps the backlit cars readable.
+  private fill = new T.DirectionalLight()
+  private sky = new T.HemisphereLight()
   private holes = potholes()
   private cone = coneGeometry()
   private coneSkin = new T.MeshLambertMaterial({ vertexColors: true })
@@ -324,7 +382,19 @@ export class DragWorld {
   ]
   private blinker = glow(0xffa21c, 1)
   private race?: DragRace
-  private civilians = new Map<Civilian, { car: T.Group; lamps?: T.Group; axles: T.Mesh[] }>()
+  private civilians = new Map<Civilian | Broken, { car: T.Group; lamps?: T.Group; axles: T.Mesh[] }>()
+  private face = batch(front(new T.Group()))
+  private beam = glow(0xfff1d0, 0.95)
+  private triangle = warning()
+  private triangles = new Map<Broken, T.Group>()
+  private leaves = new T.MeshBasicMaterial({
+    map: art.canopy(),
+    alphaTest: 0.42,
+    side: T.DoubleSide,
+    color: 0xb9c29a,
+  })
+  private foliage?: T.Group[]
+  private branches = new Map<Branch, T.Group>()
   // The wheels of the traffic are part of one fixed mesh, so these turn in front of them.
   private rims = rimPair()
   private rim = new T.MeshLambertMaterial({ map: spokes(), alphaTest: 0.5, side: T.DoubleSide })
@@ -343,6 +413,9 @@ export class DragWorld {
   private fov = 58
   private height = 0
   private swing = 0
+  // Where the player left the road, and where the camera was then.
+  private ledge?: { s: number; side: number; eye: T.Vector3; focus: T.Vector3 }
+  private focus = new T.Vector3()
   private sway = 0
   private lean = 0
   private bank = 0
@@ -352,22 +425,18 @@ export class DragWorld {
     private display: Display,
     private players: Players,
   ) {
-    const env = reflections()
+    const env = texture(512, 256, () => {})
+    env.mapping = T.EquirectangularReflectionMapping
+    this.env = env
     this.chase = new Chase(env)
     this.templates = trafficTemplates(env)
     this.rivals = new RivalCars(players, this.templates, env)
-    this.scene.fog = fog()
-    this.scene.background = haze
-    const sun = new T.DirectionalLight(0xffc681, 2.9)
-    sun.position.copy(sunDirection)
-    // Light bounced from the road behind keeps the backlit cars readable.
-    const fill = new T.DirectionalLight(0xffe6c8, 1.35)
-    fill.position.set(0.5, 0.75, 1)
+    this.fill.position.set(0.5, 0.75, 1)
     this.sparksAt.add(this.sparks.lines)
     this.scene.add(
-      new T.HemisphereLight(0xffe7c4, 0x8f6a45, 1.75),
-      sun,
-      fill,
+      this.sky,
+      this.sun,
+      this.fill,
       this.driver,
       this.props,
       this.puffs.group,
@@ -378,32 +447,52 @@ export class DragWorld {
     return this.rivals.prepare(race)
   }
 
+  // Take the light, the haze and the reflections from the map.
+  private dress(air: Air) {
+    if (this.air === air) return
+    this.air = air
+    this.scene.fog = new T.FogExp2(air.haze, air.density)
+    this.scene.background = air.haze
+    this.sun.position.copy(air.sun)
+    for (const [light, [color, strength]] of [
+      [this.sun, air.key],
+      [this.fill, air.fill],
+    ] as const) {
+      light.color.set(color)
+      light.intensity = strength
+    }
+    this.sky.color.set(air.dome[0])
+    this.sky.groundColor.set(air.dome[1])
+    this.sky.intensity = air.dome[2]
+    reflect(this.env, air)
+  }
   // Lay out a new race. Heavy pieces are shared between retries.
   private setup(r: DragRace) {
     this.race = r
     this.props.clear()
     this.civilians.clear()
     this.crossing.clear()
+    this.triangles.clear()
+    this.branches.clear()
     this.splashed.clear()
     this.poses.clear()
     this.puffs.clear()
-    this.clock =
-      this.height =
-      this.swing =
-      this.sway =
-      this.lean =
-      this.squat =
-      this.budget =
-      this.bank =
-        0
+    this.height = deck(r.map, r.s) ?? 0
+    this.ledge = undefined
+    this.shaken = -1
+    this.clock = this.swing = this.sway = this.lean = this.squat = this.budget = this.bank = 0
     this.fov = 58
     this.rescued = this.chased = undefined
     this.camera.clearViewOffset()
     let track = this.tracks.get(r.map)
     if (!track) {
-      track = buildHighway(r.map)
+      if (isTouge(r.map)) track = buildTouge(r.map)
+      else if (isHighway(r.map)) track = buildHighway(r.map)
+      else throw new Error('No scenery for ' + r.map.id)
       this.tracks.set(r.map, track)
     }
+    this.track = track
+    this.dress(track.air)
     this.props.add(track.root)
 
     const rows: Cones[] = []
@@ -421,10 +510,23 @@ export class DragWorld {
         truck.node.rotation.y = spot(r.map, o.s).yaw + (o.dir > 0 ? 0 : Math.PI)
         this.crossing.set(o, truck)
         this.props.add(truck.node)
+      } else if (o.kind === 'branch') {
+        this.foliage ??= [1, 2, 3].map((seed) => fallen(seed, this.leaves))
+        const branch = this.foliage[o.id % 3].clone()
+        this.branches.set(o, branch)
+        this.props.add(branch)
       } else {
         const car = this.templates[o.color * 3 + o.model].clone()
         let lamps: T.Group | undefined
-        if (o.swerve !== undefined) {
+        if (o.kind === 'broken') {
+          car.add(breakdown(trafficPaints[o.color], this.blinker), this.face.clone())
+          const triangle = this.triangle.clone()
+          this.triangles.set(o, triangle)
+          this.props.add(triangle)
+        } else if (o.oncoming) {
+          car.add(this.face.clone())
+          for (const side of [-1, 1]) plane(car, this.beam, 1.5, 1.05, side * 0.74, 0.7, -2.44)
+        } else if (o.swerve !== undefined) {
           lamps = new T.Group()
           const side = Math.sign(lane(o.swerve) - o.x)
           plane(lamps, this.blinker, 1.9, 1.9, side * 0.88, 0.76, 2.36)
@@ -447,6 +549,7 @@ export class DragWorld {
     // Traffic on the other carriageway turns around before the broken bridge.
     this.oncoming = Array.from({ length: 7 }, (_, i) => {
       const car = this.templates[(i % 7) * 3 + (i % 3)].clone()
+      car.visible = !!r.map.jump
       this.props.add(car)
       return car
     })
@@ -478,7 +581,8 @@ export class DragWorld {
       const { position, rotation } = this.pose
       let along = o.s - (i % 2) * 0.5,
         across = lane(o.lane) + offset
-      position.y = 0
+      const floor = r.map.touge ? deck(r.map, along)! : 0
+      position.y = floor
       rotation.set(0, vary(seed), 0)
       if (age) {
         // Ballistic flight, then a short roll along the asphalt.
@@ -489,7 +593,7 @@ export class DragWorld {
         const ahead = 17 + vary(seed + 1) * 15
         across += (offset + vary(seed + 2) - 0.5) * 4.2 * (t + slide * 0.35)
         along += ahead * (t + slide * 0.35)
-        position.y = Math.max(0.12, vy * t - 4.905 * t * t)
+        position.y = floor + Math.max(0.12, vy * t - 4.905 * t * t)
         const spin = (t + slide * 0.5) * (7 + vary(seed + 3) * 9)
         rotation.set(age > airtime ? Math.PI / 2 : spin, spin * 0.7, age > airtime ? 0 : spin * 0.4)
       }
@@ -510,8 +614,9 @@ export class DragWorld {
       const ahead = o.s - r.s
       car.visible = ahead > -30 && ahead < 900
       if (!car.visible) continue
-      let x = civilianX(o, time)
-      let turn = -(civilianX(o, time + 0.05) - x) * 0.64
+      const parked = o.kind === 'broken'
+      let x = parked ? lane(o.lane) : civilianX(o, time)
+      let turn = parked ? 0 : -(civilianX(o, time + 0.05) - x) * 0.64
       if (o.struck !== undefined) {
         const t = 1 - Math.exp(-(time - o.struck) * 2.6)
         const side = o.id % 2 ? 1 : -1
@@ -520,13 +625,43 @@ export class DragWorld {
       }
       const p = spot(r.map, o.s, x)
       car.position.set(p.x, deck(r.map, o.s) ?? 0, p.z)
-      car.rotation.y = p.yaw + turn
+      // The left half of the mountain road faces the other way.
+      const facing = parked ? o.lane === 0 : o.oncoming
+      const pitch = r.map.touge ? grade(r.map, o.s) : 0
+      car.rotation.set(facing ? -pitch : pitch, p.yaw + turn + (facing ? Math.PI : 0), 0, 'YXZ')
       for (const axle of axles) {
         axle.visible = Math.abs(ahead) < 80
         // Slower than the real thing, which would seem to stand still or run backwards on screen.
-        axle.rotation.x = -(o.s * 0.9) % (Math.PI * 2)
+        axle.rotation.x = ((facing ? 1 : -1) * o.s * 0.9) % (Math.PI * 2)
       }
-      if (lamps) lamps.visible = o.signal !== undefined
+      if (lamps && !parked) lamps.visible = o.signal !== undefined
+    }
+    for (const [o, triangle] of this.triangles) {
+      const s = o.s - 17
+      const near = r.racers.some((q) => Math.abs(q.s - s) < 2.4 && Math.abs(q.x - lane(o.lane)) < 1.3)
+      // Run over, it stays flat on the road.
+      if (near) triangle.userData.flat = true
+      const p = spot(r.map, s, lane(o.lane))
+      triangle.position.set(p.x, deck(r.map, s) ?? 0, p.z)
+      triangle.rotation.set(triangle.userData.flat ? -1.5 : 0, p.yaw, 0, 'YXZ')
+    }
+    for (const [o, branch] of this.branches) {
+      const away = Math.abs(o.s - r.s)
+      branch.visible = away < 420
+      if (!branch.visible) continue
+      const age = o.hit.size ? Math.max(0, time - Math.min(...o.hit.values())) : 0
+      const thrown = 1 - Math.exp(-age * 2.2)
+      const side = o.id % 2 ? 1 : -1
+      const s = o.s + thrown * 15
+      const p = spot(r.map, s, lane(o.lane) + side * thrown * 1.7)
+      const hop = Math.max(0, 5.2 * age - 9.81 * age * age * 0.5) * 0.6
+      branch.position.set(p.x, (deck(r.map, s) ?? 0) + hop, p.z)
+      branch.rotation.set(
+        hop * 0.7,
+        p.yaw + (vary(o.id) - 0.5) * 0.7 + side * thrown * 2.1,
+        hop * 0.5,
+        'YXZ',
+      )
     }
     for (const [o, { node, flashers }] of this.crossing) {
       node.visible = Math.abs(o.s - r.s) < 1000
@@ -541,7 +676,8 @@ export class DragWorld {
   }
   // Traffic on the other carriageway, heading back to the grid.
   private flow(r: DragRace, near: number, time: number) {
-    const from = r.map.bridge - 120
+    if (!r.map.jump) return
+    const from = r.map.jump.bridge - 120
     this.oncoming.forEach((car, i) => {
       const span = from + 260
       const s = from - ((time * 27 + (i * span) / this.oncoming.length + vary(i) * 90) % span)
@@ -571,6 +707,7 @@ export class DragWorld {
     const side = racer.vx ? Math.sign(racer.vx) : racer.id % 2 ? 1 : -1
     if (!pose.roll && wreck) pose.roll = -side
     const yaw = -Math.atan2(racer.vx, Math.max(14, racer.speed / 3.6)) * 0.8 * (1 - wreck)
+    if (racer.out === 'ravine') return this.topple(r, racer, node)
     const p = spot(map, racer.s, racer.x)
     node.position.set(p.x, racer.y + 0.005, p.z)
     node.rotation.set(
@@ -583,6 +720,19 @@ export class DragWorld {
           : pull(map, racer.s, racer.speed) * 0.03,
       'YXZ',
     )
+  }
+
+  // Off the brink the nose drops first. Then the car rolls down the slope and ends on its roof.
+  private topple({ map, time }: DragRace, racer: Runner, node: T.Object3D) {
+    const age = time - racer.ended!
+    const side = Math.sign(racer.x)
+    const roll = -side * (Math.PI + 0.16) * smooth((age - 0.15) / 1.9)
+    const pitch = grade(map, racer.s) - 0.42 * smooth(age / 0.5) * (1 - smooth((age - 1) / 0.9))
+    const yaw = -Math.atan2(racer.vx, Math.max(14, racer.speed / 3.6)) - side * 0.5 * smooth(age / 2)
+    // It turns about its middle, not about the wheels.
+    const p = spot(map, racer.s, racer.x + Math.sin(roll) * 0.6)
+    node.position.set(p.x, racer.y + 0.72 * (1 - Math.cos(roll)), p.z)
+    node.rotation.set(pitch, p.yaw + yaw, roll, 'YXZ')
   }
 
   private breath(r: DragRace, dt: number) {
@@ -654,6 +804,19 @@ export class DragWorld {
               { size: 0.9, life: 0.9, growth: 4.5, opacity: 0.5 },
             )
       }
+      // Earth and torn grass all the way down the slope.
+      if (tick && racer.out === 'ravine' && racer.speed > 4) {
+        const floor = deck(r.map, racer.s)! - slope(Math.abs(racer.x) - brink)
+        if (racer.y - floor < 0.6 && racer.y > this.air!.water.level)
+          for (const side of [-0.8, 0.8])
+            this.puffs.emit(
+              place(racer, jitter() * 3, side, 0.4),
+              send(jitter() * 5, 2 + Math.random() * 3, forward * 0.5),
+              side > 0 ? 0xb98a5e : 0x8d8a4a,
+              { size: 0.9, life: 1.3, growth: 3.6, opacity: 0.7, weight: 3 },
+            )
+      }
+      const { level: waterLevel } = this.air!.water
       if (racer.y < waterLevel + 0.5 && !this.splashed.has(racer)) {
         this.splashed.add(racer)
         for (let i = 0; i < 44; i++) {
@@ -668,8 +831,31 @@ export class DragWorld {
         }
       }
     }
+    for (const o of this.branches.keys())
+      for (const [id, when] of o.hit) {
+        if (this.clock - when > 0.1 || when <= this.shaken) continue
+        this.shaken = when
+        const racer = r.racers.find((q) => q.id === id)!
+        for (let i = 0; i < 26; i++) {
+          const p = spot(r.map, racer.s + 1.6, racer.x + (Math.random() - 0.5) * 2.6)
+          at.set(p.x, racer.y + 0.4 + Math.random() * 0.7, p.z)
+          const pace = -(racer.speed / 3.6) * (0.35 + Math.random() * 0.5)
+          const aside = (Math.random() - 0.5) * 7
+          this.puffs.emit(
+            at,
+            [
+              aside * Math.cos(p.yaw) + pace * Math.sin(p.yaw),
+              2.5 + Math.random() * 4,
+              pace * Math.cos(p.yaw) - aside * Math.sin(p.yaw),
+            ],
+            [0x5d7a2a, 0x87a03c, 0x3f5a1e][i % 3],
+            { size: 0.24 + Math.random() * 0.2, life: 1.5, growth: 0, opacity: 1, weight: 7 },
+          )
+        }
+      }
     this.puffs.update(dt)
   }
+  private shaken = -1
 
   render(r: DragRace, settings: Look, dt: number) {
     const player = this.players.get(settings.car)
@@ -680,7 +866,10 @@ export class DragWorld {
     const step = clamp(r.time - this.clock, 0, 0.1)
     this.clock = r.time
     const still = settings.reduced
-    this.tracks.get(r.map)!.update(r.time)
+    const { track } = this
+    track.update(r.time)
+    track.detail?.(settings.quality)
+    if (track.sunlight) this.sun.intensity = track.air.key[1] * (still ? 0.8 : track.sunlight(r.s))
     this.obstacles(r)
 
     player.flare.opacity = r.boosting ? 0.8 + 0.2 * Math.random() : 0
@@ -733,6 +922,8 @@ export class DragWorld {
   private vacate() {
     for (const { car } of this.civilians.values()) car.visible = false
     for (const { node } of this.crossing.values()) node.visible = false
+    for (const o of [...this.triangles.values(), ...this.branches.values()]) o.visible = false
+    this.sun.intensity = this.track.air.key[1]
     for (const { car, tag } of this.grid) car.node.visible = tag.visible = false
     this.pins!.mesh.visible = false
     this.sparks.lines.visible = false
@@ -752,7 +943,7 @@ export class DragWorld {
     }
     const time = (this.chased = settings.reduced ? Chase.settled : this.chased + dt)
     const rolled = chase.stage(r.map, time, player.node)
-    this.tracks.get(r.map)!.update(r.time + time)
+    this.track.update(r.time + time)
     this.flow(r, chase.at, r.time + time)
     player.flare.opacity = 0
     player.lamps.opacity = 0.8
@@ -766,7 +957,11 @@ export class DragWorld {
     if (!this.rescued) {
       const sunk = r.out === 'water'
       const twist = r.out === 'crash' ? (this.poses.get(r)?.roll ?? 1) * 1.05 : 0
-      this.rescued = { scene: { map: r.map, s: r.s, x: r.x, twist, sunk }, time: 0, drops: 0 }
+      const { s, side } =
+        r.out === 'ravine'
+          ? (this.ledge ?? { s: r.s, side: Math.sign(r.x) })
+          : { s: r.s, side: undefined }
+      this.rescued = { scene: { map: r.map, s, x: r.x, twist, sunk, side }, time: 0, drops: 0 }
       this.vacate()
       this.props.add(this.tow.node)
     }
@@ -774,7 +969,7 @@ export class DragWorld {
     rescued.time = settings.reduced ? TowTruck.settled : rescued.time + dt
     const { scene, time } = rescued
     const now = r.time + time
-    this.tracks.get(r.map)!.update(now)
+    this.track.update(now)
     this.flow(r, r.s, now)
     const rolled = tow.stage(scene, time, player.node)
     player.flare.opacity = 0
@@ -791,6 +986,7 @@ export class DragWorld {
   // Leftover smoke, or water running out of the car.
   private trail(r: DragRace, at: T.Vector3, rescued: { time: number; drops: number }, dt: number) {
     const { time } = rescued
+    const waterLevel = this.air!.water.level
     rescued.drops += dt
     if (rescued.drops > 0.05) {
       rescued.drops = 0
@@ -812,6 +1008,15 @@ export class DragWorld {
               { size: 0.6, life: 1.1, growth: 1.8, opacity: 0.7, weight: 9 },
             )
           }
+      } else if (r.out === 'ravine') {
+        // Dust under the car while the cable drags it up the slope.
+        if (time > 0.4 && time < 3.6)
+          this.puffs.emit(
+            at.clone().add(new T.Vector3(near() * 2, 0.2, near() * 2)),
+            [near() * 2, 0.8, near() * 2],
+            0xc09a6c,
+            { size: 0.7, life: 1.5, growth: 1.9, opacity: 0.5 },
+          )
       } else if (time < 7) {
         const black = r.out === 'blown'
         const from = at.clone().add(new T.Vector3(near() * 0.6, 1, near() * 0.6))
@@ -841,6 +1046,7 @@ export class DragWorld {
     const { camera } = this
     const { map } = r
     camera.aspect = innerWidth / innerHeight
+    if (r.out === 'ravine') return this.overlook(r)
     const still = settings.reduced,
       portrait = camera.aspect < 1,
       high = settings.camera === 1
@@ -884,16 +1090,37 @@ export class DragWorld {
       r.s + ahead,
       r.x * (0.78 + this.swing * 0.22) + this.sway * 2 + this.bank * (portrait ? 1.1 : 2.4),
     )
-    camera.lookAt(
+    this.focus.set(
       target.x,
       // Portrait screens lift the car clear of the dial and buttons.
       drowned
-        ? Math.max(r.y, waterLevel)
+        ? Math.max(r.y, this.air!.water.level)
         : this.height + (high ? 0.33 : -0.26) - (portrait ? 2.3 : 0) + this.swing * 0.7,
       target.z,
     )
+    camera.lookAt(this.focus)
     camera.rotateZ(still ? 0 : clamp(r.vx / 10, -1, 1) * 0.02 + this.bank * 0.03 - this.swing * 0.035)
     camera.fov = this.fov - this.swing * 5
+    camera.updateProjectionMatrix()
+  }
+  // The camera keeps to the edge of the road, behind the car, and watches it go down.
+  private overlook(r: DragRace) {
+    const { camera, focus } = this
+    const { map } = r
+    this.ledge ??= {
+      s: r.s,
+      side: Math.sign(r.x),
+      eye: camera.position.clone(),
+      focus: focus.clone(),
+    }
+    const { side, eye } = this.ledge
+    const age = r.time - r.ended!
+    const along = r.s - 10
+    const stop = spot(map, along, side * 7)
+    camera.position.set(stop.x, deck(map, along)! + 3, stop.z).lerp(eye, 1 - smooth(age / 1.3))
+    const car = spot(map, r.s, r.x)
+    focus.set(car.x, r.y + 0.6, car.z).lerp(this.ledge.focus, 1 - smooth(age / 0.45))
+    camera.lookAt(focus)
     camera.updateProjectionMatrix()
   }
 }

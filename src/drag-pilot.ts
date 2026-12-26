@@ -1,18 +1,18 @@
-import type { DragRace, Runner } from './drag.ts'
+import type { DragRace, Pedals, Runner } from './drag.ts'
 import {
   berth,
   civilianX,
-  cruising,
   bands,
   gears,
   lanes,
+  pace,
   redline,
   revs,
   underLorry,
   wreckX,
 } from './drag.ts'
 import { chassis } from './contact.ts'
-import { jumpSpeed } from './maps.ts'
+import { approachSpeed, jumpSpeed } from './maps.ts'
 import { clamp, lane } from './simulation.ts'
 
 // Presses the same buttons as the player. Skill decides how often they miss.
@@ -23,6 +23,9 @@ export type Pilot = {
   shiftAt: number
   gear: number
   wait?: number
+  // The bend this driver is judging, and how close to its limit they mean to go.
+  bend?: number
+  nerve?: number
   launch: (random: () => number) => number
 }
 
@@ -42,28 +45,37 @@ function plan(p: Pilot, gear: number, random: () => number) {
 }
 
 function choose(race: DragRace, r: Runner, p: Pilot, random: () => number) {
-  const costs = lanes.map((i) => Math.abs(i - r.lane) * 4)
+  // On a two-way road everybody belongs on the right, and nobody lingers in the wrong lane.
+  const mountain = !!race.map.touge
+  const habit = mountain ? [9, 13, 0, 5] : [0, 0, 0, 0]
+  const costs = lanes.map((i) => Math.abs(i - r.lane) * 4 + habit[i])
   const halfWidth = chassis[r.model].halfWidth + berth
   const sees = (id: number, odds: number) => {
     if (!p.noticed.has(id)) p.noticed.set(id, random() < odds)
     return p.noticed.get(id)
   }
   for (const o of race.obstacles) {
-    const speed = o.kind === 'car' ? cruising : 0
-    const wait = (o.s - r.s - 4) / Math.max(6, (r.speed - speed) / 3.6)
-    if (o.s - r.s < (o.kind === 'car' ? -5.2 : -3) || wait > 3.4) continue
-    if (o.kind === 'hole' || o.kind === 'cones') {
-      if (wait < 1.9 && sees(o.id, p.skill)) costs[o.lane] += o.kind === 'hole' ? 46 : 30
+    // A car that is pulling away leaves room to tuck in behind it.
+    if (mountain && o.s - r.s > 8.5 && pace(o) > r.speed + 4) continue
+    if (race.shoves(r, o)) continue
+    const wait = (o.s - r.s - 4) / Math.max(6, (r.speed - pace(o)) / 3.6)
+    const solid = o.kind === 'car' || o.kind === 'broken'
+    if (o.s - r.s < (solid ? -race.blind(r, o) : -3) || wait > 3.4) continue
+    if (o.kind === 'hole' || o.kind === 'cones' || o.kind === 'branch') {
+      if (wait < 1.9 && sees(o.id, p.skill)) costs[o.lane] += o.kind === 'cones' ? 30 : 46
       continue
     }
-    if (!sees(o.id, 0.9 + 0.1 * p.skill)) continue
+    // Two lanes bring twice the traffic, so everybody pays more attention.
+    if (!sees(o.id, mountain ? 0.97 + 0.03 * p.skill : 0.9 + 0.1 * p.skill)) continue
     const urgency = 1000 - 180 * Math.max(0, wait)
     for (const i of lanes) {
       const blocked =
         o.kind === 'car'
           ? Math.abs(civilianX(o, race.time) - lane(i)) < 2.1 ||
             (o.signal !== undefined && o.swerve === i)
-          : underLorry(o, lane(i), race.time + Math.max(0, wait), halfWidth) === 'solid'
+          : o.kind === 'broken'
+            ? o.lane === i
+            : underLorry(o, lane(i), race.time + Math.max(0, wait), halfWidth) === 'solid'
       if (blocked) costs[i] += urgency
       else if (o.kind === 'lorry') {
         // Prefer the middle of the opening, where a moving trailer leaves more room.
@@ -98,8 +110,43 @@ function choose(race: DragRace, r: Runner, p: Pilot, random: () => number) {
   return best
 }
 
-export function pilot(race: DragRace, r: Runner, p: Pilot, random: () => number) {
-  if (r.out || r.finish !== undefined || r.airborne) return false
+// Whether whatever is ahead in this lane is already within braking distance.
+function tailgating(race: DragRace, r: Runner, p: Pilot) {
+  return race.obstacles.some((o) => {
+    const solid = o.kind === 'broken' || (o.kind === 'car' && !o.oncoming)
+    if (!solid || race.shoves(r, o) || p.noticed.get(o.id) === false) return false
+    const gap = o.s - r.s - 4.8
+    const closing = (r.speed - pace(o)) / 3.6
+    if (gap < -4 || gap > 90 || closing <= -1) return false
+    const x = o.kind === 'car' ? civilianX(o, race.time) : lane(o.lane)
+    const apart = Math.abs(x - r.x)
+    // On the way out of the lane, what matters is getting clear in time.
+    if (Math.abs(x - lane(r.lane)) > 2.1)
+      return apart < 1.95 && gap > 0 && gap < closing * ((1.95 - apart) / 7 + 0.05)
+    // From a standstill, creep up to the bumper to clear whatever blocks the side.
+    return gap < (r.speed < 9 ? 1 : 3) + closing * 0.15 + closing ** 2 / 38
+  })
+}
+
+// Slow down for the bend ahead. A poor judge arrives too fast now and then.
+function corner(race: DragRace, r: Runner, p: Pilot, random: () => number) {
+  const { map } = race
+  const next = map.bends.findIndex(([from, length]) => from + length > r.s)
+  if (p.bend !== next) {
+    p.bend = next
+    const sloppy = 1 - p.skill
+    const blunder = random() < sloppy * 0.12 ? 0.05 + random() * 0.14 : 0
+    p.nerve = 0.985 - random() * 0.2 * sloppy + blunder
+  }
+  // The pedal takes a moment to bite.
+  const target = approachSpeed(map, r.s + r.speed * 0.03) * p.nerve!
+  const brake = r.speed > target
+  return { brake, ease: brake || r.speed > target - 4 }
+}
+
+export function pilot(race: DragRace, r: Runner, p: Pilot, random: () => number): Pedals {
+  const pedals = (nitro: boolean, brake = false, gas = !brake) => ({ gas, brake, nitro })
+  if (r.out || r.finish !== undefined || r.airborne) return pedals(false)
   if (p.gear !== r.gear) plan(p, r.gear, random)
   if (r.gear < gears.length - 1 && revs(r) >= p.shiftAt) {
     p.wait = (p.wait ?? 0) - 1 / 120
@@ -111,10 +158,19 @@ export function pilot(race: DragRace, r: Runner, p: Pilot, random: () => number)
     const target = choose(race, r, p, random)
     if (target !== r.lane) race.command(r, target < r.lane ? 'left' : 'right')
   }
-  // Save a little for the ramp, then spend whatever it takes to clear it.
-  const left = race.map.lip - r.s
-  const needed = jumpSpeed(race.map) + 25
-  if (left > 0 && left < 420) return r.speed < needed || r.fuel > 30
   const reserve = 40 * clamp(p.skill, 0, 1)
-  return r.gear >= 1 && r.fuel > reserve + (r.boosting ? 0 : 14)
+  const spend = r.gear >= 1 && r.fuel > reserve + (r.boosting ? 0 : 14)
+  const { map } = race
+  if (map.touge) {
+    const { brake, ease } = corner(race, r, p, random)
+    if (brake || tailgating(race, r, p)) return pedals(false, true)
+    // Nitro only pays where there is road left to use it.
+    return pedals(spend && !ease && approachSpeed(map, r.s + 70) > r.speed + 20, false, !ease)
+  }
+  if (!map.jump) return pedals(spend)
+  // Save a little for the ramp, then spend whatever it takes to clear it.
+  const left = map.jump.lip - r.s
+  const needed = jumpSpeed(map.jump) + 25
+  if (left > 0 && left < 420) return pedals(r.speed < needed || r.fuel > 30)
+  return pedals(spend)
 }

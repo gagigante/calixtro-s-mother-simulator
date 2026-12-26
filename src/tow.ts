@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { batch, box, disk, flat, glow, matte, mesh, plane, shadow, texture } from './models'
-import { deck, spot, type TrackMap } from './maps'
-import { clamp } from './simulation'
+import { brink, deck, grade, slope, spot, type TrackMap } from './maps'
+import { clamp, lane } from './simulation'
 
 // The flatbed of the player's own garage collects the car after a lost race. The truck faces -z and its bed opens at +z.
 const smooth = (t: number) => {
@@ -25,7 +25,13 @@ const waiting = 9.6
 const overboard = 9
 const edge = 5.8
 
-const shots = { drag: { load: 8.8, leave: 11.6 }, water: { load: 9.2, leave: 11.8 } }
+const shots = {
+  drag: { load: 8.8, leave: 11.6 },
+  water: { load: 9.2, leave: 11.8 },
+  // The truck stands across the road, so the cut comes before it has to turn.
+  ravine: { load: 9.2, leave: 10.3 },
+}
+const timing = ({ sunk, side }: Scene) => shots[side ? 'ravine' : sunk ? 'water' : 'drag']
 
 const flames = (c: CanvasRenderingContext2D, w: number, h: number, base: number, reach: number) => {
   for (const [color, scale] of [
@@ -173,9 +179,14 @@ export type Scene = {
   s: number
   x: number
   twist: number
+  // Hoisted out of the reservoir, or from the ravine on this side of the road.
   sunk: boolean
+  side?: number
 }
 type Pose = { position: T.Vector3; yaw: number; pitch: number; roll: number }
+
+// Lane of the way back: the other carriageway, or the oncoming lane of the mountain road.
+const homeward = (map: TrackMap) => (map.touge ? lane(1) : -30.7)
 
 export class TowTruck {
   private parts = build()
@@ -192,8 +203,9 @@ export class TowTruck {
 
   // Place the truck and the car for a moment of the scene. Returns how far the car's wheels rolled.
   stage(scene: Scene, time: number, car: T.Object3D) {
-    const { map, sunk } = scene
-    const { load, leave } = shots[sunk ? 'water' : 'drag']
+    const { map, sunk, side } = scene
+    const { load, leave } = timing(scene)
+    const craned = sunk || !!side
     const blink = Math.sin(time * 9)
     this.parts.beacons.forEach(
       (light, i) => (light.material.opacity = Math.max(0.08, i ? blink : -blink)),
@@ -201,12 +213,16 @@ export class TowTruck {
     const touring = time >= leave
     const away = Math.max(0, time - load)
     // Work from ahead of the car, or from behind when the road ends there.
-    const land = map.lip + map.gap
-    const dir = !sunk && (scene.s + 50 < map.lip || scene.s > land) ? 1 : -1
+    const { lip, gap } = map.jump ?? { lip: Infinity, gap: 0 }
+    const dir = !sunk && (scene.s + 50 < lip || scene.s > lip + gap) ? 1 : -1
+    this.dir = dir
     if (touring) this.tour(map, scene, time - leave)
-    else {
+    else if (side) {
+      this.site(scene, dir).decompose(this.node.position, this.node.quaternion, this.node.scale)
+      this.node.translateZ(-1.6 * away * away)
+    } else {
       const arriving = sunk ? 0 : 15 * (1 - during(time, 0, 2.2)) ** 2
-      const base = sunk ? map.lip - edge : scene.s + dir * waiting
+      const base = sunk ? lip - edge : scene.s + dir * waiting
       const s = base + dir * (arriving + 1.6 * away * away)
       const p = spot(map, s, scene.x)
       const height = (d: number) => deck(map, s + d) ?? 0
@@ -214,19 +230,20 @@ export class TowTruck {
       this.node.position.set(p.x, height(0), p.z)
       this.node.rotation.set(slope, p.yaw + (dir > 0 ? 0 : Math.PI), 0, 'YXZ')
     }
-    const lowered = sunk || touring ? 0 : during(time, 2.2, 3.6) * (1 - during(time, 7.6, 8.8))
+    const lowered = craned || touring ? 0 : during(time, 2.2, 3.6) * (1 - during(time, 7.6, 8.8))
     this.parts.hinge.rotation.x = tilt * lowered
     this.parts.bed.position.z = slide * lowered
 
-    const pose = sunk && !touring ? this.hoist(time) : this.winch(scene, touring ? 99 : time, lowered)
+    const pose =
+      craned && !touring ? this.hoist(time, !!side) : this.winch(scene, touring ? 99 : time, lowered)
     this.node.updateMatrixWorld()
-    if (!touring && !sunk) {
+    if (!touring && !craned) {
       // The approach to the bridge climbs, so the car may have stopped above the truck.
       const climb = (deck(map, scene.s) ?? 0) - (deck(map, scene.s + dir * waiting) ?? 0)
       pose.position.y += climb * (1 - during(time, 3.8, 6))
     }
     // The car stays where it stopped until the winch takes it.
-    const base = !touring && !sunk && time < 3 ? this.site(scene, dir) : this.node.matrixWorld
+    const base = !touring && !craned && time < 3 ? this.site(scene, dir) : this.node.matrixWorld
     car.position.copy(pose.position).applyMatrix4(base)
     this.euler.set(pose.pitch, pose.yaw + (dir > 0 ? 0 : Math.PI), pose.roll, 'YXZ')
     this.spin.setFromRotationMatrix(base)
@@ -269,67 +286,77 @@ export class TowTruck {
     stretch(cable, drum, hook, 0.045)
     return { position, yaw: twist * (1 - during(time, 3.8, 5.4)), pitch, roll: 0 }
   }
-  // Lifted out of the reservoir and swung over the bed.
-  private hoist(time: number): Pose {
-    const up = during(time, 0.7, 4.6),
+  // Lifted out of the reservoir and swung over the bed. From the ravine the car is first dragged up the slope.
+  private hoist(time: number, ravine: boolean): Pose {
+    const up = ravine ? during(time, 3.5, 4.9) : during(time, 0.7, 4.6),
       inboard = during(time, 4.8, 7),
       down = during(time, 7.1, 8.6)
     const rest = pivot.y + top
-    const y = mix(mix(-12.6, 3.1, up), rest, down)
-    const z = mix(overboard, pivot.z + seatAt, inboard)
+    const climbed = ravine ? during(time, 0.3, 3.7) : 1
+    const start = mix(overboard + 19, overboard, climbed)
+    const below = (at: number) => -slope(Math.max(0, at - edge))
+    const y = mix(mix(ravine ? below(start) : -12.6, 3.1, up), rest, down)
+    const z = mix(start, pivot.z + seatAt, inboard)
+    const steep = ravine ? Math.atan2(below(start - 1.3) - below(start + 1.3), 2.6) * (1 - up) : 0
     const loose = (1 - down) * (0.3 + 0.7 * up)
     const sway = Math.sin(time * 1.9) * 0.07 * loose
     const position = new T.Vector3(sway * 3, y, z)
     const { arm, boom, cable } = this.parts
     const mast = new T.Vector3(0, 2.92, -2.36)
     const folded = during(time, 8.7, 9.6)
-    const tip = new T.Vector3(0, mix(mix(6.4, 5.9, inboard), 3.06, folded), mix(z, 1.5, folded))
+    const reach = Math.min(z, overboard)
+    const tip = new T.Vector3(0, mix(mix(6.4, 5.9, inboard), 3.06, folded), mix(reach, 1.5, folded))
     stretch(arm, mast, mast.clone().lerp(tip, 0.62), 0.24)
     stretch(boom, mast, tip, 0.15)
     cable.visible = time < 8.7
-    stretch(cable, tip, position.clone().setY(y + 1.35), 0.05)
-    return { position, yaw: Math.sin(time * 0.8) * 0.16 * loose, pitch: 0.1 * loose, roll: sway }
+    // Pulled by the nose along the ground, then hung from the roof.
+    const hook = new T.Vector3(0, mix(ravine ? 0.6 : 1.35, 1.35, up), ravine ? -2 * (1 - up) : 0)
+    stretch(cable, tip, hook.applyEuler(new T.Euler(steep, 0, 0)).add(position), 0.05)
+    return { position, yaw: Math.sin(time * 0.8) * 0.16 * loose, pitch: steep + 0.1 * loose, roll: sway }
   }
-  // Back to town along the other carriageway, for as long as the results stay open.
+  // Back to town on the other side of the road, for as long as the results stay open.
   private tour(map: TrackMap, scene: Scene, time: number) {
-    const from = clamp(scene.s, 900, map.bridge - 180)
+    const from = clamp(scene.s, 900, (map.jump?.bridge ?? map.length) - 180)
     const s = from - ((time * 17) % (from - 160))
-    const p = spot(map, s, -30.7)
-    this.node.position.set(p.x, Math.sin(time * 7) * 0.008, p.z)
-    this.node.rotation.set(0, p.yaw + Math.PI, Math.sin(time * 1.3) * 0.006, 'YXZ')
+    const p = spot(map, s, homeward(map))
+    const level = map.touge ? deck(map, s)! : 0
+    this.node.position.set(p.x, level + Math.sin(time * 7) * 0.008, p.z)
+    const pitch = map.touge ? -grade(map, s) : 0
+    this.node.rotation.set(pitch, p.yaw + Math.PI, Math.sin(time * 1.3) * 0.006, 'YXZ')
     this.touring = s
   }
   private touring = 0
+  private dir = 1
 
   film(scene: Scene, time: number, camera: T.PerspectiveCamera) {
-    const { map, sunk } = scene
-    const { leave, load } = shots[sunk ? 'water' : 'drag']
+    const { map, side: ravine } = scene
+    const craned = scene.sunk || !!ravine
+    const { leave, load } = timing(scene)
     const portrait = innerWidth < innerHeight
     const { focus } = this
     if (time >= leave) {
       const t = time - leave
       const turn = 0.75 + 0.62 * Math.sin(t * 0.16)
       const reach = portrait ? 21 : 16.5
-      // Circles the truck on the side of the main road.
-      const eye = spot(
-        map,
-        this.touring + Math.cos(turn * 1.35) * reach,
-        -30.7 + Math.sin(turn * 1.35) * reach,
-      )
-      camera.position.set(eye.x, 2.5 + Math.sin(t * 0.11) * 0.5, eye.z)
+      // Circles the truck on the side of the main road. The mountain leaves less room for that.
+      const along = this.touring + Math.cos(turn * 1.35) * reach
+      const aside = Math.sin(turn * 1.35) * (map.touge ? 8.6 : reach)
+      const eye = spot(map, along, homeward(map) + aside)
+      const level = map.touge ? deck(map, along)! : 0
+      camera.position.set(eye.x, level + 2.5 + Math.sin(t * 0.11) * 0.5, eye.z)
       focus.set(0, 1.5, -0.4)
     } else {
-      const dir = Math.sign(Math.cos(this.node.rotation.y - spot(map, scene.s).yaw)) || 1
+      const { dir } = this
       // Film from the middle of the road, where no rail or tree gets in the way.
       const side = (scene.x > 0 ? -1 : 1) * dir
       // The camera stands where the truck parks. Once it drives off, only the view follows it.
       const still = Math.min(time, load)
-      const turn = (sunk ? 0.8 : 0.62) - still * 0.014
-      const reach = (sunk ? 19 : 15.5) + (portrait ? 6 : 0)
+      const turn = (craned ? 0.8 : 0.62) - still * 0.014
+      const reach = (craned ? 19 : 15.5) + (portrait ? 6 : 0)
       const site = this.site(scene, dir)
-      focus.set(0, sunk ? 1.6 : 1, sunk ? 3.4 : 5.4)
+      focus.set(0, craned ? 1.6 : 1, craned ? 3.4 : 5.4)
       camera.position
-        .set(side * Math.sin(turn) * reach, sunk ? 3.4 : 2.5, focus.z + Math.cos(turn) * reach)
+        .set(side * Math.sin(turn) * reach, craned ? 3.4 : 2.5, focus.z + Math.cos(turn) * reach)
         .applyMatrix4(site)
       if (time <= load) focus.applyMatrix4(site)
     }
@@ -344,12 +371,13 @@ export class TowTruck {
   }
   private matrix = new T.Matrix4()
   private site(scene: Scene, dir: number) {
-    const { map } = scene
-    const s = scene.sunk ? map.lip - edge : scene.s + dir * waiting
-    const p = spot(map, s, scene.x)
+    const { map, side } = scene
+    // Backed up to the ravine, the truck stands across the road.
+    const s = side ? scene.s : scene.sunk ? map.jump!.lip - edge : scene.s + dir * waiting
+    const p = spot(map, s, side ? side * (brink - edge) : scene.x)
     const turned = new T.Quaternion().setFromAxisAngle(
       new T.Vector3(0, 1, 0),
-      p.yaw + (dir > 0 ? 0 : Math.PI),
+      p.yaw + (side ? (side * Math.PI) / 2 : dir > 0 ? 0 : Math.PI),
     )
     return this.matrix.compose(
       new T.Vector3(p.x, deck(map, s) ?? 0, p.z),

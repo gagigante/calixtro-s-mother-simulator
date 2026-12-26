@@ -1,23 +1,23 @@
 import * as T from 'three'
 import { chassis } from './contact'
 import { crew, type Rider } from './crew'
-import { deck, spot, type TrackMap } from './maps'
+import { deck, grade, spot, type TrackMap } from './maps'
 import {
   batch,
   box,
   disk,
   flat,
+  front,
   glow,
   glowTex,
   matte,
   mesh,
   plane,
-  plate,
   shadow,
   texture,
   vehicle,
 } from './models'
-import { lane } from './simulation'
+import { clamp, lane } from './simulation'
 import { during, mix } from './tow'
 import type { Look, PlayerCar } from './world'
 
@@ -134,20 +134,9 @@ function patrol(env: T.Texture, force: Force) {
   const bonnet = label(512, 200, paint, (c) => write(c, hood, 108, 190, ink))
   // Upside down for the driver, but it reads in the mirror of the car ahead.
   plane(kit, bonnet, 1.4, 0.55, 0, 1.062, -1.62, true).rotation.z = PI
-  const dark = matte(0x14131a),
-    chrome = matte(0xc9cdd2),
-    bulb = flat(0xfff6df)
-  // The traffic is only ever seen from behind, so it has no face of its own.
-  box(kit, dark, 1.06, 0.2, 0.06, 0, 0.67, -2.27)
-  for (const y of [0.63, 0.71]) box(kit, chrome, 1, 0.022, 0.03, 0, y, -2.31)
-  box(kit, dark, 1.84, 0.26, 0.16, 0, 0.33, -2.27)
-  box(kit, chrome, 0.62, 0.05, 0.05, 0, 0.5, -2.34)
-  plane(kit, plate, 0.42, 0.14, 0, 0.36, -2.36).rotation.y = PI
-  for (const side of [-1, 1]) {
-    box(kit, dark, 0.4, 0.2, 0.05, side * 0.75, 0.68, -2.25)
-    box(kit, bulb, 0.3, 0.12, 0.05, side * 0.75, 0.69, -2.275)
-    box(kit, dark, 0.07, 0.46, 0.07, side * 0.4, 0.5, -2.4)
-  }
+  const dark = matte(0x14131a)
+  front(kit)
+  for (const side of [-1, 1]) box(kit, dark, 0.07, 0.46, 0.07, side * 0.4, 0.5, -2.4)
   box(kit, dark, 0.87, 0.07, 0.07, 0, 0.73, -2.4)
   box(kit, dark, 1.3, 0.07, 0.3, 0, 1.74, 0.15)
   beacons.forEach((color, i) => box(kit, flat(color), 0.56, 0.13, 0.26, (i ? 1 : -1) * 0.33, 1.83, 0.15))
@@ -254,7 +243,7 @@ function helicopter() {
     beam.position.copy(from)
     beam.scale.set(3.1, length, 3.1)
     beam.quaternion.setFromUnitVectors(down, span.divideScalar(length))
-    pool.position.copy(target).setY(0.07)
+    pool.position.copy(target).setY(target.y - 0.33)
   }
   return { node, act, aim, light: [beam, pool] }
 }
@@ -532,11 +521,15 @@ export class Chase {
     const pace = paces[this.place - 1]
     const scene = Math.floor(time / cut)
     const t = time - scene * cut
-    this.s = 330 + ((scene * 487) % 1200) + t * pace
+    const { touge } = map
+    const from = touge ? touge.stages[scene % touge.stages.length] : 330 + ((scene * 487) % 1200)
+    this.s = from + t * pace
     const put = (node: T.Object3D, s: number, x: number, y = 0, yaw = 0) => {
       const p = spot(map, s, x)
       node.position.set(p.x, (deck(map, s) ?? 0) + y, p.z)
-      node.rotation.set(node.rotation.x, p.yaw + yaw, node.rotation.z, 'YXZ')
+      // Whoever is on the ground follows the hill.
+      const pitch = touge && y < 1 ? grade(map, s) : node.rotation.x
+      node.rotation.set(pitch, p.yaw + yaw, node.rotation.z, 'YXZ')
     }
     const travelled = time * pace
     // Swerving to shake them off, or a Sunday drive.
@@ -567,7 +560,7 @@ export class Chase {
       const yaw = -Math.atan2(cos(phase) * rate * weave, pace) * 1.4
       put(node, this.s - behind + sin(phase * 0.7) * 0.7, x + sin(phase) * weave, y, yaw)
     })
-    flying?.aim(car.position.clone().setY(0.4))
+    flying?.aim(car.position.clone().setY(touge ? car.position.y + 0.4 : 0.4))
     return travelled
   }
 
@@ -581,8 +574,16 @@ export class Chase {
     // A tall screen leaves a short strip above the results, and the helicopter has to fit in it.
     const far = reach * (portrait ? (this.place === 1 ? 1.75 : 1.32) : 1)
     const p = spot(map, this.s, home)
-    const place = (x: number, up: number, z: number) =>
-      new T.Vector3(x, up, z).applyAxisAngle(new T.Vector3(0, 1, 0), p.yaw).add({ x: p.x, y: 0, z: p.z })
+    const place = (x: number, up: number, z: number) => {
+      if (map.touge) {
+        // Keep to the bends, on the asphalt, or the camera would end up inside the hill.
+        const at = spot(map, this.s - z, clamp(home + x, -7.4, 7.4))
+        return new T.Vector3(at.x, deck(map, this.s - z)! + up, at.z)
+      }
+      return new T.Vector3(x, up, z)
+        .applyAxisAngle(new T.Vector3(0, 1, 0), p.yaw)
+        .add({ x: p.x, y: 0, z: p.z })
+    }
     camera.position.copy(place(x - sin(angle) * far, up, behind - cos(angle) * far))
     camera.lookAt(place(x, y, behind))
     camera.aspect = innerWidth / innerHeight

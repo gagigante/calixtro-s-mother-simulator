@@ -377,6 +377,14 @@
 #need.low {
   background: var(--hot);
 }
+#need.soon {
+  background: var(--amber);
+  color: #1a1002;
+  text-shadow: none;
+}
+#need.blink {
+  animation: call 0.4s steps(2, jump-none) infinite;
+}
 /* Messages stay up in the sky, clear of the road. */
 #shout {
   position: relative;
@@ -421,14 +429,27 @@
 .mapcard {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5em;
+  gap: 0.24em;
   width: 100%;
   text-align: left;
 }
 .row.map {
   height: auto !important;
-  padding: 0.62em 1.1em 0.62em 0.9em;
-  margin-bottom: 0.35em;
+  padding: 0.38em 1.1em 0.42em 0.9em;
+  margin-bottom: 0.18em;
+}
+/* Two maps, the music and the notes have to fit on a short screen. */
+.row.map ~ .choice {
+  height: calc(5.6 * var(--u));
+}
+.panel:has(.row.map) header {
+  margin-bottom: calc(2.6 * var(--u));
+}
+.panel:has(.row.map) .rules {
+  margin: 1.2vh 0 1.2vh;
+}
+.panel:has(.row.map) .note {
+  margin-top: calc(1 * var(--u));
 }
 .mapinfo,
 .mapfoot {
@@ -446,9 +467,12 @@
 }
 .mapcard svg {
   width: 100%;
-  height: calc(6.8 * var(--u));
+  height: calc(5.2 * var(--u));
   background: #7d6a2c;
   border: 1px solid #fff6;
+}
+.mapcard .hills {
+  background: #55702f;
 }
 .mapcard .lake {
   fill: #2a7391;
@@ -544,6 +568,14 @@ body.epilogue:not([data-screen='home']) #shade {
   .touch.drag [data-key='KeyE'] {
     color: #b6f23a;
   }
+  /* The throttle stands beside the nitro and the brake. */
+  .touch.drag [data-key='ArrowUp'] {
+    grid-row: span 2;
+    align-self: end;
+  }
+  .touch.drag [data-key='ArrowDown'] {
+    color: #ff8a7d;
+  }
   /* The button to press takes the colour of the call. */
   [data-shift='good'] .touch.drag [data-key='KeyE'] {
     background: #1f7dff;
@@ -619,6 +651,10 @@ body.epilogue:not([data-screen='home']) #shade {
   #shift {
     top: 24.5vh;
   }
+  #need {
+    font-size: 3vw;
+    white-space: nowrap;
+  }
   #shout {
     font-size: 5.4vw;
   }
@@ -641,6 +677,20 @@ body.epilogue:not([data-screen='home']) #shade {
     display: grid;
     gap: 0.2em;
   }
+  .panel:has(.guide) header {
+    margin-bottom: calc(3 * var(--u));
+  }
+  .keys {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4vw;
+  }
+  .panel .guide .keys div {
+    font-size: clamp(12px, 3.5vw, 20px);
+  }
+  .keys kbd {
+    white-space: nowrap;
+  }
   .mapfoot {
     gap: 0.4em;
   }
@@ -655,5 +705,14 @@ body.epilogue:not([data-screen='home']) #shade {
   }
   .drag-result .shifts {
     font-size: clamp(13px, 3.6vw, 24px);
+  }
+}
+/* Short windows with a mouse also show the key hints under the panel. */
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) {
+  .panel:has(.row.map) .note {
+    display: none;
+  }
+  .panel:has(.row.map) .rules {
+    margin: 0.8vh 0;
   }
 }

@@ -1,6 +1,6 @@
 import { icon } from './art'
 import { patience, redline, type DragRace } from './drag'
-import { jumpSpeed, maps, quarterMile, spot, type TrackMap } from './maps'
+import { approachSpeed, cornerSpeed, jumpSpeed, maps, quarterMile, spot, type TrackMap } from './maps'
 import { clamp } from './simulation'
 import { clock } from './street-hud'
 
@@ -130,7 +130,7 @@ export const dragHud = (r: DragRace) => `
   <div class="strip">
     <div class="course" aria-hidden="true">
       <u style="left:${share(r.map, quarterMile)}%"></u>
-      <s style="left:${share(r.map, r.map.lip)}%;width:${share(r.map, r.map.gap) * 1.4}%"></s>
+      ${r.map.jump ? `<s style="left:${share(r.map, r.map.jump.lip)}%;width:${share(r.map, r.map.jump.gap) * 1.4}%"></s>` : ''}
       ${r.bots.map((b, i) => `<i id="bot${i}" style="background:${b.marker}"></i>`).join('')}<i id="me"></i>
     </div>
     <div class="ends"><span id="left"></span><span>${icon('Flag')}</span></div>
@@ -140,6 +140,27 @@ export const dragHud = (r: DragRace) => `
   </div>`
 
 export const dragInstruments = revCounter + boostGauge
+
+// What the road asks for next: enough speed for the jump, or little enough for a bend.
+function demand(r: DragRace): [text: string, look: string] {
+  const { map, s, speed } = r
+  if (map.jump) {
+    const left = map.jump.lip - s
+    if (left <= 0 || left >= 500) return ['', '']
+    const minimum = Math.ceil(jumpSpeed(map.jump))
+    const text = `Salto em ${Math.ceil(left)} m · mín. ${minimum} km/h`
+    return [text, speed >= minimum ? 'ok' : 'low']
+  }
+  // A bend stays up until its tightest point is behind.
+  const bend = map.touge && map.bends.find(([from, length]) => from + length / 2 > s)
+  if (!bend || bend[0] - s > 260) return ['', '']
+  const [from, , degrees] = bend
+  const maximum = Math.floor(cornerSpeed(map, bend))
+  const where = s < from ? ` em ${Math.ceil(from - s)} m` : ''
+  const text = `Curva à ${degrees < 0 ? 'esquerda' : 'direita'}${where} · máx. ${maximum} km/h`
+  if (speed > approachSpeed(map, s) * 0.97 && speed > maximum) return [text, 'low blink']
+  return [text, speed <= maximum ? 'ok' : 'soon']
+}
 
 const words = { good: 'Boa', perfect: 'Perfeita', late: 'Atrasada' }
 export function dragText(r: DragRace, write: (id: string, text: string) => void, countdown: number) {
@@ -178,11 +199,9 @@ export function dragText(r: DragRace, write: (id: string, text: string) => void,
     cell.classList.toggle('mine', r.lane === i)
   })
 
-  const left = map.lip - r.s
-  const need = racing && left > 0 && left < 500 && countdown <= 0
-  const minimum = Math.ceil(jumpSpeed(map))
-  write('need', need ? `Salto em ${Math.ceil(left)} m · mín. ${minimum} km/h` : '')
-  at('need').className = need ? (r.speed >= minimum ? 'ok' : 'low') : ''
+  const [need, look] = racing && countdown <= 0 ? demand(r) : ['', '']
+  write('need', need)
+  at('need').className = look
 
   const { cue } = r
   const fresh = cue && (r.time - cue.time < 0.95 || (cue.tone === 'bad' && !r.over))
@@ -197,6 +216,7 @@ export type DragRecords = Record<string, DragResult[]>
 // A sketch of the course shown while choosing where to race.
 export function mapCard(map: TrackMap, best?: DragResult) {
   const w = 460
+  const { jump } = map
   const stops = Array.from({ length: 121 }, (_, i) => spot(map, (i / 120) * map.length))
   const across = stops.map((p) => p.x)
   const [low, high] = [Math.min(...across), Math.max(...across)]
@@ -204,23 +224,32 @@ export function mapCard(map: TrackMap, best?: DragResult) {
   const x = (s: number) => 12 + (spot(map, s).z / stops[120].z) * (w - 24)
   const y = (s: number) => 14 + ((spot(map, s).x - low) / Math.max(1, high - low)) * 40
   let road = ''
-  for (let s = 0; s <= map.lip; s += 40)
+  for (let s = 0; s <= (jump?.lip ?? map.length); s += jump ? 40 : 20)
     road += (s ? 'L' : 'M') + x(s).toFixed(1) + ' ' + y(s).toFixed(1)
-  const land = map.lip + map.gap
+  let water = `<path class="lake" d="M0 0H${w}V15Q${w * 0.8} 24 ${w * 0.66} 10T${w * 0.36} 9T0 5z"/>`
+  let leap = ''
+  if (jump) {
+    const { lip, bridge } = jump
+    const land = lip + jump.gap
+    water = `<rect class="lake" x="${x(bridge)}" y="0" width="${w - x(bridge)}" height="68"/>`
+    leap = `<path class="road" d="M${x(land)} ${y(land)}L${x(map.length)} ${y(map.length)}"/>
+      <path class="jump" d="M${x(lip) - 4} ${y(lip) - 6}Q${(x(lip) + x(land)) / 2} ${y(lip) - 26} ${x(land) + 5} ${y(land) - 6}"/>`
+  }
+  const feature = jump ? `Salto a ${Math.round(jumpSpeed(jump))} km/h` : `${map.bends.length} curvas`
   return `<span class="mapcard"><span class="mapinfo"><strong>${map.name}</strong><small>${map.place}</small></span>
-    <svg viewBox="0 0 ${w} 68" preserveAspectRatio="none" aria-hidden="true">
-      <rect class="lake" x="${x(map.bridge)}" y="0" width="${w - x(map.bridge)}" height="68"/>
-      <path class="road" d="${road}"/><path class="road" d="M${x(land)} ${y(land)}L${x(map.length)} ${y(map.length)}"/>
+    <svg ${map.touge ? 'class="hills" ' : ''}viewBox="0 0 ${w} 68" preserveAspectRatio="none" aria-hidden="true">
+      ${water}<path class="road" d="${road}"/>
       ${map.crossings.map((s) => `<path class="cross" d="M${x(s)} ${y(s) - 13}V${y(s) + 13}"/>`).join('')}
-      <path class="jump" d="M${x(map.lip) - 4} ${y(map.lip) - 6}Q${(x(map.lip) + x(land)) / 2} ${y(map.lip) - 26} ${x(land) + 5} ${y(land) - 6}"/>
+      ${leap}
     </svg>
-    <span class="mapfoot"><span>${(map.length / 1000).toFixed(1).replace('.', ',')} km</span><span>Salto a ${Math.round(jumpSpeed(map))} km/h</span><span>${best ? 'Recorde ' + clock(best.time) : 'Sem recorde'}</span></span></span>`
+    <span class="mapfoot"><span>${(map.length / 1000).toFixed(1).replace('.', ',')} km</span><span>${feature}</span><span>${best ? 'Recorde ' + clock(best.time) : 'Sem recorde'}</span></span></span>`
 }
 
 const reasons = {
   crash: ['Perda total', "O guincho da Valdecyr's Custom está a caminho."],
   blown: ['Motor fundiu', 'Troque de marcha antes de o ícone piscar.'],
   water: ['Caiu na represa', 'Faltou velocidade para vencer o vão.'],
+  ravine: ['Caiu no barranco', 'Entrou rápido demais na curva. Freie quando o aviso piscar.'],
 }
 const counted = { early: 'Cedo', good: 'Boas', perfect: 'Perfeitas', late: 'Atrasadas' }
 export function dragResult(r: DragRace) {
@@ -230,7 +259,7 @@ export function dragResult(r: DragRace) {
     : reasons[r.out ?? 'crash']
   const line = (name: string, value: string, mine = false) =>
     `<span class="${mine ? 'mine' : ''}">${name}<b>${value}</b></span>`
-  const names = { crash: 'PT', blown: 'Motor', water: 'Represa' }
+  const names = { crash: 'PT', blown: 'Motor', water: 'Represa', ravine: 'Barranco' }
   const order = r.standings
     .map((car, i) => {
       const bot = r.bots.find((b) => b === car)

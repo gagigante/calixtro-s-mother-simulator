@@ -1,6 +1,6 @@
 # Calixtrão’s Mother Simulator — DUB edition REMIX
 
-Jogo de corrida em terceira pessoa para navegador, inspirado no jogo original de Windows Forms. Em **Infinita**, o carro acelera sozinho e você desvia do trânsito para marcar pontos. Em **Corrida de rua**, controle os pedais e o volante para disputar a chegada com nove rivais. Em **Quarto de milha**, troque de marcha no tempo certo e salte a ponte da represa contra três rivais.
+Jogo de corrida em terceira pessoa para navegador, inspirado no jogo original de Windows Forms. Em **Infinita**, o carro acelera sozinho e você desvia do trânsito para marcar pontos. Em **Corrida de rua**, controle os pedais e o volante para disputar a chegada com nove rivais. Em **Quarto de milha**, troque de marcha no tempo certo contra três rivais, em uma rodovia com salto na ponte ou em uma serra cheia de curvas.
 
 ## Executar
 
@@ -52,27 +52,42 @@ Veja a [análise da direção e das colisões, com referências e medições](do
 
 ## Quarto de milha
 
-Abra **Iniciar corrida → Quarto de milha**, escolha o mapa e largue. A música se ajusta na mesma tela. O carro faz as curvas sozinho. Você controla o acelerador, o freio, as marchas e a faixa.
+Abra **Iniciar corrida → Quarto de milha**, escolha o mapa e largue. A música se ajusta na mesma tela. O carro faz as curvas sozinho. Você controla o acelerador, o freio, as marchas e a faixa. As regras abaixo valem para os dois mapas, exceto **Ponte**, que é da Dom Pedro, e as da seção [Touge de Nazaré](#touge-de-nazaré).
 
 - **Largada.** Segure W ou ↑ na contagem, solte e segure para manter o ícone verde até o sinal. Depois, mantenha o acelerador para arrancar. Giro de menos afoga o motor, giro demais faz os pneus patinarem.
 - **Marchas.** São seis, com corte em 7.000 rpm. E sobe, Q reduz e as teclas de 1 a 6 engatam a marcha direto. O conta-giros não marca o ponto ideal: um ícone no centro da tela, acima da pista, avisa. Azul é troca boa e anuncia o verde. Verde é troca perfeita: quase não corta o motor, rende nitro e dá mais 5 km/h ao longo de 1,5 s. Vermelho, acima de 6.800 rpm, é atrasada. As duas faixas apertam a cada marcha: o verde tem 450 rpm na 1ª e 150 rpm na 5ª. Sem ícone ainda é cedo, e trocar ali ou pular uma marcha deixa o carro sem força. Depois de um buraco, reduza para recuperar o giro. O jogo recusa a redução que passaria do corte.
 - **Turbo.** O mostrador da direita marca a pressão, do vácuo a 30 PSI. Ela sobe com o pé no acelerador e o giro alto, e cai na hora ao soltar o pedal ou trocar de marcha. O turbo assobia enquanto enche e espirra ao descarregar. Quanto pior a troca, mais pressão se perde. Com o turbo cheio, o carro puxa mais e chega a uma velocidade final maior.
 - **Motor.** Com o ícone vermelho e o pé no acelerador, a temperatura sobe no arco de fora do mostrador da direita. Depois de 2 s o ícone pisca, e com 3 s o motor funde, ou com 2,5 s no nitro. A fumaça clara no capô avisa. A sexta marcha não esquenta.
 - **Faixas.** Cada toque em A/D ou ←/→ muda uma faixa. Quanto mais rápido o carro, mais demorada a mudança. O painel no alto mostra as quatro: amarelo tira velocidade, vermelho acaba com a corrida. Encostar em um rival não dá PT, mas ele pode fechar a passagem. O destroço de um rival sai da frente com a batida e custa velocidade, como um buraco.
-- **Obstáculos.** O sorteio muda a cada corrida e sempre deixa uma saída. O trânsito anda a 90 km/h e bater nele é PT. Alguns carros dão seta e mudam de faixa. Perto da ponte interditada, todos encostam. Buraco tira 20% da velocidade e cones tiram 12%. A carreta atravessa a pista: passe por baixo do meio, entre as placas listradas, para ganhar nitro. O cavalo e os eixos dão PT.
+- **Obstáculos.** O sorteio muda a cada corrida e sempre deixa uma saída. O trânsito anda a 90 km/h e bater nele é PT. Alguns carros dão seta e mudam de faixa. Buraco tira 20% da velocidade e cones tiram 12%. Na Dom Pedro, o trânsito encosta perto da ponte interditada, e a carreta atravessa a pista: passe por baixo do meio, entre as placas listradas, para ganhar nitro. O cavalo e os eixos dão PT.
 - **Ponte.** No fim, o vão de 66 m exige 220 km/h na rampa. O aviso dos últimos 500 m fica verde quando a velocidade basta. Quem chega devagar cai na represa. O salto passa em câmera lenta, exceto com **Movimento → Reduzido**.
 - **Chegada.** Uma cena acompanha o resultado e depende da colocação. O 1º foge da PRF, com quatro viaturas e um helicóptero. O 2º foge da PM de São Paulo, com duas viaturas. O 3º é perseguido pela Guarda Municipal de Nazaré Paulista, de charrete e a cavalo. O 4º é ultrapassado por uma idosa em um carro igual ao seu. Com **Movimento → Reduzido**, a cena fica parada.
-- **Guincho.** Em caso de PT, motor fundido ou queda na represa, o guincho da Valdecyr's Custom recolhe o carro ao lado do resultado. Na represa, ele iça o carro da água. Com **Movimento → Reduzido**, a cena fica parada com o carro já embarcado.
+- **Guincho.** Em caso de PT, motor fundido ou queda, o guincho da Valdecyr's Custom recolhe o carro ao lado do resultado. Ele iça o carro da represa ou do barranco. Com **Movimento → Reduzido**, a cena fica parada com o carro já embarcado.
 
 Os três rivais usam a mesma física, encontram os mesmos obstáculos e também erram, batem e fundem o motor. O resultado mostra os tempos de todos, a parcial dos 402 m, a contagem de trocas por tipo e a velocidade máxima. Os cinco melhores tempos de cada mapa ficam no navegador, separados dos recordes da infinita. A tela de recordes mostra os três primeiros.
 
+### Touge de Nazaré
+
+São 3,2 km de mão dupla em uma manhã na serra, com 16 curvas e vista da represa. Da esquerda para a direita, as faixas são acostamento, contramão, mão normal e acostamento. O acostamento não tira velocidade, mas concentra os obstáculos.
+
+- **Curvas.** Cada uma tem uma velocidade máxima, que aparece no painel a partir de 260 m. O aviso fica verde quando a velocidade serve, amarelo quando será preciso frear e pisca em vermelho na hora de frear. No celular, use o botão **Frear**.
+- **Barranco.** Não há guard-rail. Cerca de 10% acima da máxima, o pneu canta e o carro escorrega uma faixa para fora. Cerca de 25% acima, ele cai no barranco e dá PT. Frear assim que o pneu canta ainda salva o carro na maioria dos casos.
+- **Contramão.** Os carros vêm de frente, com o farol aceso. Bater em um deles é PT.
+- **Carro quebrado.** Fica no acostamento, com o capô aberto, o pisca-alerta ligado e um triângulo antes. Bater nele é PT. O sorteio nunca bloqueia os dois acostamentos no mesmo trecho.
+- **Galho caído.** Tira 25% da velocidade. Aparece em qualquer faixa, mais na mata.
+
 ### Mapas
 
-A Rodovia Dom Pedro tem 2,4 km e termina na represa de Nazaré Paulista. É uma versão livre da SP-065, sem as medidas reais da estrada. As texturas e os objetos são gerados por código em `src/highway.ts`.
+A Rodovia Dom Pedro tem 2,4 km e termina na represa de Nazaré Paulista. É uma versão livre da SP-065. O Touge de Nazaré é uma versão livre da SP-036. Nenhum dos dois segue as medidas reais da estrada. As texturas e os objetos são gerados por código em `src/highway.ts` e `src/touge.ts`, com as peças em comum em `src/track-kit.ts`.
 
-Cada mapa é um item da lista em `src/maps.ts`, com comprimento, curvas, rampa, vão e pontos onde a carreta pode cruzar. A seleção, a simulação e os recordes leem essa lista. Cada curva em `bends` tem início, extensão em metros e ângulo em graus, e a ponte e os cruzamentos precisam ficar em trechos retos. O cenário atual aceita outras medidas, mas as placas e a vegetação são da Dom Pedro. Um lugar diferente precisa da própria versão de `buildHighway`.
+Cada mapa é um item da lista em `src/maps.ts`, com comprimento, curvas e um destes dois campos:
 
-Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs`. Ele simula 300 corridas por perfil. Hoje o piloto quase perfeito vence cerca de 80%, o mediano 40% e quem troca mal cerca de 10%.
+- `jump` define a ponte: rampa, vão e pontos onde a carreta pode cruzar. A ponte e os cruzamentos precisam ficar em trechos retos.
+- `touge` define a serra: aderência, relevo, trechos de mata e pontos das cenas de chegada. A estrada passa a ter mão dupla, e a velocidade máxima de cada curva sai do raio e da aderência.
+
+Cada curva em `bends` tem início, extensão em metros e ângulo em graus. A seleção, a simulação e os recordes leem essa lista, e `src/drag-layout.ts` sorteia os obstáculos de cada tipo de mapa. Um lugar diferente precisa do próprio cenário, como `buildHighway` e `buildTouge`, com a luz e a névoa do horário.
+
+Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs 300` e `node scripts/drag-balance.mjs 300 touge-nazare`. Cada comando simula 300 corridas por perfil. Hoje, nos dois mapas, o piloto quase perfeito vence cerca de 80%, o mediano entre 40% e 45% e quem troca mal cerca de 10%.
 
 ## Garagem
 
@@ -208,7 +223,7 @@ Para usar a trilha no desenvolvimento local, coloque os arquivos com os nomes ab
 - `npm test` executa os testes de física, trânsito, pontuação, rotas, colisões e chegada.
 - `node scripts/drive-measurements.mjs` mede toques de direção, ângulos de curva e três tipos de impacto.
 - `node scripts/race-discovery.mjs 20 12` simula 20 provas por perfil com sementes reproduzíveis e comandos a cada 100 ms.
-- `node scripts/drag-balance.mjs 300` mede vitórias, batidas e tempos do quarto de milha por perfil de piloto.
+- `node scripts/drag-balance.mjs 300` mede vitórias, batidas e tempos do quarto de milha por perfil de piloto. Acrescente `touge-nazare` para medir o Touge.
 - `npm run test:browser` inicia um servidor temporário, testa a interface em Chromium e encerra o servidor. Em uma máquina nova, instale o navegador de teste com `npx playwright install chromium`.
 - `npm run build` verifica o TypeScript e cria a versão estática em `dist/`. Sirva a pasta na raiz de um site ou rode `npm run preview` para testar localmente. Abrir o HTML diretamente via file:// não inicia o jogo.
 
