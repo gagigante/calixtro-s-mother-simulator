@@ -46,7 +46,7 @@ try {
     assert.equal(scheduled, 0)
     if (screen === 'garage') {
       await route.abort('connectionreset')
-      await page.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Fiat Palio Fire")')
+      await page.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Fiat Palio de manobras")')
     } else {
       await route.continue()
       await page.waitForFunction(() => document.getElementById('count')?.textContent === '3')

@@ -46,7 +46,7 @@ Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa 
 - **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
 - **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
 
-Os nove carros da garagem participam de cada prova com as pinturas originais. O Palio Fire prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um SUV gerado pelo jogo ocupa a décima vaga.
+Os nove carros da garagem participam de cada prova com as pinturas originais. O Palio de manobras prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um SUV gerado pelo jogo ocupa a décima vaga.
 
 Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
 
@@ -95,11 +95,11 @@ Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta, a Fiat Palio Weekend e o GM Cruze do pmminho. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence do Naldeco, o Fiat Palio de manobras, o Fiat Palio Morde Fronha, o Fiat Argo com avarias, o Hyundai HB20 roedores, o VW Golf Reels, o Hyundai Creta da tia Carla, a Fiat Palio Weekend nicotinado e o GM Cruze do pmminho. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio Fire e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha e o Cruze são brancos. Os nove compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+O Fluence, o Palio de manobras e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha e o Cruze são brancos. Os nove compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio de manobras entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
 ### Modelos dos rivais
 
@@ -111,13 +111,13 @@ Os conversores gravam posições, normais, cores e coordenadas de textura em blo
 
 ### Modelo 3D do Fluence
 
-O Renault Fluence substitui o Calix GT 34. O jogo carrega a versão otimizada em `public/models/renault_fluence.glb`. Para gerá-la novamente a partir de `renault_fluence.glb` na raiz, execute `npm run convert:fluence`. O conversor ajusta a orientação e a escala, separa as rodas, simplifica as malhas, prepara os materiais e calcula o sombreamento dos vértices. As placas e os efeitos de luz são aplicados no jogo.
+O Renault Fluence do Naldeco substitui o Calix GT 34. O jogo carrega a versão otimizada em `public/models/renault_fluence.glb`. Para gerá-la novamente a partir de `renault_fluence.glb` na raiz, execute `npm run convert:fluence`. O conversor ajusta a orientação e a escala, separa as rodas, simplifica as malhas, prepara os materiais e calcula o sombreamento dos vértices. As placas e os efeitos de luz são aplicados no jogo.
 
 Modelo [Renault Fluence](https://sketchfab.com/3d-models/renault-fluence-473adbb15922457bb9fa247bc89c4cb9) de [Nieve5677](https://sketchfab.com/iori308408), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos acompanham o modelo na pasta `public/models` e estão disponíveis na garagem.
 
 ### Modelo 3D do Palio
 
-O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para as duas versões do Palio Fire. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria.
+O arquivo original é `palio.skp`. O jogo carrega `public/models/palio.glb` para o Palio de manobras e o Palio Morde Fronha. A versão Morde Fronha usa o mesmo modelo e aplica branco apenas à pintura da carroceria.
 
 A conversão local com `npm run convert:palio` usa os nomes das peças e dos materiais desse arquivo específico. O material `Material#17` identifica os faróis em vários grupos. O grupo `Agrupar#33` tem sua própria regra para o emblema e os cromados. O conversor centraliza a carroceria, prepara os eixos das quatro rodas, converte a textura das rodas e calcula o sombreamento dos vértices. Depois de alterar o modelo, gere o GLB de novo antes de executar `npm run build`.
 
@@ -129,7 +129,7 @@ Modelo [FIAT Argo](https://sketchfab.com/3d-models/fiat-argo-5fd176af97884d1eabd
 
 ### Modelo 3D do HB20
 
-O jogo carrega `public/models/hyundai_hb20.glb` ao selecionar o Hyundai HB20. Para recriar o modelo, coloque o original `hyundai_hb20.glb` na raiz e execute `npm run convert:hb20`. O conversor descarta as peças de outros veículos, centraliza e orienta o hatch, separa as rodas com seus cubos e parafusos, simplifica as malhas e calcula o sombreamento dos vértices. Também separa os vidros dos faróis e os refletores das luzes de freio.
+O jogo carrega `public/models/hyundai_hb20.glb` ao selecionar o Hyundai HB20 roedores. Para recriar o modelo, coloque o original `hyundai_hb20.glb` na raiz e execute `npm run convert:hb20`. O conversor descarta as peças de outros veículos, centraliza e orienta o hatch, separa as rodas com seus cubos e parafusos, simplifica as malhas e calcula o sombreamento dos vértices. Também separa os vidros dos faróis e os refletores das luzes de freio.
 
 A conversão aplica a carroceria branca e o teto preto. As placas CALIX são montadas no jogo. O arquivo original não tem ponteira de escape. Para posicionar o nitro, o jogo acrescenta uma saída discreta sob o lado direito do para-choque traseiro.
 
@@ -153,7 +153,7 @@ Modelo [Hyundai Creta 2016](https://sketchfab.com/3d-models/hyundai-creta-2016-4
 
 ### Modelo 3D da Palio Weekend
 
-O jogo carrega `public/models/palio_weekend.glb` ao selecionar a Palio Weekend. Para recriar o modelo a partir de `palio_weekend.glb` na raiz, execute `npm run convert:weekend`. O original é uma casca única, feita para impressão 3D, sem materiais nem interior. A conversão simplifica a casca inteira e só depois a recorta pelos contornos definidos em `scripts/convert-weekend.mjs`, para que vidros, lanternas, faróis, frisos e rodas continuem encaixados. Também abre a tampa do porta-malas, cria o forro interno, aplica a pintura vermelha e calcula o sombreamento dos vértices.
+O jogo carrega `public/models/palio_weekend.glb` ao selecionar a Fiat Palio Weekend nicotinado. Para recriar o modelo a partir de `palio_weekend.glb` na raiz, execute `npm run convert:weekend`. O original é uma casca única, feita para impressão 3D, sem materiais nem interior. A conversão simplifica a casca inteira e só depois a recorta pelos contornos definidos em `scripts/convert-weekend.mjs`, para que vidros, lanternas, faróis, frisos e rodas continuem encaixados. Também abre a tampa do porta-malas, cria o forro interno, aplica a pintura vermelha e calcula o sombreamento dos vértices.
 
 O jogo monta o assoalho, os bancos, as placas CALIX e os oito passageiros: cinco no porta-malas e três no banco de trás. Eles são desenhados por código em `src/crew.ts` e balançam conforme o carro anda.
 

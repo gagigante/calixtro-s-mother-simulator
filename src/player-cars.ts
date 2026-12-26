@@ -137,7 +137,7 @@ function playerCar(name: string, url: string, radius: number, paintColor?: numbe
 export function palio(version: 'fire' | 'mordeFronha' = 'fire') {
   const white = version === 'mordeFronha'
   const car = playerCar(
-    white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio Fire',
+    white ? 'Fiat Palio Morde Fronha' : 'Fiat Palio de manobras',
     palioModel,
     0.3,
     white ? 0xffffff : undefined,
@@ -173,7 +173,7 @@ function tailLightReflection() {
 }
 
 export function fluence() {
-  const car = playerCar('Renault Fluence', '/models/renault_fluence.glb', 0.314)
+  const car = playerCar('Renault Fluence do Naldeco', '/models/renault_fluence.glb', 0.314)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x1d1b28)
   // The recess at the back slopes inwards towards the boot lid.
@@ -209,7 +209,7 @@ export function fluence() {
 }
 
 export function argo() {
-  const car = playerCar('Fiat Argo', '/models/fiat_argo.glb', 0.319)
+  const car = playerCar('Fiat Argo com avarias', '/models/fiat_argo.glb', 0.319)
   const { node, fx, flare, lamps } = car
   // The rear plate sits on a sloped recess low in the bumper.
   plane(node, plate, 0.396, 0.117, 0, 0.502, 1.975).rotation.x = -0.312
@@ -233,7 +233,7 @@ export function argo() {
 }
 
 export function hb20() {
-  const car = playerCar('Hyundai HB20', '/models/hyundai_hb20.glb', 0.3123)
+  const car = playerCar('Hyundai HB20 roedores', '/models/hyundai_hb20.glb', 0.3123)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x20202b)
 
@@ -334,7 +334,7 @@ export function golf() {
 }
 
 export function creta() {
-  const car = playerCar('Hyundai Creta', '/models/hyundai_creta.glb', 0.3404)
+  const car = playerCar('Hyundai Creta da tia Carla', '/models/hyundai_creta.glb', 0.3404)
   const { node, fx, flare, lamps } = car
   const graphite = matte(0x191a22)
 
@@ -373,7 +373,7 @@ export function creta() {
 }
 
 export function weekend() {
-  const car = playerCar('Fiat Palio Weekend', '/models/palio_weekend.glb', 0.294)
+  const car = playerCar('Fiat Palio Weekend nicotinado', '/models/palio_weekend.glb', 0.294)
   const { node, fx, flare, lamps, drive } = car
   node.scale.setScalar(1.04)
   // The 1998 car carries its rear plate on the bumper, clear of the open tailgate.

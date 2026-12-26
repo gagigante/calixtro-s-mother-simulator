@@ -238,7 +238,7 @@ try {
     await thumbnail.evaluate((img) => img.decode())
     assert.ok(await thumbnail.isVisible())
   }
-  await checkSelectedCar('fluence', 'Renault Fluence')
+  await checkSelectedCar('fluence', 'Renault Fluence do Naldeco')
   assert.equal(await page.locator('footer button').count(), 0)
   await press('ArrowRight')
   assert.equal((await settings()).song, migrated.song)
@@ -279,7 +279,7 @@ try {
   const fluence = modelResponse('renault_fluence')
   await click('garage')
   assert.ok((await fluence).ok())
-  await waitForArrival('Renault Fluence')
+  await waitForArrival('Renault Fluence do Naldeco')
   await checkIdle()
   const garageUpload = await page.evaluate(() => window.theme.src)
   assert.match(garageUpload, /^blob:/)
@@ -292,16 +292,16 @@ try {
     if (r.url().endsWith('/models/palio.glb')) palioRequests++
   })
   await press('ArrowRight')
-  await waitForArrival('Fiat Palio Fire')
+  await waitForArrival('Fiat Palio de manobras')
   await press('ArrowRight')
   await waitForArrival('Fiat Palio Morde Fronha')
   assert.equal(palioRequests, 1)
   assert.equal((await settings()).car, 'fluence')
   await press('Escape')
   await screen('home')
-  await checkSelectedCar('fluence', 'Renault Fluence')
+  await checkSelectedCar('fluence', 'Renault Fluence do Naldeco')
   await click('garage')
-  await waitForArrival('Renault Fluence')
+  await waitForArrival('Renault Fluence do Naldeco')
   await press('ArrowRight')
   await press('ArrowRight')
   await waitForArrival('Fiat Palio Morde Fronha')
@@ -372,17 +372,17 @@ try {
   const palioBody = { x: 80, y: 385, width: 190, height: 64 }
   const whitePalio = await page.screenshot({ clip: palioBody })
   await click('car-')
-  await waitForArrival('Fiat Palio Fire')
+  await waitForArrival('Fiat Palio de manobras')
   assert.notDeepEqual(await page.screenshot({ clip: palioBody }), whitePalio)
   assert.equal(palioRequests, 1)
   await click('car+')
   await waitForArrival('Fiat Palio Morde Fronha')
   for (const [name, model] of [
-    ['Fiat Argo', 'fiat_argo'],
-    ['Hyundai HB20', 'hyundai_hb20'],
+    ['Fiat Argo com avarias', 'fiat_argo'],
+    ['Hyundai HB20 roedores', 'hyundai_hb20'],
     ['VW Golf Reels', 'vw_golf'],
-    ['Hyundai Creta', 'hyundai_creta'],
-    ['Fiat Palio Weekend', 'palio_weekend'],
+    ['Hyundai Creta da tia Carla', 'hyundai_creta'],
+    ['Fiat Palio Weekend nicotinado', 'palio_weekend'],
     ['GM Cruze do pmminho', 'chevrolet_cruze'],
   ]) {
     const response = modelResponse(model)
@@ -393,7 +393,7 @@ try {
   }
 
   await click('car-')
-  await waitForArrival('Fiat Palio Weekend')
+  await waitForArrival('Fiat Palio Weekend nicotinado')
   await click('car+')
   await waitForArrival('GM Cruze do pmminho')
   await page.getByRole('button', { name: 'Selecionar carro' }).click()
@@ -443,7 +443,7 @@ try {
   await press('ArrowRight')
   await press('ArrowRight')
   await press('ArrowRight')
-  await waitForArrival('Fiat Argo')
+  await waitForArrival('Fiat Argo com avarias')
   assert.equal((await settings()).car, 'cruze')
 
   // Losing focus on re-render used to reverse the second Enter (PR #8).
@@ -453,7 +453,7 @@ try {
   await waitForArrival('Fiat Palio Morde Fronha')
   assert.ok(await previousCar.evaluate((button) => button === document.activeElement))
   await press('Enter')
-  await waitForArrival('Fiat Palio Fire')
+  await waitForArrival('Fiat Palio de manobras')
   assert.ok(await credits.isHidden())
   await click('back')
   await checkSelectedCar('cruze', 'GM Cruze do pmminho')
@@ -571,7 +571,7 @@ try {
   await phone.locator('[data-action="car+"]').tap()
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
-  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence')
+  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence do Naldeco')
   // Hold left past the cached Cruze, the Weekend and the Creta, then release on the Golf.
   const downloads = []
   phone.on('request', (r) => {
@@ -635,7 +635,9 @@ try {
   })
   assert.deepEqual(playerCache, { initial: 0, selected: ['fluence'], distinct: true, reused: true })
   for (let i = 0; i < 4; i++) await phone.locator('[data-action="car+"]').tap()
-  await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
+  await phone.waitForSelector(
+    'body:not(.loading-car) [data-action=car] b:text("Renault Fluence do Naldeco")',
+  )
   // Check real steering, drift and reverse before testing a full race.
   await phone.getByRole('button', { name: 'Selecionar carro' }).tap()
   await phone.locator('.home [data-action=songs]').tap()
@@ -824,7 +826,7 @@ try {
   // Switch cars after a retry. The two Palios should trade places with
   // the player without fetching a second copy of the lightweight model.
   for (const [name, driver, other] of [
-    ['Fiat Palio Fire', 'palio', 'palioMordeFronha'],
+    ['Fiat Palio de manobras', 'palio', 'palioMordeFronha'],
     ['Fiat Palio Morde Fronha', 'palioMordeFronha', 'palio'],
   ]) {
     await phone.locator('.home [data-action=garage]').tap()

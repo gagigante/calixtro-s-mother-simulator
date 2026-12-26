@@ -47,7 +47,7 @@ A escolha desse episódio aproxima a comparação da época de Midnight Club 3. 
 
 A simulação roda a 120 Hz. O [controle compartilhado](../src/simulation.ts) filtra o esterço e estima a carga pela aceleração longitudinal. Na [rua](../src/street.ts), a resposta cresce com o ângulo do volante, perde sensibilidade em alta e inverte na ré. O carro conserva o rumo escolhido após o giro residual. O drift entra acima de 92 km/h e sai ao cair para 89 km/h ou menos. A pequena diferença evita oscilar entre os dois estados. Nitro e drift continuam mutuamente exclusivos.
 
-Os nove carros da garagem mantêm a curva de potência e os limites de velocidade. O Palio Fire e o Palio Morde Fronha têm o mesmo perfil físico. O comprimento de colisão acompanha os modelos publicados, incluindo as escalas de 1,06 do Palio Fire e de 1,04 da Palio Weekend. A largura útil exclui os retrovisores. Massa, resposta e aderência são valores relativos de jogabilidade. Os [perfis](../src/contact.ts) não representam especificações de fábrica.
+Os nove carros da garagem mantêm a curva de potência e os limites de velocidade. O Palio de manobras e o Palio Morde Fronha têm o mesmo perfil físico. O comprimento de colisão acompanha os modelos publicados, incluindo as escalas de 1,06 do Palio de manobras e de 1,04 da Palio Weekend. A largura útil exclui os retrovisores. Massa, resposta e aderência são valores relativos de jogabilidade. Os [perfis](../src/contact.ts) não representam especificações de fábrica.
 
 ### Colisões
 
