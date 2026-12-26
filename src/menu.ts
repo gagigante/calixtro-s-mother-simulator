@@ -39,7 +39,7 @@ export class MenuScene {
   constructor(private display: Display) {}
 
   startOpening(settings: Look) {
-    if (settings.reduced || settings.quality === 0) return
+    if (settings.quality === 0) return
     this.opening = new Opening(this.facade)
   }
 
@@ -58,7 +58,7 @@ export class MenuScene {
 
   // Keep ticking during the opening, camera sway or pan, including frames skipped at 30 Hz.
   render(settings: Look, home: boolean, dt = 0) {
-    const still = settings.reduced || settings.quality === 0
+    const still = settings.quality === 0
     // A forced draw also reattaches the projection after UI changes and resizes.
     if (dt && !this.opening) {
       if (still || (!home && this.travel === 1)) return false

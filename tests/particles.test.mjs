@@ -41,6 +41,6 @@ test('the Gol only scrapes in brief, separated bursts at high speed', () => {
   assert.equal(visible(230, 0), false)
   for (let i = 0; i < 90 && !sparks.visible; i++) sparks.update(230, i / 60)
   assert.ok(sparks.visible)
-  // No clock is passed in the garage, in mid-air or with reduced motion.
+  // No clock is passed in the garage or in mid-air.
   assert.equal(visible(230, undefined), false)
 })

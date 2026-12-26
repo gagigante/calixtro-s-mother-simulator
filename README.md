@@ -12,11 +12,11 @@ Quando o navegador bloqueia o áudio, o jogo mostra **JOGAR** antes da abertura.
 
 A câmera percorre a avenida até o prédio do menu. O vento acompanha a aceleração e diminui na chegada, quando a música do menu entra, 800 ms antes do fim da animação. Ajuste o volume do vento em **Opções → Efeitos**.
 
-O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
+O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Gráficos → Leve**, o jogo abre diretamente no menu.
 
 O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. O canto inferior direito mostra a miniatura e o nome do carro selecionado na **Garagem**. Escolha a música em **Iniciar corrida**.
 
-Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
+Em **Opções → Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
 
 ### Imagens do menu e da corrida
 
@@ -62,9 +62,9 @@ Abra **Iniciar corrida → Quarto de milha**, escolha o mapa e largue. A música
 - **Motor.** Com o ícone vermelho e o pé no acelerador, a temperatura sobe no arco de fora do mostrador da direita. Depois de 2 s o ícone pisca, e com 3 s o motor funde, ou com 2,5 s no nitro. A fumaça clara no capô avisa. A sexta marcha não esquenta.
 - **Faixas.** Cada toque em A/D ou ←/→ muda uma faixa. Quanto mais rápido o carro, mais demorada a mudança. O painel no alto mostra as quatro: amarelo tira velocidade, vermelho acaba com a corrida. Encostar em um rival não dá PT, mas ele pode fechar a passagem. O destroço de um rival sai da frente com a batida e custa velocidade, como um buraco.
 - **Obstáculos.** O sorteio muda a cada corrida e sempre deixa uma saída. O trânsito anda a 90 km/h e bater nele é PT. Alguns carros dão seta e mudam de faixa. Buraco tira 20% da velocidade e cones tiram 12%. Na Dom Pedro, o trânsito encosta perto da ponte interditada, e a carreta atravessa a pista: passe por baixo do meio, entre as placas listradas, para ganhar nitro. O cavalo e os eixos dão PT.
-- **Ponte.** No fim, o vão de 66 m exige 220 km/h na rampa. O aviso dos últimos 500 m fica verde quando a velocidade basta. Quem chega devagar cai na represa. O salto passa em câmera lenta, exceto com **Movimento → Reduzido**.
-- **Chegada.** Uma cena acompanha o resultado e depende da colocação. O 1º foge da PRF, com quatro viaturas e um helicóptero. O 2º foge da PM de São Paulo, com duas viaturas. O 3º é perseguido pela Guarda Municipal de Nazaré Paulista, de charrete e a cavalo. O 4º é ultrapassado por uma idosa em um carro igual ao seu. Com **Movimento → Reduzido**, a cena fica parada.
-- **Guincho.** Em caso de PT, motor fundido ou queda, o Pedrão Guincho recolhe o carro ao lado do resultado. A plataforma desce e o guincho puxa o carro, ou o braço iça o carro da represa ou do barranco. Com **Movimento → Reduzido**, a cena fica parada com o carro já embarcado.
+- **Ponte.** No fim, o vão de 66 m exige 220 km/h na rampa. O aviso dos últimos 500 m fica verde quando a velocidade basta. Quem chega devagar cai na represa. O salto passa em câmera lenta.
+- **Chegada.** Uma cena acompanha o resultado e depende da colocação. O 1º foge da PRF, com quatro viaturas e um helicóptero. O 2º foge da PM de São Paulo, com duas viaturas. O 3º é perseguido pela Guarda Municipal de Nazaré Paulista, de charrete e a cavalo. O 4º é ultrapassado por uma idosa em um carro igual ao seu.
+- **Guincho.** Em caso de PT, motor fundido ou queda, o Pedrão Guincho recolhe o carro ao lado do resultado. A plataforma desce e o guincho puxa o carro, ou o braço iça o carro da represa ou do barranco.
 
 Os três rivais usam a mesma física, encontram os mesmos obstáculos e também erram, batem e fundem o motor. O resultado mostra os tempos de todos, a parcial dos 402 m, a contagem de trocas por tipo e a velocidade máxima. Os cinco melhores tempos de cada mapa ficam no navegador, separados dos recordes da infinita. A tela de recordes mostra os três primeiros.
 
@@ -97,7 +97,7 @@ Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-
 
 No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence do Naldeco, o Fiat Palio de manobras, o Fiat Palio Morde Fronha, o Fiat Palio do Kaykó, o Fiat Argo com avarias, o Hyundai HB20 roedores, o VW Golf Reels, o Hyundai Creta da tia Carla, a Fiat Palio Weekend nicotinado, o GM Cruze do pmminho e o VW Gol G2 baixo. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
 
-Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
+Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda.
 
 O Fluence, o Palio de manobras e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha, o Cruze e o Gol são brancos. O Palio do Kaykó é prata verde. Os onze carros compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, os três Palios hatch entram em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
@@ -171,7 +171,7 @@ Modelo [Chevrolet Cruze Sedan And Hatch](https://sketchfab.com/3d-models/chevrol
 
 O Gol recebeu pintura branca e mantém as rodas de liga leve, os logotipos VW e as inscrições 16V do original. A conversão rebaixa a carroceria em 10 cm e recua as rodas para dentro dos para-lamas. O jogo aplica escala uniforme de 1,10 ao conjunto, inclusive aos rivais. Assim, o Gol mede 4,28 m de comprimento e o Palio mede 4,20 m. O conversor remove as inscrições GTI e 2000 da grade, das laterais e da tampa traseira, corrige as normais do capô e retira as placas originais. O jogo monta as placas CALIX, acende as lanternas ao frear e aplica o nitro no escape esquerdo.
 
-A partir de 140 km/h, o assoalho solta faíscas em rajadas curtas e irregulares. O efeito é visual, funciona também com nitro e fica desativado durante saltos e com **Movimento → Reduzido**.
+A partir de 140 km/h, o assoalho solta faíscas em rajadas curtas e irregulares. O efeito é visual, funciona também com nitro e fica desativado durante saltos.
 
 Para recriar o carro, use o original `1999_volkswagen_gol_2000_gti_g2.glb` salvo como `vw_gol.glb` na raiz. Execute `npm run convert:gol` para gerar `public/models/vw_gol.glb`, `npm run convert:rivals` para a versão dos rivais e `node scripts/car-thumbnails.mjs` para as miniaturas do menu.
 
@@ -191,7 +191,6 @@ Modelo [1999 Volkswagen Gol 2000 GTi (G2)](https://sketchfab.com/3d-models/1999-
 | Subir ou reduzir marcha no quarto de milha | E / Q |
 | Engatar a marcha direto no quarto de milha | 1 a 6 |
 | Mudar uma faixa no quarto de milha | A / D ou ← / → |
-| Alternar câmera | C |
 | Próxima música | M |
 | Pausar | Esc ou P |
 | Tela cheia | F |
@@ -225,7 +224,7 @@ Use `node tests/effects.mjs` para verificar a reprodução e a recuperação de 
 
 O menu e a garagem têm temas independentes. Ao entrar na garagem, o tema da oficina toca em loop. Ao voltar ao menu ou abrir a seleção de músicas da corrida, o tema do menu recomeça. Apenas as quatro faixas de corrida aparecem na seleção da largada.
 
-O projeto inclui os efeitos sonoros. **Opções → Arquivos de música** permite carregar áudio do dispositivo para testar na sessão atual. Se o navegador bloquear o som e a abertura estiver desativada, a música começa na primeira interação.
+O projeto inclui os efeitos sonoros. Se o navegador bloquear o som e a abertura estiver desativada, a música começa na primeira interação.
 
 No site publicado, o Worker entrega as músicas do bucket `calixtro-musicas` do Cloudflare R2 em `/music/`. Suba os MP3 na raiz do bucket com os nomes da tabela. Na migração, copie o antigo `menu.mp3` para `garagem.mp3` e confira a cópia antes de substituir `menu.mp3`. Depois que a versão com a trilha da garagem estiver publicada, trocar arquivos no R2 dispensa uma nova publicação. O jogo consulta a lista ao abrir e o cache pode manter a faixa anterior por até uma hora.
 

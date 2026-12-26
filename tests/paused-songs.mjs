@@ -6,7 +6,7 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
 await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 }, reducedMotion: 'reduce' })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
   const files = ['eu-queria-mudar', 'carro-de-malandro', 'estilo-cachorro', 'chevette-com-nitro']
   const requests = []
   await page.route('**/music/', (route) => route.fulfill({ json: files.map((f) => f + '.mp3') }))
@@ -15,6 +15,7 @@ try {
     return route.fulfill({ path: 'public/audio/engine.wav' })
   })
   await page.addInitScript(() => {
+    localStorage.setItem('calix.settings', JSON.stringify({ quality: 0 }))
     const Original = window.Audio
     window.Audio = function (src) {
       if (src) return new Original(src)

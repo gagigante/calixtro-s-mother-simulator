@@ -11,7 +11,6 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   for (const fail of [true, false]) {
     const page = await browser.newPage({
-      reducedMotion: 'reduce',
       viewport: { width: 640, height: 360 },
     })
     const requests = []
@@ -23,6 +22,7 @@ try {
     })
     await page.route('**/music/**', (route) => route.fulfill({ json: [] }))
     await page.addInitScript((fail) => {
+      localStorage.setItem('calix.settings', JSON.stringify({ quality: 0 }))
       window.failWebGL = fail
       const getContext = HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {
