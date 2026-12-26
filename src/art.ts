@@ -69,6 +69,7 @@ export const logo = `<svg id="logo" role="img" aria-label="Calixtrão’s Mother
 <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fffff4"/><stop offset=".41" stop-color="#f6f5ed"/><stop offset=".54" stop-color="#a8afb7"/><stop offset="1" stop-color="#fcfeff"/></linearGradient>
 <text id="type" font-family="Anton" x="0" y="360" font-size="265" textLength="1848" lengthAdjust="spacingAndGlyphs">MOTHER SIMULATOR</text>
 </defs>
+<g>
 <g transform="translate(154 0) skewX(-13)">
 <g transform="translate(14 -17)">
 <path fill="#dd1a1f" d="M50 52h144l-18 18H50zM91 82h75l-18 18H91zM818 52h151v18H800zM790 82h86v18H772z"/>
@@ -85,6 +86,7 @@ export const logo = `<svg id="logo" role="img" aria-label="Calixtrão’s Mother
 <text x="328" y="89" style="text-transform:none" font-size="76" textLength="253" lengthAdjust="spacingAndGlyphs" fill="#141419">edition</text>
 <text x="623" y="91" font-size="92" textLength="343" lengthAdjust="spacingAndGlyphs" fill="url(#silver)">REMIX</text>
 <text x="1338" y="94" font-size="105" letter-spacing="8" textLength="480" lengthAdjust="spacingAndGlyphs" fill="url(#silver)" stroke="#110f13" stroke-width="13" paint-order="stroke">REMAKE</text>
+</g>
 </g>
 </g>
 </svg>`

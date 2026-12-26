@@ -137,6 +137,9 @@ body:is([data-screen='race'], [data-screen='crash']) #shade {
 #logo {
   font-weight: 400;
   overflow: visible;
+}
+/* Keep the shadows in the artwork while the camera transforms the outer SVG. */
+#logo > g {
   filter: drop-shadow(2px 8px 1px #100d11) drop-shadow(4px 14px 8px #040509db)
     drop-shadow(0 0 7px #ffebcd75);
 }

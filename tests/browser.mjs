@@ -566,6 +566,8 @@ try {
   const homeLeft = (await phone.locator('.home nav').boundingBox()).x
   await phone.locator('.home [data-action=records]').tap({ force: true })
   await phone.waitForSelector('body[data-screen=records]')
+  // Let the 550 ms camera pan finish before testing the full return path.
+  await phone.waitForTimeout(650)
   await phone.locator('[data-action=back]').tap()
   // The projected menu should pass through an intermediate angle before settling.
   await phone.waitForFunction(
