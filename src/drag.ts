@@ -16,8 +16,21 @@ export const bands = (gear: number): Bands => {
 }
 // On the line the free engine revs far too quickly for a target that small.
 export const launching: Bands = { good: 4850, perfect: 5800, late: 6800 }
-// Speed gained by a perfect upshift, in km/h.
+// Speed gained by a perfect upshift, in km/h, and the seconds it takes to arrive.
 export const bonus = 5
+export const surging = 1.5
+// Turbo pressure in psi. Open throttle and high revs fill it, and any lift empties it at once.
+export const fullBoost = 30
+export const vacuum = -8
+export function spool(psi: number, rpm: number, gas: boolean, dt: number) {
+  if (!gas) return Math.max(vacuum, psi - 70 * dt)
+  const target = fullBoost * clamp((rpm - 1500) / 3500, 0, 1)
+  return psi < target
+    ? Math.min(target, psi + (5 + (14 * rpm) / redline) * dt)
+    : Math.max(target, psi - 20 * dt)
+}
+// Share of the engine's force at a given pressure. It sets the pull and also the top speed.
+const thrust = (psi: number) => 0.8 + 0.24 * clamp(psi / fullBoost, 0, 1)
 export type Grade = 'early' | 'good' | 'perfect' | 'late'
 export const grade = (rpm: number, at: Bands): Grade =>
   rpm > at.late ? 'late' : rpm >= at.perfect ? 'perfect' : rpm >= at.good ? 'good' : 'early'
@@ -52,6 +65,9 @@ export type Runner = {
   cut: number
   traction: number
   heat: number
+  // Turbo pressure, and speed still to come from a perfect shift.
+  pressure: number
+  surge: number
   fuel: number
   boosting: boolean
   jolt: number
@@ -97,7 +113,17 @@ export type Obstacle = Pothole | Cones | Civilian | Lorry
 export type Tone = 'perfect' | 'good' | 'warn' | 'late' | 'bad'
 export type Cue = { text: string; tone: Tone; time: number }
 export type DragEvent =
-  'shift' | 'perfect' | 'hole' | 'cones' | 'bump' | 'under' | 'jump' | 'land' | 'refused' | Outcome
+  | 'shift'
+  | 'perfect'
+  | 'hole'
+  | 'cones'
+  | 'bump'
+  | 'under'
+  | 'jump'
+  | 'land'
+  | 'refused'
+  | 'sneeze'
+  | Outcome
 
 export const cruising = 90
 // Half of the space under the trailer, then the tractor ahead and the axles behind.
@@ -158,6 +184,8 @@ export class DragRace extends Race implements Runner {
   cut = 0
   traction = 1
   heat = 0
+  pressure = vacuum
+  surge = 0
   jolt = -9
   lift = 0
   out?: Outcome
@@ -175,6 +203,9 @@ export class DragRace extends Race implements Runner {
   // Filled by the simulation and drained once per frame for sound and scenery.
   events: DragEvent[] = []
   launched = false
+  // Turbo pressure let go the last time the throttle closed.
+  released = 0
+  private filling = new Set<Runner>()
   // Obstacles within reach of the pack, refreshed a few times per second.
   private near: Obstacle[] = []
   private scan = 0
@@ -234,6 +265,9 @@ export class DragRace extends Race implements Runner {
   // The grid waits in neutral. Blipping the throttle sets up the launch.
   rev(gas: boolean, dt: number) {
     this.rpm = clamp(this.rpm + (gas ? 6200 : -5200) * dt, idle, redline)
+    // Without load the turbo only fills part of the way.
+    this.breathe(this, gas, dt)
+    this.pressure = Math.min(12, this.pressure)
     // Holding the limiter on the line costs temperature, not the engine.
     this.heat = clamp(this.heat + (this.rpm >= redline ? 0.3 : -0.2) * dt, 0, 0.5)
   }
@@ -280,7 +314,7 @@ export class DragRace extends Race implements Runner {
     r.cut = { early: 0.34, good: 0.2, perfect: 0.1, late: 0.34 }[now]
     if (now === 'perfect') {
       this.refuel(r, 8)
-      r.speed += bonus
+      r.surge += bonus
     }
     if (r === this) this.shifts[now]++
     this.say(
@@ -288,7 +322,7 @@ export class DragRace extends Race implements Runner {
       {
         early: 'Troca cedo demais',
         good: 'Boa troca',
-        perfect: `Troca perfeita! +${bonus} km/h`,
+        perfect: 'Troca perfeita!',
         late: 'Troca atrasada',
       }[now],
       now === 'early' ? 'warn' : now,
@@ -355,16 +389,21 @@ export class DragRace extends Race implements Runner {
     r.boosting = racing && nitro && !r.airborne && !this.dry.has(r)
     if (r.boosting) r.fuel = Math.max(0, r.fuel - 20 * dt)
     const resist = drag * r.speed ** 2
+    const lifting = this.time < r.lift
+    const home = r.finish !== undefined
+    this.breathe(r, home || (racing && gas && !lifting && r.cut <= 0), dt)
+    if (!racing || !gas) r.surge = 0
     if (r.airborne) {
       // Nothing to push against, so the engine follows the pedal.
       if (racing) this.spin(r, gas ? redline : 3200, dt)
       return
     }
+    // Past the line everybody holds the speed they arrived at.
+    if (home) return this.spin(r, revs(r), dt)
     if (!racing) {
-      const brake = r.out === 'crash' ? 150 : r.out === 'blown' ? 44 : r.speed > 105 ? 62 : 0
+      const brake = r.out === 'crash' ? 150 : r.out === 'blown' ? 44 : 0
       r.speed = Math.max(0, r.speed - (brake + resist) * dt)
-      if (r.out) r.rpm = Math.max(0, r.rpm - 5200 * dt)
-      else this.spin(r, idle + 2600 * clamp(r.speed / 200, 0, 1), dt)
+      r.rpm = Math.max(0, r.rpm - 5200 * dt)
       return
     }
     r.traction = approach(r.traction, 1, 0.9, dt)
@@ -373,18 +412,30 @@ export class DragRace extends Race implements Runner {
     const slip = r.gear === 0 && gas ? 3000 * clamp(1 - r.speed / 34, 0, 1) : 0
     this.spin(r, Math.max(turning, idle + slip), dt)
     const pulling = gas && r.cut <= 0 && turning < redline
-    const force = pulling ? drive(r.speed, r.gear) * r.traction * (r.boosting ? 1.45 : 1) : 0
+    const force = pulling
+      ? drive(r.speed, r.gear) * thrust(r.pressure) * r.traction * (r.boosting ? 1.45 : 1)
+      : 0
     // Off the pedal the engine holds the car back.
     const hold = brake ? 78 : gas ? 0 : 7 + (9 * turning) / redline
-    const lifting = this.time < r.lift
+    const kick = Math.min(r.surge, (bonus / surging) * dt)
+    r.surge -= kick
     const change = lifting ? -75 : force - hold - resist
-    r.speed = clamp(r.speed + change * dt, 0, Math.max(gears[r.gear], r.speed))
+    r.speed = clamp(r.speed + change * dt + kick, 0, Math.max(gears[r.gear], r.speed))
     // Sixth has nowhere left to go, so it never overheats.
     const late = turning > bands(r.gear).late && r.gear < gears.length - 1
     if (r === this) this.overdue = late ? this.overdue + dt : 0
     if (late && gas) r.heat += (dt / meltdown) * (r.boosting ? 1.2 : 1)
     else r.heat = Math.max(0, r.heat - 0.26 * dt)
     if (r.heat >= 1) this.end(r, 'blown')
+  }
+  // Closing the throttle on a full turbo vents the pressure at once.
+  private breathe(r: Runner, open: boolean, dt: number) {
+    if (open) this.filling.add(r)
+    else if (this.filling.delete(r) && r.pressure > 8 && !r.out) {
+      if (r === this) this.released = r.pressure
+      this.emit(r, 'sneeze')
+    }
+    r.pressure = spool(r.pressure, r.rpm, open, dt)
   }
   // The crankshaft has weight: revs fall between gears and flare on a downshift.
   private spin(r: Runner, target: number, dt: number) {
@@ -687,6 +738,8 @@ function grid(random: () => number): Bot[] {
       cut: 0,
       traction: 1,
       heat: 0,
+      pressure: 10,
+      surge: 0,
       fuel: 60,
       boosting: false,
       jolt: -9,
@@ -709,15 +762,20 @@ function schedule(map: TrackMap) {
     speed = 0,
     gear = 0,
     cut = 0,
+    psi = 10,
+    surge = 0,
     time = 0
   while (s < map.length) {
     if (gear < 5 && (speed / gears[gear]) * redline > bands(gear).perfect + 60) {
       gear++
-      speed += bonus
+      surge += bonus
       cut = 0.15
     }
     cut -= 1 / 60
-    speed += ((cut > 0 ? 0 : drive(speed, gear)) - drag * speed ** 2) / 60
+    psi = spool(psi, (speed / gears[gear]) * redline + (gear ? 0 : 2500), cut <= 0, 1 / 60)
+    const kick = Math.min(surge, bonus / surging / 60)
+    surge -= kick
+    speed += ((cut > 0 ? 0 : drive(speed, gear) * thrust(psi)) - drag * speed ** 2) / 60 + kick
     s += speed / 3.6 / 60
     time += 1 / 60
     while (times.length * 10 <= s) times.push(time)

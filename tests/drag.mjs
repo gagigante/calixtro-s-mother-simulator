@@ -37,6 +37,17 @@ async function open({ reduced = true, ...options }) {
       window.tow = { time, sunk: scene.sunk }
       return stage.call(this, scene, time, car)
     }
+    const { Chase } = await import('/src/chase.ts')
+    const chase = Chase.prototype
+    const { start, stage: follow } = chase
+    chase.start = function (place, ...rest) {
+      window.chase = { place }
+      return start.call(this, place, ...rest)
+    }
+    chase.stage = function (map, time, car) {
+      window.chase.time = time
+      return follow.call(this, map, time, car)
+    }
   })
   return page
 }
@@ -83,7 +94,7 @@ async function desktop() {
   await page.waitForFunction(() => window.race?.rpm > 3000, null, { timeout: 60000 })
   assert.equal(await page.locator('#gear').innerText(), 'N')
   await launched(page)
-  assert.ok(sounds.has('blown.wav') && sounds.has('shift.wav'))
+  assert.ok(sounds.has('blown.wav') && sounds.has('shift.wav') && sounds.has('spool.wav'))
   // The key held through the countdown must not shift by itself.
   assert.equal(await page.evaluate(() => window.race.gear), 0)
   await page.keyboard.up('ArrowUp')
@@ -139,6 +150,8 @@ async function desktop() {
     const icon = document.getElementById('shift')
     window.calls = []
     new MutationObserver(() => {
+      const { left, width } = icon.getBoundingClientRect()
+      if (width) window.callAt = (left + width / 2) / innerWidth
       if (icon.className && window.calls.at(-1) !== icon.className) window.calls.push(icon.className)
     }).observe(icon, { attributeFilter: ['class'] })
   })
@@ -148,11 +161,12 @@ async function desktop() {
   await page.waitForFunction(() => window.race.out === 'blown', null, { timeout: 60000 })
   assert.equal(await page.locator('#shout').innerText(), 'MOTOR FUNDIU')
   assert.deepEqual(await page.evaluate(() => window.calls), ['good', 'perfect', 'late', 'late blink'])
+  assert.ok(Math.abs((await page.evaluate(() => window.callAt)) - 0.5) < 0.01)
   await page.keyboard.up('KeyW')
   await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
   assert.match(await page.locator('.panel h1').innerText(), /Motor fundiu/i)
   // The tow truck shares the results screen. Reduced motion shows the car already loaded.
-  await page.waitForFunction(() => window.tow?.time === 9 && document.body.matches('.towing'))
+  await page.waitForFunction(() => window.tow?.time === 9 && document.body.matches('.epilogue'))
   assert.equal(await page.evaluate(() => localStorage.getItem('calix.drag')), null)
 
   // Restart, then take the bridge fast enough to finish.
@@ -160,7 +174,7 @@ async function desktop() {
   await page.locator('[data-action=retry]').click()
   await page.waitForFunction((r) => window.race !== r && window.race.launched, old, { timeout: 60000 })
   assert.equal(await gear(), 0)
-  assert.equal(await page.locator('body.towing').count(), 0)
+  assert.equal(await page.locator('body.epilogue').count(), 0)
   await clear(page)
   await page.keyboard.down('KeyW')
   await page.evaluate(() => Object.assign(window.race, { s: 2050, speed: 280, gear: 5, split: 12 }))
@@ -169,11 +183,15 @@ async function desktop() {
   await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
   await page.keyboard.up('KeyW')
   assert.match(await page.locator('.panel h1').innerText(), /Vitória!/i)
-  assert.equal(await page.locator('body.towing').count(), 0)
+  // The winner gets the highway police. Reduced motion holds a still with everybody in view.
+  await page.waitForFunction(() => window.chase?.time === 4.6 && document.body.matches('.epilogue'))
+  assert.equal(await page.evaluate(() => window.chase.place), 1)
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('calix.drag')))
   assert.equal(saved['dom-pedro'].length, 1)
   assert.equal(await page.evaluate(() => localStorage.getItem('calix.records')), null)
   await page.locator('[data-action=home]').click()
+  await screen(page, 'home')
+  assert.equal(await page.locator('body.epilogue').count(), 0)
   await page.locator('.home [data-action=records]').click()
   assert.match(await page.locator('.panel').innerText(), /Rodovia Dom Pedro/i)
 
@@ -185,6 +203,30 @@ async function desktop() {
     timeout: 60000,
   })
   assert.equal(await page.locator('#tach').count(), 0)
+  await page.close()
+}
+
+// Each place brings somebody else, down to the old lady who overtakes the last one.
+async function endings() {
+  const page = await open({ viewport: { width: 480, height: 270 } })
+  await page.locator('.home [data-action=songs]').click()
+  await page.locator('[data-action=drag]').click()
+  await page.locator('[data-action=map0]').click()
+  for (const place of [2, 3, 4]) {
+    await launched(page)
+    await clear(page)
+    const race = await page.evaluateHandle((ahead) => {
+      const { race } = window
+      race.bots.slice(0, ahead).forEach((b) => Object.assign(b, { s: 2398, speed: 280, gear: 5 }))
+      return Object.assign(race, { s: 2330, speed: 280, gear: 5, split: 12 })
+    }, place - 1)
+    await page.waitForFunction((p) => window.chase?.place === p && window.chase.time, place, {
+      timeout: 60000,
+    })
+    assert.match(await page.locator('.panel h1').innerText(), new RegExp(place + 'º lugar', 'i'))
+    await page.locator('[data-action=retry]').click()
+    await page.waitForFunction((r) => window.race !== r, race, { timeout: 60000 })
+  }
   await page.close()
 }
 
@@ -223,15 +265,15 @@ async function mobile() {
   assert.ok(menu.y + menu.height <= 844)
   await page.locator('[data-action=home]').tap()
   await screen(page, 'home')
-  assert.equal(await page.locator('body.towing').count(), 0)
+  assert.equal(await page.locator('body.epilogue').count(), 0)
   await page.close()
 }
 
 try {
-  await Promise.all([desktop(), mobile()])
+  await Promise.all([desktop(), mobile(), endings()])
   assert.deepEqual(errors, [])
   console.log(
-    'Quarter mile: map, launch, shifting, lanes, pause, blown engine, tow truck, jump, records and touch OK',
+    'Quarter mile: map, launch, shifting, lanes, pause, blown engine, tow truck, jump, chases, records and touch OK',
   )
 } finally {
   await browser.close()

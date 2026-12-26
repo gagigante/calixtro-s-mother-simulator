@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { Chase } from './chase'
 import type { Display } from './display'
 import { chassis } from './contact'
 import {
@@ -337,6 +338,8 @@ export class DragWorld {
   private budget = 0
   private tow?: TowTruck
   private rescued?: { scene: Scene; time: number; drops: number }
+  private chase: Chase
+  private chased?: number
   private fov = 58
   private height = 0
   private swing = 0
@@ -350,6 +353,7 @@ export class DragWorld {
     private players: Players,
   ) {
     const env = reflections()
+    this.chase = new Chase(env)
     this.templates = trafficTemplates(env)
     this.rivals = new RivalCars(players, this.templates, env)
     this.scene.fog = fog()
@@ -393,7 +397,7 @@ export class DragWorld {
       this.bank =
         0
     this.fov = 58
-    this.rescued = undefined
+    this.rescued = this.chased = undefined
     this.camera.clearViewOffset()
     let track = this.tracks.get(r.map)
     if (!track) {
@@ -680,7 +684,7 @@ export class DragWorld {
     this.obstacles(r)
 
     player.flare.opacity = r.boosting ? 0.8 + 0.2 * Math.random() : 0
-    player.lamps.opacity = r.outcome ? 1.9 : 0.8
+    player.lamps.opacity = r.out ? 1.9 : 0.8
     // The nose dips when the drive lets go and rises when it bites.
     const pushing = r.throttle && r.cut <= 0
     const nose = !pushing ? (r.speed < 5 ? 0 : -0.013) : r.boosting ? 0.024 : 0.012
@@ -718,21 +722,52 @@ export class DragWorld {
     // The garage and the other races share these parts.
     for (const o of cast) o.visible = true
   }
-  // After a lost race the tow truck comes for the car while the results are on screen.
-  rescue(r: DragRace, settings: Look, dt: number) {
+  // The scene that plays while the results are on screen.
+  epilogue(r: DragRace, settings: Look, dt: number) {
     const player = this.players.get(settings.car)
     if (!player || this.race !== r) return
+    if (r.out) this.rescue(r, player, settings, dt)
+    else this.flee(r, player, settings, dt)
+  }
+  // By now the road is closed: only the player's car is left.
+  private vacate() {
+    for (const { car } of this.civilians.values()) car.visible = false
+    for (const { node } of this.crossing.values()) node.visible = false
+    for (const { car, tag } of this.grid) car.node.visible = tag.visible = false
+    this.pins!.mesh.visible = false
+    this.sparks.lines.visible = false
+  }
+  // Crossing the line attracts company, and the place decides whose.
+  private flee(r: DragRace, player: PlayerCar, settings: Look, dt: number) {
+    const { chase } = this
+    if (this.chased === undefined) {
+      this.vacate()
+      this.puffs.clear()
+      // The scene runs through the whole course, over the same asphalt.
+      for (const o of this.props.children)
+        if (o instanceof T.Mesh && this.holes.includes(o.material)) o.visible = false
+      chase.start(r.position, player, settings.car)
+      this.props.add(chase.node)
+      this.chased = 0
+    }
+    const time = (this.chased = settings.reduced ? Chase.settled : this.chased + dt)
+    const rolled = chase.stage(r.map, time, player.node)
+    this.tracks.get(r.map)!.update(r.time + time)
+    this.flow(r, chase.at, r.time + time)
+    player.flare.opacity = 0
+    player.lamps.opacity = 0.8
+    player.drive(rolled / player.node.scale.x, 0, false)
+    chase.film(r.map, time, this.camera)
+    this.display.draw(this.scene, this.camera, settings.quality)
+  }
+  // After a lost race the tow truck comes for the car.
+  private rescue(r: DragRace, player: PlayerCar, settings: Look, dt: number) {
     this.tow ??= new TowTruck(glowTex)
     if (!this.rescued) {
       const sunk = r.out === 'water'
       const twist = r.out === 'crash' ? (this.poses.get(r)?.roll ?? 1) * 1.05 : 0
       this.rescued = { scene: { map: r.map, s: r.s, x: r.x, twist, sunk }, time: 0, drops: 0 }
-      // By now the road is closed: only the wreck is left.
-      for (const { car } of this.civilians.values()) car.visible = false
-      for (const { node } of this.crossing.values()) node.visible = false
-      for (const { car, tag } of this.grid) car.node.visible = tag.visible = false
-      this.pins!.mesh.visible = false
-      this.sparks.lines.visible = false
+      this.vacate()
       this.props.add(this.tow.node)
     }
     const { rescued, tow } = this

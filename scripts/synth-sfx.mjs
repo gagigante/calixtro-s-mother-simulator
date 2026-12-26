@@ -15,6 +15,8 @@ function lowpass() {
 }
 
 function render(name, seconds, voice) {
+  // Each sound starts from the same noise, so changing one leaves the others alone.
+  seed = 7
   const samples = Array.from({ length: Math.round(seconds * rate) }, (_, i) => voice(i / rate))
   const peak = Math.max(...samples.map(Math.abs))
   const data = Buffer.alloc(44 + samples.length * 2)
@@ -41,12 +43,34 @@ function render(name, seconds, voice) {
 const tone = (t, hz) => Math.sin(2 * Math.PI * hz * t)
 
 {
-  // Lever knock, then the wastegate letting go.
-  const air = lowpass()
-  render('shift', 0.34, (t) => {
-    const knock = tone(t, 190) * decay(t, 60) + tone(t, 1240) * decay(t, 130) * 0.4
-    const hiss = (noise() - air(noise(), 2600)) * swell(t, 0.11, 0.06) * 0.55
-    return knock + hiss
+  // Lever knock. The turbo adds its own sneeze.
+  render('shift', 0.16, (t) => tone(t, 190) * decay(t, 45) + tone(t, 1240) * decay(t, 110) * 0.4)
+}
+{
+  // Rushing air with a faint, breathy turbo whistle inside. Browsers leave a tiny gap when a file repeats,
+  // so both ends fade and the gap sounds like a flutter instead of a click.
+  const low = lowpass(),
+    high = lowpass()
+  const seconds = 5
+  render('spool', seconds, (t) => {
+    const wobble = 0.9 * tone(t, 3.1) + 0.5 * tone(t, 5.3)
+    const whistle = Math.sin(2 * Math.PI * 1500 * t + wobble)
+    const x = noise()
+    const air = low(x, 1900) - high(x, 800)
+    const edge = Math.min(1, t / 0.05, (seconds - t) / 0.05)
+    return (whistle * 0.32 * (0.86 + 0.14 * tone(t, 2.1)) + air * 1.5) * edge
+  })
+}
+{
+  // Blow-off valve: a sharp gasp that falls in pitch and breaks into a flutter.
+  const low = lowpass(),
+    high = lowpass()
+  render('sneeze', 0.62, (t) => {
+    const x = noise()
+    const top = 1500 + 6500 * decay(t, 6)
+    const air = low(x, top) - high(x, top * 0.32)
+    const flutter = 1 - 0.75 * Math.min(1, t * 7) * (0.5 + 0.5 * tone(t, 25 - 7 * t))
+    return air * Math.min(1, t * 160) * flutter * decay(t, 5.2)
   })
 }
 {

@@ -4,6 +4,8 @@ import {
   DragRace,
   bands,
   bonus,
+  surging,
+  fullBoost,
   civilianX,
   cruising,
   gears,
@@ -66,18 +68,16 @@ test('the grid idles in neutral and a launch in the green beats bogging or wheel
 test('shifts are graded early, good, perfect or late, and only perfect ones pay', () => {
   const shift = (rpm) => {
     const r = solo(atRevs(1, rpm))
-    const { fuel, speed } = r
+    const { fuel } = r
     r.tap('up')
     assert.equal(r.gear, 2)
-    const gained = r.speed - speed
     // A second press while the clutch is in must not skip a gear.
     r.tap('up')
     assert.equal(r.gear, 2)
-    return { cut: r.cut, bonus: r.fuel - fuel, text: r.cue.text, shifts: r.shifts, gained }
+    return { cut: r.cut, bonus: r.fuel - fuel, text: r.cue.text, shifts: r.shifts }
   }
   const perfect = shift(during('perfect', 1))
-  assert.ok(perfect.bonus > 0 && perfect.text === 'Troca perfeita! +5 km/h')
-  assert.ok(bonus === 5 && Math.abs(perfect.gained - bonus) < 1e-9)
+  assert.ok(perfect.bonus > 0 && perfect.text === 'Troca perfeita!')
   assert.deepEqual(perfect.shifts, { early: 0, good: 0, perfect: 1, late: 0 })
   for (const [rpm, text, kind] of [
     [during('good', 1), 'Boa troca', 'good'],
@@ -87,7 +87,6 @@ test('shifts are graded early, good, perfect or late, and only perfect ones pay'
     const other = shift(rpm)
     assert.equal(other.text, text)
     assert.equal(other.bonus, 0)
-    assert.equal(other.gained, 0)
     assert.equal(other.shifts[kind], 1)
     assert.ok(other.cut > perfect.cut)
   }
@@ -209,6 +208,82 @@ test('downshifts recover drive, but never past the redline', () => {
   fast.tap('down')
   assert.equal(fast.gear, 4)
   assert.ok(fast.events.includes('refused'))
+})
+
+test('a perfect shift pays its speed little by little, and lifting off forfeits the rest', () => {
+  const gap = (seconds, input) => {
+    const [paid, plain] = [true, false].map((keep) => {
+      const r = solo({ ...atRevs(2, during('perfect', 2)), pressure: fullBoost })
+      r.tap('up')
+      if (!keep) r.surge = 0
+      const { speed } = r
+      run(r, 1 / 120)
+      assert.ok(Math.abs(r.speed - speed) < 0.6)
+      run(r, seconds, input)
+      return r.speed
+    })
+    return paid - plain
+  }
+  const [half, whole, later] = [surging / 2, surging, surging * 2].map((s) => gap(s))
+  assert.ok(Math.abs(half - bonus / 2) < 0.4 && Math.abs(whole - bonus) < 0.6, `${half} ${whole}`)
+  assert.ok(later <= whole + 0.1)
+  assert.ok(gap(surging, { gas: false }) < 0.1)
+})
+
+test('the turbo fills on the throttle, empties on a lift and suffers with a bad shift', () => {
+  const r = solo({ ...atRevs(3, 4000), pressure: 0 })
+  run(r, 0.5)
+  const early = r.pressure
+  run(r, 2.5)
+  assert.ok(early > 3 && early < 12 && r.pressure > 25, `${early} ${r.pressure}`)
+  run(r, 0.2, { gas: false })
+  assert.ok(r.pressure < fullBoost - 10)
+  run(r, 0.6, { gas: false })
+  assert.ok(r.pressure < 0)
+  const lost = [during('perfect', 2), during('good', 2), redline].map((rpm) => {
+    const car = solo({ ...atRevs(2, rpm), pressure: fullBoost })
+    car.tap('up')
+    let low = fullBoost
+    for (let i = 0; i < 60; i++) {
+      run(car, 1 / 120)
+      low = Math.min(low, car.pressure)
+    }
+    return fullBoost - low
+  })
+  assert.ok(lost[0] > 3 && lost[1] > lost[0] + 3 && lost[2] > lost[1] + 3, lost.join(' '))
+})
+
+test('the turbo sneezes once when a lift or a shift lets the pressure go', () => {
+  const sneezes = (r) => r.events.filter((event) => event === 'sneeze').length
+  const r = solo({ ...atRevs(3, 5200), pressure: fullBoost })
+  run(r, 0.5)
+  assert.equal(sneezes(r), 0)
+  run(r, 0.5, { gas: false })
+  assert.equal(sneezes(r), 1)
+  assert.ok(r.released > fullBoost - 1)
+  // An empty turbo has nothing to let go.
+  run(r, 0.1)
+  run(r, 0.1, { gas: false })
+  assert.equal(sneezes(r), 1)
+  const shifting = solo({ ...atRevs(2, during('good', 2)), pressure: fullBoost })
+  shifting.tap('up')
+  run(shifting, 0.5)
+  assert.equal(sneezes(shifting), 1)
+})
+
+test('more turbo pressure means stronger pull and a higher top speed', () => {
+  const flat = (psi, seconds, state) => {
+    const r = solo({ ...state, s: -9000 })
+    for (let i = 0; i < seconds * 120; i++) {
+      r.pressure = psi
+      run(r, 1 / 120)
+    }
+    return r.speed
+  }
+  const [empty, half, full] = [0, 15, 30].map((psi) => flat(psi, 60, atRevs(5, 5500)))
+  assert.ok(half > empty + 8 && full > half + 8, [empty, half, full].join(' '))
+  const from = atRevs(2, 4000)
+  assert.ok(flat(30, 1, from) > flat(0, 1, from) + 3)
 })
 
 test('three seconds in the red melt the engine in any gear, after the warning blinks', () => {
@@ -414,6 +489,19 @@ test('the gap needs the advertised speed and the finish is timed on the line', (
   const r = jump(225)
   assert.equal(r.outcome, 'finish')
   assert.ok(r.finish > 0 && r.finish < r.time && r.y === 0)
+})
+
+test('crossing the line keeps the speed, the revs and the turbo of the arrival', () => {
+  const r = solo({ ...atRevs(5, 5600), s: map.length - 20, pressure: fullBoost })
+  while (r.finish === undefined) run(r, 1 / 120)
+  const { speed, rpm } = r
+  r.events.length = 0
+  // Letting go of the pedal, or braking, no longer matters.
+  run(r, 1, { gas: false, brake: true })
+  run(r, 0.5, { gas: false })
+  assert.equal(r.speed, speed)
+  assert.ok(Math.abs(r.rpm - rpm) < 60 && r.pressure > fullBoost - 5)
+  assert.ok(!r.events.includes('sneeze'))
 })
 
 test('rivals block a lane change, unless the driver is boxed in behind traffic', () => {

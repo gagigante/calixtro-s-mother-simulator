@@ -59,6 +59,7 @@ const strip: Partial<Record<DragEvent, [name: string, gain: number, rate?: numbe
   jump: ['whoosh', 0.7, 0.75],
   blown: ['blown', 1],
   water: ['splash', 1],
+  sneeze: ['sneeze', 0.85],
 }
 
 export class AudioDeck {
@@ -74,6 +75,7 @@ export class AudioDeck {
   private volume = 0.75
   private fx = 0.75
   private turbo = false
+  private pressure = 0
   private paused = false
   private pendingSong?: number
   constructor() {
@@ -98,11 +100,16 @@ export class AudioDeck {
     if (!this.muted && this.fx) this.effects.wind = effect('wind')
   }
   prepareDrag() {
-    for (const [name] of Object.values(strip)) {
+    for (const name of ['spool', ...Object.values(strip).map(([name]) => name)]) {
       if (this.effects[name]) continue
       const audio = new Audio('/audio/' + name + '.wav')
       audio.preload = this.effects.engine.preload
       audio.muted = this.muted
+      // The turbo whistles for as long as it holds pressure, and its note follows the gauge.
+      if (name === 'spool') {
+        audio.loop = true
+        audio.preservesPitch = false
+      }
       this.effects[name] = audio
     }
   }
@@ -111,7 +118,15 @@ export class AudioDeck {
       if (event === 'crash') this.impact(r, true)
       const sound = strip[event]
       if (!sound) continue
-      const [name, gain, rate = 1] = sound
+      let [name, gain, rate = 1] = sound
+      if (event === 'sneeze') {
+        // More pressure makes a louder and deeper sneeze.
+        const full = Math.min(1, r.released / 30)
+        gain *= 0.3 + 0.7 * full
+        rate = 1.3 - 0.35 * full
+        // Restarting the whistle under the sneeze hides where its loop begins.
+        this.effects.spool.currentTime = 0
+      }
       this.effects[name].playbackRate = rate
       this.play(name, gain)
     }
@@ -230,6 +245,7 @@ export class AudioDeck {
       engine.playbackRate = 0.45 + (rpm / 7000) * 1.5
       engine.volume =
         this.fx * (out ? Math.min(0.4, rpm / 7000) : cut > 0 ? 0.3 : r.boosting ? 0.78 : 0.6)
+      this.whistle((r as DragRace).pressure)
     }
     const slip = Math.abs(r.slideAngle)
     if (r.drifting || (slip > 0.13 && speed > 30) || (r.scrape && speed > 12)) {
@@ -239,10 +255,22 @@ export class AudioDeck {
     if (r.boosting && !this.turbo) this.play('boost')
     this.turbo = r.boosting
   }
+  private whistle(pressure: number) {
+    const { spool } = this.effects
+    if (!spool) return
+    const full = Math.min(1, Math.max(0, pressure / 30))
+    // It is loudest while the pressure climbs and settles once the turbo is full.
+    const climbing = pressure > this.pressure + 0.02
+    this.pressure = pressure
+    if (!full) return spool.pause()
+    spool.playbackRate = 0.55 + 0.75 * full
+    spool.volume = this.fx * full * (climbing ? 0.2 : 0.13)
+    if (!this.muted && spool.paused && !spool.error) spool.play().catch(() => {})
+  }
   stop(paused = false) {
     this.paused = paused
     this.turbo = false
-    for (const key of ['skid', 'boost', 'engine']) this.effects[key].pause()
+    for (const key of ['skid', 'boost', 'engine', 'spool']) this.effects[key]?.pause()
     if (paused) this.music.pause()
     else this.select(this.active)
   }

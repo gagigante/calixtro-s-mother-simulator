@@ -3,7 +3,7 @@
   --amber: #ffc21a;
   --lime: #7dff5a;
   --hot: #ff3b30;
-  /* The tachometer fills the left side. The gear and the call to shift sit inside its curve. */
+  /* The tachometer fills the left side. The gear sits inside its curve. */
   --tach: 97vh;
   --tach-top: 1.5vh;
   --tach-side: 2.2vh;
@@ -19,7 +19,7 @@
   pointer-events: none;
 }
 #tach,
-#temp {
+#turbo {
   position: absolute;
   aspect-ratio: 1/2;
 }
@@ -28,13 +28,13 @@
   left: var(--tach-side);
   height: var(--tach);
 }
-#temp {
+#turbo {
   top: var(--dash-top);
   right: var(--dash-side);
   height: var(--dash);
 }
 #tach > svg,
-#temp > svg {
+#turbo > svg {
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -71,8 +71,12 @@
   text-anchor: middle;
   dominant-baseline: central;
 }
-#temp .numbers text {
+#turbo .numbers text {
   font-size: 13px;
+}
+#turbo .numbers .unit {
+  fill: #d9cdb8;
+  font-size: 10px;
 }
 #tach .plate {
   stroke-width: 33;
@@ -117,7 +121,7 @@
 #heat {
   stroke: var(--amber);
 }
-#temp.hot #heat {
+#turbo.hot #heat {
   stroke: var(--hot);
   filter: drop-shadow(0 0 4px var(--hot));
 }
@@ -132,11 +136,11 @@
   bottom: 3.5%;
   color: #b6f23a;
 }
-#temp .mark {
+#turbo .mark {
   right: 14%;
   color: var(--amber);
 }
-#temp.hot .mark {
+#turbo.hot .mark {
   color: #ff6b5e;
 }
 .gearbox {
@@ -228,10 +232,11 @@
 }
 #shift {
   position: absolute;
-  left: calc(var(--gear-left) + 6.4vh);
-  top: var(--gear-top);
-  width: 5.2vh;
-  height: 5.2vh;
+  left: 50%;
+  top: 23vh;
+  transform: translateX(-50%);
+  width: 6.8vh;
+  height: 6.8vh;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -239,7 +244,7 @@
   background: var(--call);
   box-shadow: 0 0 2vh var(--call);
   color: white;
-  font-size: 3.6vh;
+  font-size: 4.7vh;
   line-height: 0;
 }
 #shift:not([class]),
@@ -258,7 +263,7 @@
 #shift b {
   position: absolute;
   top: calc(100% + 0.5vh);
-  font: 800 clamp(9px, 1.45vh, 18px)/1 Barlow;
+  font: 800 clamp(10px, 1.7vh, 20px)/1 Barlow;
   white-space: nowrap;
 }
 /* 2.5 flashes per second, under the three that can trigger seizures. */
@@ -405,7 +410,7 @@
   font-size: 4.2vh;
 }
 [data-mode='drag'] #count {
-  top: 21%;
+  top: 38%;
   font-size: 7vh;
 }
 [data-mode='drag'] .controls {
@@ -476,8 +481,8 @@
 .result.drag-result span {
   gap: 0.15em;
 }
-/* The recovery plays beside the results, so nothing blurs it. */
-body.towing:not([data-screen='home']) #shade {
+/* The last scene plays beside the results, so nothing blurs it. */
+body.epilogue:not([data-screen='home']) #shade {
   background: linear-gradient(90deg, #050512f2, #080716d9 36%, #100a2230 58%, transparent 70%);
   backdrop-filter: none;
 }
@@ -565,7 +570,7 @@ body.towing:not([data-screen='home']) #shade {
   #tach .numbers text {
     font-size: 12px;
   }
-  #temp .numbers text {
+  #turbo .numbers text {
     font-size: 16px;
   }
   .touch.drag [data-key='ArrowUp'] {
@@ -573,10 +578,10 @@ body.towing:not([data-screen='home']) #shade {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  body.towing:not([data-screen='home']) #shade {
+  body.epilogue:not([data-screen='home']) #shade {
     background: linear-gradient(0deg, #050512f7, #080716eb 56%, #100a2240 68%, transparent 76%);
   }
-  .towing .panel {
+  .epilogue .panel {
     margin-top: 27vh;
   }
   [data-mode='drag'] #hud {
@@ -590,7 +595,7 @@ body.towing:not([data-screen='home']) #shade {
   #tach .numbers text {
     font-size: 8.5px;
   }
-  #temp .numbers text {
+  #turbo .numbers text {
     font-size: 15px;
   }
   .mark {
@@ -611,10 +616,8 @@ body.towing:not([data-screen='home']) #shade {
     height: 5.4vw;
     font-size: 3.4vw;
   }
-  /* There is no room beside the gear here, so the call goes below it. */
   #shift {
-    top: calc(var(--gear-top) + 5.2vh);
-    left: calc(var(--gear-left) - 0.4vh);
+    top: 24.5vh;
   }
   #shout {
     font-size: 5.4vw;

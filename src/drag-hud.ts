@@ -54,8 +54,8 @@ const arc = (from: number, to: number, r = radius) =>
   `M${polar(from, r)}A${r} ${r} 0 0 ${to > from ? 1 : 0} ${polar(to, r)}`
 const full = 8000
 const byRevs = (rpm: number) => 132 + (rpm / full) * 96
-const [cool, boiling] = [50, 130]
-const byHeat = (celsius: number) => 132 + ((celsius - cool) / (boiling - cool)) * 54
+const [low, high] = [-10, 40]
+const byPsi = (psi: number) => 132 + ((psi - low) / (high - low)) * 54
 const scale = (
   at: (v: number) => number,
   [from, to, step, every]: number[],
@@ -86,24 +86,35 @@ const revCounter = `<div id="tach" role="img" aria-label="Conta-giros, marcha e 
   <span class="gearbox">${digits('gear', 1)}</span>
   <span class="mark">${icon('Flame')}</span>
 </div>`
-// Drawn like the tachometer and mirrored, so the scale also reads from the bottom up.
-const thermometer = `<div id="temp" role="img" aria-label="Temperatura do motor">
+// Turbo pressure, mirrored so the scale also reads from the bottom up.
+// The rail around it is the engine temperature.
+const boostGauge = `<div id="turbo" role="img" aria-label="Pressão do turbo e temperatura do motor">
   <svg viewBox="0 0 150 300" aria-hidden="true">
     <g transform="matrix(-1 0 0 1 150 0)">
       <path class="plate" d="${arc(129, 189, 172)}"/>
       <path class="band" d="${arc(132, 186)}"/>
-      <path class="band red" d="${arc(byHeat(112), byHeat(boiling))}"/>
-      <g class="ticks">${scale(byHeat, [cool, boiling, 10, 2], [183, 187, 197])}</g>
+      <path class="band red" d="${arc(byPsi(low), byPsi(-4))}"/>
+      <path class="band red" d="${arc(byPsi(32.5), byPsi(high))}"/>
+      <g class="ticks">${scale(byPsi, [low, high, 5, 2], [183, 187, 197])}</g>
       <path class="rail" d="${arc(130, 188, 206)}"/>
       <path id="heat" pathLength="100" d="${arc(130, 188, 206)}"/>
-      <g id="mercury" class="needle">${needle}</g>
+      <g id="boost" class="needle">${needle}</g>
     </g>
-    <g class="numbers">${[50, 70, 90, 110, 130]
-      .map((c) => {
-        const [x, y] = polar(byHeat(c), 164).split(' ')
-        return `<text x="${150 - Number(x)}" y="${y}">${c}</text>`
+    <g class="numbers">${(
+      [
+        ['−', -7],
+        ['0', 0],
+        ['10', 10],
+        ['20', 20],
+        ['30', 30],
+        ['+', 37],
+      ] as const
+    )
+      .map(([text, psi]) => {
+        const [x, y] = polar(byPsi(psi), 164).split(' ')
+        return `<text x="${150 - Number(x)}" y="${y}">${text}</text>`
       })
-      .join('')}</g>
+      .join('')}<text class="unit" x="119" y="113">PSI</text></g>
   </svg>
   <span class="mark">${icon('Thermometer')}</span>
 </div>`
@@ -128,7 +139,7 @@ export const dragHud = (r: DragRace) => `
     <div id="shout"></div>
   </div>`
 
-export const dragInstruments = revCounter + thermometer
+export const dragInstruments = revCounter + boostGauge
 
 const words = { good: 'Boa', perfect: 'Perfeita', late: 'Atrasada' }
 export function dragText(r: DragRace, write: (id: string, text: string) => void, countdown: number) {
@@ -149,8 +160,8 @@ export function dragText(r: DragRace, write: (id: string, text: string) => void,
 
   const racing = !r.outcome
   at('needle').style.transform = `rotate(${byRevs(r.rpm)}deg)`
-  at('mercury').style.transform = `rotate(${byHeat(86 + r.heat * 44)}deg)`
-  at('temp').classList.toggle('hot', r.heat > 0.4)
+  at('boost').style.transform = `rotate(${byPsi(r.pressure)}deg)`
+  at('turbo').classList.toggle('hot', r.heat > 0.4)
   at('heat').style.strokeDashoffset = String(100 - r.heat * 100)
   at('nitro').style.strokeDashoffset = String(100 - r.fuel)
   // The gauge never marks the best moment. The call to shift does, in its own colour.

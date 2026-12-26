@@ -8,8 +8,8 @@ const smooth = (t: number) => {
   const x = clamp(t, 0, 1)
   return x * x * (3 - 2 * x)
 }
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-const during = (t: number, from: number, to: number) => smooth((t - from) / (to - from))
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t
+export const during = (t: number, from: number, to: number) => smooth((t - from) / (to - from))
 
 // The bed turns on this axle. Slid out and tilted, its tail just touches the road.
 const pivot = { y: 0.92, z: 2.4 }

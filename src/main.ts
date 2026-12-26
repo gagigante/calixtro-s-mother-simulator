@@ -219,7 +219,7 @@ function help() {
   const [intro, tips] = dragHelp
     ? [
         'O ícone na tela diz a hora da troca: azul é boa, verde é perfeita e vermelho é atrasada. Se piscar, o motor vai fundir.<br>Trânsito é PT. Buraco e cone tiram velocidade.',
-        'O carro faz as curvas sozinho. Você acelera, troca de marcha e escolhe a faixa. Passe por baixo do meio da carreta para ganhar nitro. Depois de um buraco, reduza para recuperar o giro. Chegue à ponte acima de 220 km/h ou caia na represa.',
+        'O carro faz as curvas sozinho. Pé embaixo enche o turbo, e turbo cheio anda mais. Soltar ou trocar mal esvazia. Passe por baixo do meio da carreta para ganhar nitro. Depois de um buraco, reduza para recuperar o giro. Chegue à ponte acima de 220 km/h ou caia na represa.',
       ]
     : [
         'Na infinita, desvie do trânsito. Uma batida e já era.<br>Na rua, passe pelos 7 checkpoints em ordem. Batidas custam tempo, mas você continua na prova.',
@@ -446,7 +446,7 @@ function renderMenu(dt = 0) {
 function render() {
   document.body.dataset.screen = view
   document.body.dataset.mode = race.mode
-  document.body.classList.toggle('towing', towing())
+  document.body.classList.toggle('epilogue', epilogue())
   if (view === 'garage') {
     // Keep the focused arrow and the live region in place across car changes.
     if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
@@ -779,9 +779,9 @@ function tap(code: string) {
   if (race instanceof DragRace && countdown <= 0 && code in taps) race.tap(taps[code])
 }
 // A lost quarter mile ends with the car being collected.
-const towing = () => view === 'over' && race instanceof DragRace && !!race.out
+const epilogue = () => view === 'over' && race instanceof DragRace
 function draw(dt: number) {
-  if (towing()) return strip!.rescue(race as DragRace, options, dt)
+  if (epilogue()) return strip!.epilogue(race as DragRace, options, dt)
   if (race instanceof DragRace) strip!.render(race, options, dt)
   else world?.render(race, options, dt)
 }
@@ -890,7 +890,7 @@ function loop(now: number) {
   } else if (view === 'crash') {
     draw(dt)
     if ((crashTime -= dt) <= 0) go('over')
-  } else if (towing()) {
+  } else if (epilogue()) {
     draw(dt)
     running = !options.reduced
   } else running = renderMenu(dt)
