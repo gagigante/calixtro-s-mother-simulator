@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Model } from './contact'
 import { plate, shadow, trafficPaints, vehicle } from './models'
+import { GroundSparks } from './particles'
 import { loadCarModel } from './player-cars'
 import type { PlayerCar, Players } from './world'
 
@@ -16,14 +17,19 @@ type Bot = {
 
 type RivalCar = {
   node: T.Group
-  update: (bot: Bot, distance: number, detail: number) => void
+  update: (bot: Bot, distance: number, detail: number, time?: number) => void
 }
 
-function levels(node: T.Group, near: T.Object3D, far: T.Object3D, drive?: (bot: Bot) => void): RivalCar {
-  function update(bot: Bot, distance: number, detail: number) {
+function levels(
+  node: T.Group,
+  near: T.Object3D,
+  far: T.Object3D,
+  drive?: (bot: Bot, time?: number) => void,
+): RivalCar {
+  function update(bot: Bot, distance: number, detail: number, time?: number) {
     near.visible = distance < detail + (near.visible ? 2 : 0)
     far.visible = !near.visible
-    if (near.visible) drive?.(bot)
+    if (near.visible) drive?.(bot, time)
   }
   return { node, update }
 }
@@ -114,7 +120,10 @@ export class RivalCars {
       if (part.material === shadow) node.add(copy)
       else near.add(copy)
     }
-    function drive(b: Bot) {
+    const sparks = node.name === 'gol' ? new GroundSparks() : undefined
+    if (sparks) near.add(sparks)
+    function drive(b: Bot, time?: number) {
+      sparks?.update(b.speed, time)
       for (const wheel of wheels)
         wheel.rotation.set(
           -b.wheelDistance / (garage.radius * node.scale.x),

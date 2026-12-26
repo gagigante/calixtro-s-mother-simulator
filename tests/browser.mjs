@@ -396,20 +396,55 @@ try {
   await waitForArrival('Fiat Palio Weekend nicotinado')
   await click('car+')
   await waitForArrival('GM Cruze do pmminho')
+  const gol = modelResponse('vw_gol')
+  await click('car+')
+  assert.ok((await gol).ok())
+  await waitForArrival('VW Gol G2 baixo')
+  assert.equal(await credits.getAttribute('href'), '/models/vw_gol.txt')
+  // Compare the shells in game units, excluding shadows, antennae and camera perspective.
+  const dimensions = await page.evaluate(async () => {
+    const { gol, palio } = await import('/src/player-cars.ts')
+    const { Box3, Vector3 } = await import('/@id/three')
+    const { chassis } = await import('/src/contact.ts')
+    async function measure(car, model) {
+      const pending = car.prepare()
+      await new Promise((resolve) => pending.addEventListener('settled', resolve, { once: true }))
+      const paint = car.node.getObjectByName('body').children.find((o) => o.material.name === 'paint')
+      car.node.updateMatrixWorld(true)
+      const size = new Box3().setFromObject(paint, true).getSize(new Vector3())
+      return {
+        length: size.z,
+        width: size.x,
+        height: size.y,
+        collisionLength: 2 * chassis[model].halfLength,
+        paint: paint.material.color.getHexString(),
+      }
+    }
+    return Promise.all([measure(gol(), 'gol'), measure(palio(), 'palio')])
+  })
+  const [golSize, palioSize] = dimensions
+  assert.equal(golSize.paint, 'ffffff')
+  assert.ok(Math.abs(golSize.length - golSize.collisionLength) < 0.02)
+  for (const axis of ['length', 'width']) assert.ok(Math.abs(golSize[axis] / palioSize[axis] - 1) < 0.04)
+  assert.ok(golSize.height < palioSize.height)
+  await click('car-')
+  await waitForArrival('GM Cruze do pmminho')
+  await click('car+')
+  await waitForArrival('VW Gol G2 baixo')
   await page.getByRole('button', { name: 'Selecionar carro' }).click()
   await screen('home')
-  assert.equal((await settings()).car, 'cruze')
+  assert.equal((await settings()).car, 'gol')
 
   // Enter a race with the saved model before the garage has loaded it.
   await page.reload()
   await screen('home')
-  await checkSelectedCar('cruze', 'GM Cruze do pmminho')
+  await checkSelectedCar('gol', 'VW Gol G2 baixo')
   await click('songs')
-  const startModel = modelResponse('chevrolet_cruze')
+  const startModel = modelResponse('vw_gol')
   await click('start0')
   assert.ok((await startModel).ok())
   await waitForDrive()
-  assert.equal((await settings()).car, 'cruze')
+  assert.equal((await settings()).car, 'gol')
   const dir = page.locator('[data-key=ArrowRight]')
   await dir.hover()
   await page.mouse.down()
@@ -423,7 +458,7 @@ try {
   await page.setViewportSize({ width: 960, height: 540 })
   await page.waitForFunction(() => document.querySelector('#world canvas').clientWidth === innerWidth)
   await click('garage')
-  await waitForArrival('GM Cruze do pmminho')
+  await waitForArrival('VW Gol G2 baixo')
   const carArea = { x: 210, y: 155, width: 540, height: 235 }
   const parked = await page.screenshot({ clip: carArea })
   const pending = Promise.withResolvers()
@@ -444,7 +479,7 @@ try {
   await press('ArrowRight')
   await press('ArrowRight')
   await waitForArrival('Fiat Argo com avarias')
-  assert.equal((await settings()).car, 'cruze')
+  assert.equal((await settings()).car, 'gol')
 
   // Losing focus on re-render used to reverse the second Enter (PR #8).
   const previousCar = page.locator('[data-action="car-"]')
@@ -456,7 +491,7 @@ try {
   await waitForArrival('Fiat Palio de manobras')
   assert.ok(await credits.isHidden())
   await click('back')
-  await checkSelectedCar('cruze', 'GM Cruze do pmminho')
+  await checkSelectedCar('gol', 'VW Gol G2 baixo')
   await click('songs')
   await screen('songs')
   await waitForTheme('menu.mp3')
@@ -534,12 +569,12 @@ try {
   await phone.waitForSelector('body.still[data-screen=home]')
   assert.equal(await phone.locator('#ui').evaluate((el) => el.inert), false)
   await phone.locator('.home [data-action=garage]').tap()
-  const phoneCruze = phone.waitForResponse('**/models/chevrolet_cruze.glb')
+  const phoneGol = phone.waitForResponse('**/models/vw_gol.glb')
   await phone.locator('[data-action="car-"]').tap()
-  assert.ok((await phoneCruze).ok())
+  assert.ok((await phoneGol).ok())
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('body.switching').count(), 0)
-  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'GM Cruze do pmminho')
+  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'VW Gol G2 baixo')
   // Identical traffic still needs distinct poses, even beyond the cache limit.
   const reuse = await phone.evaluate(async () => {
     const { World } = await import('/src/world.ts')
@@ -572,7 +607,7 @@ try {
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence do Naldeco')
-  // Hold left past the cached Cruze, the Weekend and the Creta, then release on the Golf.
+  // Hold left past the cached Gol, the Cruze, the Weekend and the Creta, then release on the Golf.
   const downloads = []
   phone.on('request', (r) => {
     if (r.url().endsWith('.glb')) downloads.push(new URL(r.url()).pathname)
@@ -580,6 +615,7 @@ try {
   await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.down('ArrowLeft')
   await phone.evaluate(() => new Promise(requestAnimationFrame))
+  await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.up('ArrowLeft')
@@ -634,7 +670,7 @@ try {
     return { initial, selected, distinct: first !== other, reused: first === players.get('fluence') }
   })
   assert.deepEqual(playerCache, { initial: 0, selected: ['fluence'], distinct: true, reused: true })
-  for (let i = 0; i < 4; i++) await phone.locator('[data-action="car+"]').tap()
+  for (let i = 0; i < 5; i++) await phone.locator('[data-action="car+"]').tap()
   await phone.waitForSelector(
     'body:not(.loading-car) [data-action=car] b:text("Renault Fluence do Naldeco")',
   )
@@ -654,6 +690,7 @@ try {
     'argo.glb',
     'creta.glb',
     'cruze.glb',
+    'gol.glb',
     'golf.glb',
     'hb20.glb',
     'palio.glb',
@@ -741,6 +778,7 @@ try {
         bot = probe.bots[0]
       const paints = {
         golf: 'bfc2c6',
+        gol: 'ffffff',
         hb20: 'f7f7f7',
         palio: 'b9bdc3',
         palioMordeFronha: 'ffffff',
@@ -822,7 +860,7 @@ try {
   await phone.locator('#map').waitFor()
   await phone.locator('[data-action=pause]').tap()
   await phone.locator('[data-action=home]').tap()
-  assert.equal(rivalLoads.length, 7)
+  assert.equal(rivalLoads.length, 8)
   // Switch cars after a retry. The two Palios should trade places with
   // the player without fetching a second copy of the lightweight model.
   for (const [name, driver, other] of [
@@ -858,7 +896,7 @@ try {
       rivals: ['fluence', other],
     })
     assert.equal(rivalLoads.at(-1), 'fluence.glb')
-    assert.equal(rivalLoads.length, 8)
+    assert.equal(rivalLoads.length, 9)
     await phone.locator('[data-action=pause]').tap()
     await phone.locator('[data-action=home]').tap()
   }
@@ -867,7 +905,7 @@ try {
   await phone.locator('[data-action=start0]').tap()
   await phone.locator('#score').waitFor()
   assert.equal(await phone.locator('#map').count(), 0)
-  assert.equal(rivalLoads.length, 8)
+  assert.equal(rivalLoads.length, 9)
   await phone.close()
   // A saved mute should still list hosted tracks without downloading them.
   const quiet = await browser.newPage({ reducedMotion: 'reduce' })

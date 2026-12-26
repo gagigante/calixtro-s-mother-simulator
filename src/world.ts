@@ -1,6 +1,6 @@
 import type { Display } from './display'
 import { illustration } from './art'
-import { argo, creta, cruze, fluence, golf, hb20, palio, weekend } from './player-cars'
+import { argo, creta, cruze, fluence, gol, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
 import { trafficTemplates, glowTex } from './models'
@@ -20,6 +20,7 @@ export const carFactories = {
   creta,
   weekend,
   cruze,
+  gol,
 }
 type CarId = keyof typeof carFactories
 export type PlayerCar = ReturnType<(typeof carFactories)[CarId]>
@@ -364,7 +365,7 @@ export class World {
         ? r.travelAngle
         : approach(this.chaseAngle, r.travelAngle + r.slideAngle * 0.36, 15, dt)
       sky.offset.x = (1 - skyWidth) * (0.5 + 0.45 * Math.sin(this.chaseAngle))
-      this.street.update(r, this.fog.color, this.chaseAngle, settings.quality)
+      this.street.update(r, this.fog.color, this.chaseAngle, settings.quality, still)
     } else {
       if (this.street) this.street.root.visible = false
       this.track(r, dt, end)
@@ -387,7 +388,15 @@ export class World {
     this.lean = approach(this.lean, cornering * 0.05 - side * kick * 0.075, 9, dt)
     this.pitch = approach(this.pitch, -r.load * 0.029 - (strike?.ahead ?? 0) * kick * 0.028, 12, dt)
     const distance = street ? r.wheelDistance : r.s
-    player.drive(distance / player.node.scale.x, r.wheelAngle, r.braking, this.pitch, this.lean)
+    player.drive(
+      distance / player.node.scale.x,
+      r.wheelAngle,
+      r.braking,
+      this.pitch,
+      this.lean,
+      r.speed,
+      still || r.crash ? undefined : r.time,
+    )
     player.node.position.set(r.x, 0.005, 0)
     const twist = clamp((strike?.twist ?? 0) * 0.02, -0.32, 0.32)
     player.node.rotation.set(0, yaw - end * twist, 0)

@@ -46,7 +46,7 @@ Passe pelos sete checkpoints em ordem. A seta branca fica no centro do minimapa 
 - **Ré.** Segure S ou ↓ até parar e continue por 0,25 s para engatar a ré. No celular, segure Freio/Ré. Quando aparecer R, vire para manobrar. Solte o freio para parar de recuar e acelere para avançar.
 - **Colisões.** Um toque de lado conserva boa parte do embalo. Acertar a quina pode girar os carros e bater de frente pode parar você. A prova continua mesmo se os nove rivais já terminaram. A tela de chegada mostra colocação, tempo e batidas. Os recordes por pontos são exclusivos da infinita.
 
-Os nove carros da garagem participam de cada prova com as pinturas originais. O Palio de manobras prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro. Um SUV gerado pelo jogo ocupa a décima vaga.
+Os dez carros da garagem participam de cada prova com as pinturas originais. O Palio de manobras prata e o Palio Morde Fronha branco largam juntos. Se você escolher um deles, um rival pilota o outro.
 
 Cada rival escolhe a rota e a faixa, considera o destino de quem está mudando de faixa e reduz a velocidade quando se aproxima de um carro mais lento. A simulação continua para todos, mesmo fora do campo de visão.
 
@@ -91,19 +91,19 @@ Cada mapa é um item da lista em `src/maps.ts`, com comprimento, curvas e um des
 
 Cada curva em `bends` tem início, extensão em metros e ângulo em graus. A seleção, a simulação e os recordes leem essa lista, e `src/drag-layout.ts` sorteia os obstáculos de cada tipo de mapa. Um lugar diferente precisa do próprio cenário, como `buildHighway` e `buildTouge`, com a luz e a névoa do horário.
 
-Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs 300` e `node scripts/drag-balance.mjs 300 touge-nazare`. Cada comando simula 300 corridas por perfil. Hoje, nos dois mapas, o piloto quase perfeito vence entre 70% e 80%, o mediano entre 40% e 45% e quem troca mal menos de 10%.
+Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-balance.mjs 300` e `node scripts/drag-balance.mjs 300 touge-nazare`. Cada comando simula 300 corridas por perfil. Com o Gol no sorteio dos rivais, o piloto quase perfeito venceu 82% das provas na Dom Pedro e 70% no Touge. O mediano venceu 39% e 44%, respectivamente, e quem troca mal venceu 8% em ambos os mapas.
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence do Naldeco, o Fiat Palio de manobras, o Fiat Palio Morde Fronha, o Fiat Argo com avarias, o Hyundai HB20 roedores, o VW Golf Reels, o Hyundai Creta da tia Carla, a Fiat Palio Weekend nicotinado e o GM Cruze do pmminho. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence do Naldeco, o Fiat Palio de manobras, o Fiat Palio Morde Fronha, o Fiat Argo com avarias, o Hyundai HB20 roedores, o VW Golf Reels, o Hyundai Creta da tia Carla, a Fiat Palio Weekend nicotinado, o GM Cruze do pmminho e o VW Gol G2 baixo. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio de manobras e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha e o Cruze são brancos. Os nove compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio de manobras entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+O Fluence, o Palio de manobras e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha, o Cruze e o Gol são brancos. Os dez compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio de manobras entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
 ### Modelos dos rivais
 
-Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo. O SUV genérico usa o gerador do trânsito e também tem uma versão simplificada para uso à distância.
+Depois de atualizar os modelos da garagem, execute `npm run convert:rivals` para gerar as versões de corrida em `public/models/rivals/`. O conversor cria dois níveis de detalhe a partir dos GLBs publicados, preserva o material da pintura e substitui texturas por cores nos vértices. Os dois Palios compartilham a geometria do mesmo arquivo de rival, com pinturas e animações independentes. O jogo reaproveita os modelos já carregados nas próximas provas. De perto, as rodas giram independentemente. À distância, elas fazem parte da mesma malha que os acabamentos. As versões dos rivais mantêm os créditos e as licenças dos respectivos modelos abaixo.
 
 A Corrida de rua e o Quarto de milha carregam esses arquivos. A Palio Weekend dos rivais usa uma cabine simplificada, sem os passageiros da versão jogável. A qualidade gráfica muda a distância em que os detalhes aparecem. As dimensões e a massa usadas nas colisões permanecem as do modelo da garagem.
 
@@ -166,6 +166,16 @@ O jogo carrega o hatch 2012 em `public/models/chevrolet_cruze.glb`. O conversor 
 Para recriar o modelo, salve uma cópia do original `chevrolet_cruze_sedan_and_hatch.glb` como `chevrolet_cruze.glb` na raiz e execute `npm run convert:cruze`. O original de 64 MiB fica fora do repositório.
 
 Modelo [Chevrolet Cruze Sedan And Hatch](https://sketchfab.com/3d-models/chevrolet-cruze-sedan-and-hatch-7561d16f952b4193b78a576d8611f6a3) de [Nieve5677](https://sketchfab.com/iori308408), adaptado sob licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os créditos estão disponíveis na garagem e em `public/models/chevrolet_cruze.txt`.
+
+### Modelo 3D do VW Gol G2 baixo
+
+O Gol recebeu pintura branca e mantém as rodas de liga leve, os logotipos VW e as inscrições 16V do original. A conversão rebaixa a carroceria em 10 cm e recua as rodas para dentro dos para-lamas. O jogo aplica escala uniforme de 1,10 ao conjunto, inclusive aos rivais. Assim, o Gol mede 4,28 m de comprimento e o Palio mede 4,20 m. O conversor remove as inscrições GTI e 2000 da grade, das laterais e da tampa traseira, corrige as normais do capô e retira as placas originais. O jogo monta as placas CALIX, acende as lanternas ao frear e aplica o nitro no escape esquerdo.
+
+A partir de 140 km/h, o assoalho solta faíscas em rajadas curtas e irregulares. O efeito é visual, funciona também com nitro e fica desativado durante saltos e com **Movimento → Reduzido**.
+
+Para recriar o carro, use o original `1999_volkswagen_gol_2000_gti_g2.glb` salvo como `vw_gol.glb` na raiz. Execute `npm run convert:gol` para gerar `public/models/vw_gol.glb`, `npm run convert:rivals` para a versão dos rivais e `node scripts/car-thumbnails.mjs` para as miniaturas do menu.
+
+Modelo [1999 Volkswagen Gol 2000 GTi (G2)](https://sketchfab.com/3d-models/1999-volkswagen-gol-2000-gti-g2-be772162e96746d0a4470e52dc7fbb1d) de [Ezo](https://sketchfab.com/EzoYEAHH), adaptado sob licença [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (Atribuição-NãoComercial). Os créditos estão disponíveis na garagem e em `public/models/vw_gol.txt`.
 
 ## Controles
 

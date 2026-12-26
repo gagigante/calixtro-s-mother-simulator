@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GroundSparks } from './particles'
 import { crew } from './crew'
 import { batch, box, glow, matte, mesh, plane, shadow, flat, plate, texture } from './models'
 
@@ -471,4 +472,50 @@ export function cruze() {
   plane(fx, shadow, 3.98, 7.2, 0, 0.015, 0, true)
   batch(fx)
   return car
+}
+
+export function gol() {
+  const car = playerCar('VW Gol G2 baixo', '/models/vw_gol.glb', 0.2913)
+  const { node, fx, lamps, flare } = car
+  // Match the Palio's in-game scale (4.20 m long, 0.318 m tyre radius).
+  node.scale.setScalar(1.1)
+  const trim = matte(0x181821)
+  box(node, trim, 0.408, 0.136, 0.012, 0, 0.31, -1.938).rotation.x = -0.019
+  plane(node, plate, 0.395, 0.122, 0, 0.31, -1.945).rotation.set(-0.019, Math.PI, 0)
+  box(node, trim, 0.408, 0.136, 0.012, 0, 0.33, 1.889).rotation.x = -0.148
+  plane(node, plate, 0.395, 0.122, 0, 0.331, 1.896).rotation.x = -0.148
+
+  for (const side of [-1, 1]) {
+    for (const [x, z] of [
+      [0.638, -1.196],
+      [0.659, 1.363],
+    ]) {
+      plane(fx, shadow, 0.92, 1.24, side * x, 0.014, z, true)
+      plane(fx, shadow, 0.79, 0.73, side * x, 0.015, z, true)
+    }
+    plane(fx, lamps, 0.47, 0.38, side * 0.632, 0.71, 1.87).rotation.y = side * 0.27
+    plane(fx, tailLightReflection(), 1, 3.7, side * 0.63, 0.03, 2.22, true)
+  }
+  plane(fx, flare, 0.56, 2.1, -0.406, 0.113, 2.41, true)
+  plane(fx, flare, 0.5, 0.32, -0.406, 0.113, 1.85)
+  fx.renderOrder = 1
+  plane(fx, shadow, 4.8, 8, 0, 0.012, 0, true)
+  plane(fx, shadow, 3.6, 6, 0, 0.015, 0, true)
+  batch(fx)
+  const sparks = new GroundSparks()
+  fx.add(sparks)
+  function drive(
+    distance: number,
+    steering: number,
+    brake: boolean,
+    pitch = 0,
+    roll = 0,
+    speed = 0,
+    time?: number,
+  ) {
+    // Short suspension travel keeps the sills above the road and the tyres inside the arches.
+    car.drive(distance, T.MathUtils.clamp(steering, -0.2, 0.2), brake, pitch * 0.32, roll * 0.32)
+    sparks.update(speed, time)
+  }
+  return { ...car, drive }
 }

@@ -57,3 +57,71 @@ export class Particles {
     this.positions.needsUpdate = true
   }
 }
+
+// A short shower from a low point under the rear bumper. Local coordinates
+// follow the car through turns, independently of nitro and impact particles.
+export class GroundSparks extends T.LineSegments<T.BufferGeometry, T.LineBasicMaterial> {
+  private start = 0
+  private last = -1
+  private origin = 0
+  private seeds = Array.from({ length: 44 }, () => ({
+    delay: Math.random() * 0.19,
+    side: Math.random() * 8 - 4,
+    lift: 0.6 + Math.random() * 2.8,
+    drag: 0.13 + Math.random() * 0.24,
+  }))
+  private positions = new T.BufferAttribute(new Float32Array(this.seeds.length * 6), 3)
+
+  constructor() {
+    super(
+      new T.BufferGeometry(),
+      new T.LineBasicMaterial({
+        blending: T.AdditiveBlending,
+        transparent: true,
+        vertexColors: true,
+        depthWrite: false,
+      }),
+    )
+    this.visible = false
+    this.frustumCulled = false
+    this.geometry.setAttribute('position', this.positions)
+    const colors = this.seeds.flatMap(() => [1, 0.79, 0.34, 1, 0.12, 0.01])
+    this.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  }
+
+  update(speed: number, time?: number) {
+    this.visible = false
+    if (time === undefined || speed < 140) {
+      this.last = -1
+      return
+    }
+    // Use race time so pausing, slow motion and frame rate don't affect the cadence.
+    const first = this.last < 0 || time < this.last
+    this.last = time
+    if (first || time - this.start > 0.4) {
+      this.start = time + (first ? 0.3 + Math.random() * 0.7 : 1.1 + Math.random() * 2.4)
+      this.origin = (Math.random() - 0.5) * 1.18
+    }
+    const age = time - this.start
+    if (age < 0) return
+    this.material.opacity = Math.min(1, (0.4 - age) * 8)
+    let n = 0
+    for (const seed of this.seeds) {
+      const elapsed = age - seed.delay
+      if (elapsed <= 0 || elapsed > 0.21) continue
+      for (let j = 0; j < 2; j++) {
+        const t = Math.max(0, elapsed - j * 0.018)
+        const height = seed.lift * t - 14 * t * t
+        this.positions.setXYZ(
+          n++,
+          this.origin + seed.side * t,
+          0.024 + Math.max(0, height),
+          1.78 + (t * seed.drag * speed) / 3.6,
+        )
+      }
+    }
+    this.visible = n > 0
+    this.geometry.setDrawRange(0, n)
+    this.positions.needsUpdate = true
+  }
+}
