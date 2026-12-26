@@ -41,7 +41,7 @@ test('two columns of five put the player last and never repeat a model, even aft
     assert.equal(r.position, 10)
     assert.equal(new Set(r.bots.map((b) => b.name)).size, 9)
     assert.equal(new Set(r.bots.map((b) => b.marker)).size, 9)
-    assert.deepEqual(new Set(grid.map((d) => d.model)), new Set([...garage, 1]))
+    assert.deepEqual(new Set(grid.map((d) => d.model)), new Set(garage))
     assert.ok(r.bots.every((b) => b.pos.z < r.pos.z))
     for (const column of [1, 2]) {
       const cars = grid.filter((d) => Math.abs(d.pos.x - 2 * span - lane(column)) < 1e-6)

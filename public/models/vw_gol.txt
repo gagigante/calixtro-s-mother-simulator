@@ -1,0 +1,16 @@
+1999 Volkswagen Gol 2000 GTi (G2) — modelo 3D de Ezo
+https://sketchfab.com/EzoYEAHH
+https://sketchfab.com/3d-models/1999-volkswagen-gol-2000-gti-g2-be772162e96746d0a4470e52dc7fbb1d
+
+Licença do modelo original e da adaptação
+Creative Commons Atribuição-NãoComercial 4.0 Internacional (CC BY-NC 4.0)
+https://creativecommons.org/licenses/by-nc/4.0/
+
+VW Gol G2 baixo para Calixtrão’s Mother Simulator — DUB edition REMIX
+Ajuste de escala, rebaixamento da carroceria, separação e recuo das rodas,
+correção das normais do capô, pintura branca e sombreamento dos
+vértices. Remoção dos emblemas GTI e 2000 e das placas originais.
+Placas CALIX, luzes de freio, nitro e faíscas no jogo.
+
+A versão dos rivais (rivals/gol.glb) usa dois níveis de detalhe,
+vidros opacos, cores nos vértices e a mesma pintura branca da garagem.

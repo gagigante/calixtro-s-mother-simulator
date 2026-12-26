@@ -882,7 +882,15 @@ export class DragWorld {
     this.lean = approach(this.lean, clamp(r.vx / 10, -1, 1) * 0.05 + bend * 0.045, 9, dt)
     const steering = -r.vx * 0.016 - curvature(r.map, r.s) * 16
     const braking = r.braking || r.out !== undefined
-    player.drive(r.s / player.node.scale.x, steering, braking, this.squat, this.lean)
+    player.drive(
+      r.s / player.node.scale.x,
+      steering,
+      braking,
+      this.squat,
+      this.lean,
+      r.speed,
+      still || r.airborne || r.outcome ? undefined : r.time,
+    )
     this.seat(r, r, player.node, step)
 
     const detail = [10, 14, 20][settings.quality]
@@ -890,7 +898,7 @@ export class DragWorld {
       const away = bot.s - r.s
       car.node.visible = Math.abs(away) < 500
       this.seat(r, bot, car.node, step)
-      car.update(bot, Math.abs(away), detail)
+      car.update(bot, Math.abs(away), detail, still || bot.airborne || bot.out ? undefined : r.time)
       tag.visible = away > -2 && away < 170 && !bot.out
       const wide = 0.68 * clamp(1.5 + away * 0.062, 1.7, 9)
       tag.scale.set(wide, wide * 0.375, 1)

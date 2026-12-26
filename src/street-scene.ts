@@ -237,7 +237,7 @@ export class StreetScene {
     this.rivals.length = 0
     this.marks.reset()
   }
-  update(r: StreetRace, fog: T.Color, angle: number, quality = 1) {
+  update(r: StreetRace, fog: T.Color, angle: number, quality = 1, still = false) {
     this.marks.update(r)
     const { x, z } = r.pos
     const sin = Math.sin(angle),
@@ -303,7 +303,7 @@ export class StreetScene {
       if (node.visible) {
         node.position.set(b.pos.x, 0, b.pos.z)
         node.rotation.y = -b.pos.angle
-        update(b, d, detail)
+        update(b, d, detail, still ? undefined : r.time)
       }
       tag.visible = d < 145
       tag.position.set(b.pos.x, 2.05, b.pos.z)

@@ -11,6 +11,7 @@ const sources = {
   argo: 'fiat_argo',
   hb20: 'hyundai_hb20',
   golf: 'vw_golf',
+  gol: 'vw_gol',
   creta: 'hyundai_creta',
   weekend: 'palio_weekend',
   cruze: 'chevrolet_cruze',
