@@ -282,7 +282,6 @@ export class StreetScene {
     fog: T.Color,
     angle: number,
     quality = 1,
-    still = false,
     lineup?: ReturnType<typeof filmLineup>,
   ) {
     this.lights.visible = !!lineup
@@ -295,8 +294,7 @@ export class StreetScene {
       )
       this.lights.rotation.y = -heading
     }
-    const time = still ? undefined : r.time + r.finishAge
-    this.marks.mesh.visible = !lineup?.still
+    const time = r.time + r.finishAge
     this.marks.update(0, Math.abs(r.slideAngle) >= 0.16 || Math.abs(r.vx) >= 6 ? r.pos : undefined)
     const x = lineup ? finishX : r.pos.x
     const z = lineup ? finishZ : r.pos.z

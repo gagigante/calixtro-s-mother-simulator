@@ -9,11 +9,10 @@ try {
   for (const screen of ['garage', 'race']) {
     const page = await browser.newPage({
       viewport: { width: 640, height: 360 },
-      reducedMotion: 'reduce',
     })
     await page.route('**/music/', (route) => route.abort('connectionreset'))
     await page.addInitScript(() => {
-      localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+      localStorage.setItem('calix.settings', JSON.stringify({ mute: true, quality: 0 }))
     })
     const request = Promise.withResolvers()
     await page.route('**/models/renault_fluence.glb', (route) => {

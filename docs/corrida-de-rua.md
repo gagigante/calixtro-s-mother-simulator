@@ -16,7 +16,7 @@ O [comparativo de Need for Speed Unbound, Midnight Club LA e Forza Horizon 5](re
 4. Repita a prova e experimente entrar em drift quando chegar à faixa de pedestres. Acima de 92 km/h, solte o nitro e segure **Espaço + direção**. Mantenha o gás para girar mais e conservar velocidade. Alivie por um instante para reduzir a derrapagem. Reaplique para abrir a traseira. Solte a direção ao apontar para a rua transversal. Vácuo e drift recuperam nitro.
 5. Se bater de frente em uma barreira, segure **S**, **↓** ou **Freio/Ré**. Após 0,25 s parado, o carro engata a ré, limitada a 42 km/h. O velocímetro mostra R. Manobre, solte o freio e acelere para avançar. Soltar a ré por si só leva o carro ao repouso.
 
-O som do motor acompanha o uso do acelerador. A inclinação da carroceria responde à velocidade e ao volante. Em drift, a câmera antecipa levemente a direção da dianteira e a fumaça diminui ao aliviar o gás. A opção de movimento reduzido desativa a antecipação da câmera.
+O som do motor acompanha o uso do acelerador. A inclinação da carroceria responde à velocidade e ao volante. Em drift, a câmera antecipa levemente a direção da dianteira e a fumaça diminui ao aliviar o gás.
 
 ## Percurso e disputa
 

@@ -24,7 +24,6 @@ type Shot = {
   next: Driver
   yaw: number
   lift: number
-  still: boolean
 }
 
 // Scout the sweep once per cut. Cars can stop door to door or nose to tail.
@@ -59,51 +58,41 @@ function scout(subject: Driver, others: Driver[], rear: boolean, wide: boolean) 
   return { yaw, lift }
 }
 
-export function filmLineup(
-  camera: T.PerspectiveCamera,
-  r: StreetRace,
-  still: boolean,
-  previous?: Shot,
-): Shot {
-  const clock = still ? 0 : r.finishAge - turnDuration
+export function filmLineup(camera: T.PerspectiveCamera, r: StreetRace, previous?: Shot): Shot {
+  const clock = r.finishAge - turnDuration
   const duration = 3.7
   const index = Math.floor(clock / duration)
-  const t = still ? 0.5 : clock / duration - index
+  const t = clock / duration - index
   const wide = index % 4 === 0
   const rear = index % 4 === 3
   let shot = previous
-  if (!shot || index !== shot.index || shot.still !== still) {
+  if (!shot || index !== shot.index) {
     const finishers = r.finishers
     const ready = [r, ...finishers.filter((d) => d !== r && d.finish! <= r.time + index * duration)]
     const close = index - Math.floor(index / 4) - 1
     const subject = wide ? r : ready[close % ready.length]
-    const next = still || rear ? r : ready[(close + 1) % ready.length]
-    const view = still
-      ? { yaw: r.turn!.heading + Math.PI, lift: 0 }
-      : scout(subject, finishers, rear, wide)
-    shot = { index, subject, next, still, ...view }
+    const next = rear ? r : ready[(close + 1) % ready.length]
+    shot = { index, subject, next, ...scout(subject, finishers, rear, wide) }
   }
   const { subject, yaw, lift } = shot
   // Follow the actual car if a later arrival nudges it during the shot.
-  const x = still ? 0 : subject.pos.x - finishX
-  const z = still ? 0 : subject.pos.z - finishZ
+  const x = subject.pos.x - finishX
+  const z = subject.pos.z - finishZ
   const portrait = camera.aspect <= 1
   const direction = index % 2 ? 1 : -1
   const arc = yaw + direction * (t - 0.5) * (wide ? 1.16 : 0.72)
-  const reach = still ? 32 : wide ? 13 - t * 3 : rear ? 5.8 : 5.6 + t * 1.15
-  const height = still ? 19 : wide ? 6.3 - t * 3.7 : rear ? 1.8 - t : 0.62 + t * 0.57
+  const reach = wide ? 13 - t * 3 : rear ? 5.8 : 5.6 + t * 1.15
+  const height = wide ? 6.3 - t * 3.7 : rear ? 1.8 - t : 0.62 + t * 0.57
   camera.position.set(x + Math.sin(arc) * reach, height + lift, z - Math.cos(arc) * reach)
   const focus = wide ? 0 : (1 - t) * 0.74
   camera.lookAt(x + Math.sin(yaw) * focus, 0.69, z - Math.cos(yaw) * focus)
-  const width = still
-    ? 65
-    : wide
-      ? 22 - 5 * t
-      : rear
-        ? 9.8 - 1.1 * t
-        : index % 4 === 1
-          ? 7.5 + 2.1 * t
-          : 9.9 - 1.5 * t
+  const width = wide
+    ? 22 - 5 * t
+    : rear
+      ? 9.8 - 1.1 * t
+      : index % 4 === 1
+        ? 7.5 + 2.1 * t
+        : 9.9 - 1.5 * t
   const distance = Math.hypot(reach, camera.position.y - 0.69)
   const across = portrait
     ? width * Math.max(0.7, camera.aspect * 1.1)

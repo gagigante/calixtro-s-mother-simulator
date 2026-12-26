@@ -55,7 +55,7 @@ A detecção projeta duas carrocerias orientadas nos eixos de ambas e arredonda 
 
 A velocidade de aproximação perpendicular à superfície determina a pancada. O atrito paralelo tem limite, preservando boa parte do embalo numa raspada. A massa divide a reação entre os veículos. A distância do ponto de aplicação até o centro determina o giro. A simulação corrige a sobreposição mesmo quando os carros já se afastam, sem gerar uma nova pancada nesse caso.
 
-Civis e rivais guardam os deslocamentos e impulsos enquanto retomam a rota. Uma grade espacial de células de 24 m limita as consultas de trânsito para contatos e decisões dos rivais. Cada rival escolhe a faixa e a rota a cada 100 ms. As decisões são distribuídas entre os passos de física. Se dois carros pararem frente a frente, o civil tenta liberar a faixa. A [cena](../src/street-scene.ts) preserva a identidade dos carros próximos. Som, faíscas e reação de câmera acompanham a intensidade e o lado do impacto. Movimento reduzido desativa o tranco de câmera e as partículas de impacto.
+Civis e rivais guardam os deslocamentos e impulsos enquanto retomam a rota. Uma grade espacial de células de 24 m limita as consultas de trânsito para contatos e decisões dos rivais. Cada rival escolhe a faixa e a rota a cada 100 ms. As decisões são distribuídas entre os passos de física. Se dois carros pararem frente a frente, o civil tenta liberar a faixa. A [cena](../src/street-scene.ts) preserva a identidade dos carros próximos. Som, faíscas e reação de câmera acompanham a intensidade e o lado do impacto.
 
 ## Medições reproduzíveis
 

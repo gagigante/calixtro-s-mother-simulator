@@ -66,7 +66,6 @@ export class AudioDeck {
   private effects = Object.fromEntries(
     ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [key, effect(key)]),
   )
-  private custom = new Map<number, string>()
   private files = new Map<number, string>()
   private music = new Audio()
   private deferHosted = true
@@ -201,13 +200,7 @@ export class AudioDeck {
     }
   }
   has(i: number) {
-    return this.custom.has(i) || this.files.has(i)
-  }
-  add(i: number, file: File) {
-    const old = this.custom.get(i)
-    if (old) URL.revokeObjectURL(old)
-    this.custom.set(i, URL.createObjectURL(file))
-    if (i === this.active) this.select(i)
+    return this.files.has(i)
   }
   chooseSong(i: number) {
     if (!this.paused) return this.select(i)
@@ -220,7 +213,7 @@ export class AudioDeck {
   select(i: number) {
     clearTimeout(this.pendingSong)
     this.active = i
-    const src = this.custom.get(i) ?? this.files.get(i)
+    const src = this.files.get(i)
     if (!src || (this.deferHosted && src.startsWith('/music/'))) {
       this.music.pause()
       this.music.removeAttribute('src')

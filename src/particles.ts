@@ -20,12 +20,12 @@ export class Particles {
     this.lines.geometry.setAttribute('position', this.positions)
     this.lines.frustumCulled = false
   }
-  render(r: Race, still: boolean, crashProgress: number, yaw: number) {
+  render(r: Race, crashProgress: number, yaw: number) {
     const strike = r.impact
     const age = strike ? r.time - strike.time : Infinity
     const force = strike?.strength ?? 0
     const flash = strike && (r.crash || age < 0.18 + force * 0.21)
-    this.lines.visible = !still && (!!flash || r.boosting || r.scrape > 0)
+    this.lines.visible = !!flash || r.boosting || r.scrape > 0
     if (!this.lines.visible) return
     const speed = r.boosting && !flash && !r.scrape
     const progress = r.crash ? crashProgress : age / (0.18 + force * 0.21)

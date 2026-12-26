@@ -67,7 +67,7 @@ export class Workshop {
     car.lamps.opacity = braking ? 1.8 : 0.42
   }
 
-  render(target: PlayerCar | undefined, { reduced, quality }: Look, dt: number) {
+  render(target: PlayerCar | undefined, { quality }: Look, dt: number) {
     if (
       !this.dirty &&
       !this.incoming &&
@@ -90,13 +90,8 @@ export class Workshop {
     // Keep the old car on the floor until the next GLB is ready. During a
     // handoff, subsequent presses only change the next requested destination.
     if (target && target !== this.current && !this.incoming) {
-      if (reduced) {
-        this.current?.node.removeFromParent()
-        this.current = target
-      } else {
-        this.incoming = target
-        this.elapsed = 0
-      }
+      this.incoming = target
+      this.elapsed = 0
     }
 
     const car = this.current

@@ -23,7 +23,7 @@ try {
   // Even a silent click must not force media loading before the first unmute.
   const silent = await browser.newPage({ reducedMotion: 'reduce' })
   await silent.addInitScript(() => {
-    localStorage.setItem('calix.settings', JSON.stringify({ mute: true, car: 'gt34' }))
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true, car: 'gt34', quality: 0 }))
   })
   await silent.route('**/music/', (r) => r.fulfill({ json: [] }))
   const effects = []
@@ -53,12 +53,9 @@ try {
   page.on('request', (r) => {
     if (r.url().endsWith('/music/menu.mp3')) menuRequests.push(r.url())
   })
-  // Stand in for R2 and keep the original player when uploads create validation elements.
-  await page.route('**/music/', (route) => route.fulfill({ json: ['menu.mp3', 'garagem.mp3'] }))
-  await page.route(
-    (url) => ['/music/menu.mp3', '/music/garagem.mp3'].includes(url.pathname),
-    (route) => route.fulfill({ path: 'public/audio/engine.wav' }),
-  )
+  const hostedTracks = ['menu.mp3', 'garagem.mp3', 'carro-de-malandro.mp3', 'estilo-cachorro.mp3']
+  await page.route('**/music/', (route) => route.fulfill({ json: hostedTracks }))
+  await page.route('**/music/*.mp3', (route) => route.fulfill({ path: 'public/audio/engine.wav' }))
   await page.addInitScript(() => {
     const Native = window.Audio
     window.Audio = function (src) {
@@ -205,13 +202,14 @@ try {
   // A save with an unknown car should fall back without resetting other preferences.
   await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('calix.settings'))
-    localStorage.setItem('calix.settings', JSON.stringify({ ...saved, car: 'unknown' }))
+    localStorage.setItem('calix.settings', JSON.stringify({ ...saved, car: 'unknown', camera: 1, reduced: true }))
   })
   await page.reload()
   await screen('home')
   const migrated = await settings()
   assert.equal(migrated.car, 'fluence')
   assert.equal(migrated.quality, 0)
+  assert.equal('camera' in migrated || 'reduced' in migrated, false)
   assert.equal(await page.evaluate(() => 'wind' in window), false)
   const still = await projection()
   const checkIdle = async () => {
@@ -243,30 +241,16 @@ try {
   await press('ArrowRight')
   assert.equal((await settings()).song, migrated.song)
   await click('options')
-  await click('files')
-  for (const [i, track] of [
-    [1, 'Carro de malandro'],
-    [2, 'Estilo cachorro'],
-    [4, 'Menu principal'],
-    [5, 'Garagem'],
-  ]) {
-    const chooser = page.waitForEvent('filechooser')
-    await click('file' + i)
-    await (await chooser).setFiles('public/audio/engine.wav')
-    // Hosted tracks already say "Trocar" before the upload finishes.
-    await page
-      .locator('#notice.show')
-      .getByText(track + ' • Arquivo carregado')
-      .waitFor()
-  }
-  await press('Escape')
-  await screen('options')
+  assert.deepEqual(
+    await page.locator('.panel .row').evaluateAll((rows) => rows.map((row) => row.dataset.action)),
+    ['music', 'fx', 'quality', 'help'],
+  )
   await click('help')
   await click('back')
+  assert.equal(await page.locator('.panel .row.active').getAttribute('data-action'), 'help')
   await press('Escape')
   await screen('home')
-  const menuUpload = await page.evaluate(() => window.theme.src)
-  assert.match(menuUpload, /^blob:/)
+  await waitForTheme('menu.mp3')
   const garageCar = page.locator('.workshop [data-action=car] b')
   const credits = page.locator('.workshop .credits')
   const modelResponse = (model) => page.waitForResponse('**/models/' + model + '.glb')
@@ -281,10 +265,7 @@ try {
   assert.ok((await fluence).ok())
   await waitForArrival('Renault Fluence do Naldeco')
   await checkIdle()
-  const garageUpload = await page.evaluate(() => window.theme.src)
-  assert.match(garageUpload, /^blob:/)
-  assert.notEqual(garageUpload, menuUpload)
-  assert.ok(await themePlaying())
+  await waitForTheme('garagem.mp3')
   await checkGarageTitle(page.locator('.workshop h1'))
   assert.equal(await credits.getAttribute('href'), '/models/renault_fluence.txt')
   let palioRequests = 0
@@ -308,7 +289,7 @@ try {
   await press('Enter')
   await screen('home')
   assert.equal((await settings()).car, 'palioMordeFronha')
-  assert.equal(await page.evaluate(() => window.theme.src), menuUpload)
+  await waitForTheme('menu.mp3')
   await checkSelectedCar('palioMordeFronha', 'Fiat Palio Morde Fronha')
   await click('garage')
   await waitForArrival('Fiat Palio Morde Fronha')
@@ -331,7 +312,7 @@ try {
   assert.equal(await page.locator('[data-action=song] b').textContent(), 'Estilo cachorro')
   await click('song-')
   await click('options')
-  await click('camera+')
+  assert.equal(await page.locator('[data-action^=camera], [data-action^=reduced]').count(), 0)
   await press('Escape')
   await screen('pause')
   await checkIdle()
@@ -360,7 +341,7 @@ try {
   await page.reload()
   await screen('home')
   const prefs = await settings()
-  assert.deepEqual([prefs.camera, prefs.song], [1, 2])
+  assert.equal(prefs.song, 2)
   assert.equal(prefs.car, 'palioKayko')
   await checkSelectedCar('palioKayko', 'Fiat Palio do Kaykó')
   await click('records')
@@ -665,19 +646,19 @@ try {
   await phone.waitForSelector('body[data-screen=records]')
   await phone.locator('[data-action=back]').tap()
   await phone.locator('.home [data-action=options]').tap({ force: true })
-  await phone.locator('[data-action="reduced+"]').tap()
+  await phone.locator('[data-action="quality-"]').tap()
   const windRequests = []
   phone.on('request', (r) => {
     if (r.url().includes('/audio/wind.')) windRequests.push(r.url())
   })
   await phone.reload()
-  await phone.waitForSelector('body.still[data-screen=home]')
+  await phone.waitForSelector('body[data-screen=home]:not(.opening)')
   assert.equal(await phone.locator('#ui').evaluate((el) => el.inert), false)
   await phone.locator('.home [data-action=garage]').tap()
   const phoneGol = phone.waitForResponse('**/models/vw_gol.glb')
   await phone.locator('[data-action="car-"]').tap()
   assert.ok((await phoneGol).ok())
-  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
+  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car):not(.switching)')
   assert.equal(await phone.locator('body.switching').count(), 0)
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'VW Gol G2 baixo')
   // Identical traffic still needs distinct poses, even beyond the cache limit.
@@ -710,7 +691,7 @@ try {
   })
   await phone.locator('[data-action="car+"]').tap()
   await phone.evaluate(() => new Promise(requestAnimationFrame))
-  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
+  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car):not(.switching)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence do Naldeco')
   // Hold left past the cached Gol, the Cruze, the Weekend and the Creta, then release on the Golf.
   const downloads = []
@@ -725,7 +706,7 @@ try {
   await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.up('ArrowLeft')
   await phone.evaluate(() => new Promise(requestAnimationFrame))
-  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
+  await phone.waitForSelector('body[data-screen=garage]:not(.loading-car):not(.switching)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'VW Golf Reels')
   assert.deepEqual(downloads, ['/models/vw_golf.glb'])
   assert.equal(await phone.locator('body.switching').count(), 0)
@@ -1025,7 +1006,7 @@ try {
   // A saved mute should still list hosted tracks without downloading them.
   const quiet = await browser.newPage({ reducedMotion: 'reduce' })
   await quiet.addInitScript(() => {
-    localStorage.setItem('calix.settings', JSON.stringify({ mute: true, car: 'weekend' }))
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true, car: 'weekend', quality: 0 }))
   })
   const tracks = []
   await quiet.route('**/music/', (r) => r.fulfill({ json: ['menu.mp3'] }))
@@ -1039,8 +1020,6 @@ try {
     'weekend',
   )
   await quiet.locator('[data-action=options]').click()
-  await quiet.locator('[data-action=files]').click()
-  await quiet.locator('[data-action=file4]').getByText('Trocar').waitFor()
   assert.equal(tracks.length, 0)
   const firstTrack = quiet.waitForResponse('**/music/menu.mp3')
   await quiet.locator('[data-action=mute]').click()
@@ -1048,7 +1027,7 @@ try {
   await quiet.close()
   assert.deepEqual(errors, [])
   console.log(
-    'Menu, local audio files, garage, race, pause, collision, restart, persistence, mobile controls and street race OK',
+    'Menu, hosted tracks, garage, race, pause, collision, restart, persistence, mobile controls and street race OK',
   )
 } finally {
   await browser.close()
