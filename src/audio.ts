@@ -1,3 +1,4 @@
+import type { DragEvent, DragRace } from './drag'
 import type { Race } from './simulation'
 const raceTracks = [
   { title: 'Eu queria mudar', path: 'eu-queria-mudar' },
@@ -45,6 +46,22 @@ function effect(name: string) {
   return audio
 }
 
+// Short sounds made by scripts/synth-sfx.mjs. Only the quarter mile loads them.
+const strip: Partial<Record<DragEvent, [name: string, gain: number, rate?: number]>> = {
+  shift: ['shift', 0.6],
+  perfect: ['shift', 0.95, 1.16],
+  refused: ['shift', 0.4, 0.7],
+  hole: ['thud', 1],
+  land: ['thud', 0.9, 0.8],
+  bump: ['thud', 0.45, 1.5],
+  cones: ['cones', 0.8],
+  under: ['whoosh', 0.8],
+  jump: ['whoosh', 0.7, 0.75],
+  blown: ['blown', 1],
+  water: ['splash', 1],
+  sneeze: ['sneeze', 0.85],
+}
+
 export class AudioDeck {
   private effects = Object.fromEntries(
     ['boost', 'engine', 'skid', 'crash', 'click'].map((key) => [key, effect(key)]),
@@ -58,6 +75,7 @@ export class AudioDeck {
   private volume = 0.75
   private fx = 0.75
   private turbo = false
+  private pressure = 0
   private paused = false
   private pendingSong?: number
   constructor() {
@@ -80,6 +98,39 @@ export class AudioDeck {
   }
   prepareOpening() {
     if (!this.muted && this.fx) this.effects.wind = effect('wind')
+  }
+  prepareDrag() {
+    for (const name of ['spool', ...Object.values(strip).map(([name]) => name)]) {
+      if (this.effects[name]) continue
+      const audio = new Audio('/audio/' + name + '.wav')
+      audio.preload = this.effects.engine.preload
+      audio.muted = this.muted
+      // The turbo whistles for as long as it holds pressure, and its note follows the gauge.
+      if (name === 'spool') {
+        audio.loop = true
+        audio.preservesPitch = false
+      }
+      this.effects[name] = audio
+    }
+  }
+  drag(r: DragRace) {
+    for (const event of r.events) {
+      if (event === 'crash') this.impact(r, true)
+      const sound = strip[event]
+      if (!sound) continue
+      let [name, gain, rate = 1] = sound
+      if (event === 'sneeze') {
+        // More pressure makes a louder and deeper sneeze.
+        const full = Math.min(1, r.released / 30)
+        gain *= 0.3 + 0.7 * full
+        rate = 1.3 - 0.35 * full
+        // Restarting the whistle under the sneeze hides where its loop begins.
+        this.effects.spool.currentTime = 0
+      }
+      this.effects[name].playbackRate = rate
+      this.play(name, gain)
+    }
+    r.events.length = 0
   }
   // Tracks bundled from src/music win; the rest come from the bucket when the Worker lists them.
   private async loadHosted() {
@@ -188,6 +239,14 @@ export class AudioDeck {
     const coasting = r.mode === 'street' && !r.throttle && !(r.braking && r.speed < 0)
     engine.playbackRate = (coasting ? 0.62 : 0.74) + Math.min(1.22, (speed - gear * 38) * 0.011)
     engine.volume = this.fx * (r.boosting ? 0.72 : coasting ? 0.21 : 0.49)
+    if (r.mode === 'drag') {
+      // The note follows the tachometer and dies with the engine.
+      const { rpm, out, cut } = r as DragRace
+      engine.playbackRate = 0.45 + (rpm / 7000) * 1.5
+      engine.volume =
+        this.fx * (out ? Math.min(0.4, rpm / 7000) : cut > 0 ? 0.3 : r.boosting ? 0.78 : 0.6)
+      this.whistle((r as DragRace).pressure)
+    }
     const slip = Math.abs(r.slideAngle)
     if (r.drifting || (slip > 0.13 && speed > 30) || (r.scrape && speed > 12)) {
       if (!this.muted && skid.paused && !skid.error) this.play('skid')
@@ -196,10 +255,22 @@ export class AudioDeck {
     if (r.boosting && !this.turbo) this.play('boost')
     this.turbo = r.boosting
   }
+  private whistle(pressure: number) {
+    const { spool } = this.effects
+    if (!spool) return
+    const full = Math.min(1, Math.max(0, pressure / 30))
+    // It is loudest while the pressure climbs and settles once the turbo is full.
+    const climbing = pressure > this.pressure + 0.02
+    this.pressure = pressure
+    if (!full) return spool.pause()
+    spool.playbackRate = 0.55 + 0.75 * full
+    spool.volume = this.fx * full * (climbing ? 0.2 : 0.13)
+    if (!this.muted && spool.paused && !spool.error) spool.play().catch(() => {})
+  }
   stop(paused = false) {
     this.paused = paused
     this.turbo = false
-    for (const key of ['skid', 'boost', 'engine']) this.effects[key].pause()
+    for (const key of ['skid', 'boost', 'engine', 'spool']) this.effects[key]?.pause()
     if (paused) this.music.pause()
     else this.select(this.active)
   }

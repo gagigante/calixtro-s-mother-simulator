@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:browser": "node tests/browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/drag.mjs",
     "convert:palio": "node scripts/convert-palio.mjs",
     "convert:fluence": "node scripts/convert-fluence.mjs",
     "convert:argo": "node scripts/convert-argo.mjs",

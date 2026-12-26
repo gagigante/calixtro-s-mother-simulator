@@ -72,7 +72,7 @@ function junction() {
   return batch(group)
 }
 
-function marker(text: string, bg: string) {
+export function marker(text: string, bg: string) {
   const map = texture(512, 192, (c) => {
     c.fillStyle = bg
     c.beginPath()

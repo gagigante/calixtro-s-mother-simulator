@@ -2,10 +2,17 @@ import * as T from 'three'
 import type { Model } from './contact'
 import { plate, shadow, trafficPaints, vehicle } from './models'
 import { loadCarModel } from './player-cars'
-import type { StreetRace } from './street'
 import type { PlayerCar, Players } from './world'
 
-type Bot = StreetRace['bots'][number]
+// What a driver needs to expose for their car to be drawn, in any race.
+type Bot = {
+  model: Model | number
+  wheelDistance: number
+  vx: number
+  speed: number
+  speedLimit: number
+  boosting: boolean
+}
 
 type RivalCar = {
   node: T.Group
@@ -24,9 +31,8 @@ function levels(node: T.Group, near: T.Object3D, far: T.Object3D, drive?: (bot: 
 // Each model has one driver, so its scene can be reused across retries.
 export class RivalCars {
   private models = new Map<Bot['model'], RivalCar>()
-  private player?: Model
   private pending = new EventTarget()
-  private status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
+  private status: 'idle' | 'loading' | 'error' = 'idle'
 
   constructor(
     private players: Players,
@@ -34,14 +40,13 @@ export class RivalCars {
     private env: T.Texture,
   ) {}
 
-  prepare(race: StreetRace) {
+  prepare(race: { bots: Bot[] }) {
     if (this.status === 'error') {
       this.status = 'idle'
       return 'error'
     }
     if (this.status === 'loading') return this.pending
-    if (this.status === 'ready' && this.player === race.model) return 'ready'
-    this.player = race.model
+    if (race.bots.every(({ model }) => this.models.has(model))) return 'ready'
     this.status = 'loading'
     const load = async ({ model }: Bot) => {
       if (this.models.has(model)) return
@@ -67,7 +72,7 @@ export class RivalCars {
     Promise.allSettled(race.bots.map(load)).then((results) => {
       const failure = results.find((r) => r.status === 'rejected')
       if (failure) console.warn('Falha ao carregar os rivais', failure.reason)
-      this.status = failure ? 'error' : 'ready'
+      this.status = failure ? 'error' : 'idle'
       this.pending.dispatchEvent(new Event('settled'))
     })
     return this.pending

@@ -1,0 +1,659 @@
+/* Quarter mile: dial, course bar, hazard lanes and map picker. */
+[data-mode='drag'] #hud {
+  --amber: #ffc21a;
+  --lime: #7dff5a;
+  --hot: #ff3b30;
+  /* The tachometer fills the left side. The gear sits inside its curve. */
+  --tach: 97vh;
+  --tach-top: 1.5vh;
+  --tach-side: 2.2vh;
+  --gear-top: calc(var(--tach-top) + var(--tach) * 0.4);
+  --gear-left: calc(var(--tach-side) + var(--tach) * 0.13);
+  --dash: 44vh;
+  --dash-top: 41vh;
+  --dash-side: 3vw;
+  background: linear-gradient(#1a0d0480, transparent 20%, transparent 74%, #1207028c);
+}
+[data-mode='drag'] .instruments {
+  inset: 0;
+  pointer-events: none;
+}
+#tach,
+#turbo {
+  position: absolute;
+  aspect-ratio: 1/2;
+}
+#tach {
+  top: var(--tach-top);
+  left: var(--tach-side);
+  height: var(--tach);
+}
+#turbo {
+  top: var(--dash-top);
+  right: var(--dash-side);
+  height: var(--dash);
+}
+#tach > svg,
+#turbo > svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.plate,
+.band,
+.rail,
+#nitro,
+#heat {
+  fill: none;
+}
+.plate {
+  stroke: #0d0906a6;
+  stroke-width: 58;
+}
+.band {
+  stroke: #ffffff52;
+  stroke-width: 13;
+}
+.band.red {
+  stroke: #d3222c;
+}
+.ticks path {
+  stroke: #fffc;
+  stroke-width: 1.2;
+}
+.ticks .major {
+  stroke: white;
+  stroke-width: 2.2;
+}
+.numbers text {
+  fill: white;
+  font: 800 italic 15.5px var(--motor);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+#turbo .numbers text {
+  font-size: 13px;
+}
+#turbo .numbers .unit {
+  fill: #d9cdb8;
+  font-size: 10px;
+}
+#tach .plate {
+  stroke-width: 33;
+}
+#tach .band {
+  stroke-width: 9;
+}
+#tach .ticks path {
+  stroke-width: 0.7;
+}
+#tach .ticks .major {
+  stroke-width: 1.3;
+}
+#tach .numbers text {
+  font-size: 6.4px;
+}
+#tach .rail {
+  stroke-width: 3.4;
+}
+#tach #nitro {
+  stroke-width: 2.4;
+}
+.needle {
+  transform-origin: 200px 150px;
+}
+.needle path {
+  fill: #ff9d2e;
+  filter: drop-shadow(0 1px 1.5px #000);
+}
+.rail {
+  stroke: #0d0906b8;
+  stroke-width: 6;
+}
+#nitro,
+#heat {
+  stroke-width: 4;
+  stroke-dasharray: 100;
+}
+#nitro {
+  stroke: #b6f23a;
+}
+#heat {
+  stroke: var(--amber);
+}
+#turbo.hot #heat {
+  stroke: var(--hot);
+  filter: drop-shadow(0 0 4px var(--hot));
+}
+.mark {
+  position: absolute;
+  bottom: -1%;
+  font-size: 3vh;
+  line-height: 1;
+}
+#tach .mark {
+  left: 9%;
+  bottom: 3.5%;
+  color: #b6f23a;
+}
+#turbo .mark {
+  right: 14%;
+  color: var(--amber);
+}
+#turbo.hot .mark {
+  color: #ff6b5e;
+}
+.gearbox {
+  position: absolute;
+  left: 26%;
+  top: 40%;
+  padding: 0.6vh 1.2vh;
+  background: #0d0906c9;
+  border-radius: 1.2vh;
+}
+.gearbox .digits {
+  height: 4vh;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.digits {
+  display: flex;
+  gap: 0.45vh;
+}
+.digits svg {
+  height: 100%;
+  width: auto;
+  transform: skewX(-7deg);
+}
+.digits path {
+  fill: none;
+  stroke: #ffffff1c;
+  stroke-width: 2.1;
+}
+.digits path.on {
+  stroke: #fff7e6;
+}
+.cluster {
+  position: absolute;
+  top: 3vh;
+  right: calc(3.4vw + 9.6vh);
+  display: grid;
+  grid-template: auto auto / auto auto;
+  gap: 0.35vh;
+  font-family: var(--motor);
+  line-height: 1;
+}
+.cluster > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.1vh;
+  padding: 0.5vh 1vh;
+  background: #15110ccc;
+}
+.cluster .place {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.35vh;
+  padding: 0 1.3vh;
+  border-radius: 1.2vh 0 0 0.3vh;
+  background: repeating-linear-gradient(135deg, #2b251dcc 0 0.8vh, #1a1610cc 0.8vh 1.6vh);
+  font-size: max(2.9vh, 14px);
+}
+.cluster .place b:first-child {
+  color: var(--amber);
+  padding-bottom: 0.35vh;
+  border-bottom: 0.2vh solid #fffc;
+}
+.cluster .clock {
+  color: #ffd98c;
+  font-size: max(1.95vh, 11px);
+  font-variant-numeric: tabular-nums;
+  border-radius: 0 1.2vh 0 0;
+}
+.cluster #timer {
+  color: inherit;
+  font: inherit;
+  margin: 0;
+}
+.cluster .pace small {
+  font: 800 max(1.4vh, 8px) Barlow;
+  color: #d9cdb8;
+}
+.cluster .pace .digits {
+  height: max(4.8vh, 24px);
+}
+#shift {
+  position: absolute;
+  left: 50%;
+  top: 23vh;
+  transform: translateX(-50%);
+  width: 6.8vh;
+  height: 6.8vh;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 0.3vh solid white;
+  background: var(--call);
+  box-shadow: 0 0 2vh var(--call);
+  color: white;
+  font-size: 4.7vh;
+  line-height: 0;
+}
+#shift:not([class]),
+#shift[class=''] {
+  display: none;
+}
+#shift.good {
+  --call: #1f7dff;
+}
+#shift.perfect {
+  --call: #16b83a;
+}
+#shift.late {
+  --call: #ee1f2b;
+}
+#shift b {
+  position: absolute;
+  top: calc(100% + 0.5vh);
+  font: 800 clamp(10px, 1.7vh, 20px)/1 Barlow;
+  white-space: nowrap;
+}
+/* 2.5 flashes per second, under the three that can trigger seizures. */
+#shift.blink {
+  animation: call 0.4s steps(2, jump-none) infinite;
+}
+@keyframes call {
+  to {
+    opacity: 0.12;
+  }
+}
+.strip {
+  position: absolute;
+  top: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(26vw, 46vh);
+  text-align: center;
+}
+.course {
+  position: relative;
+  height: 0.6vh;
+  min-height: 4px;
+  background: #150c06bd;
+  border: 1px solid #fff6;
+}
+.course > * {
+  position: absolute;
+  top: 50%;
+}
+.course i {
+  width: 1.4vh;
+  height: 1.4vh;
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #150c06;
+  transform: translate(-50%, -50%);
+}
+.course i.out {
+  opacity: 0.35;
+}
+.course #me {
+  background: white;
+  border-radius: 2px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 8px white;
+}
+.course u {
+  width: 2px;
+  height: 200%;
+  background: var(--amber);
+  transform: translateY(-50%);
+}
+.course s {
+  height: 100%;
+  background: #3fa9d6;
+  transform: translateY(-50%);
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35em;
+  font: 800 clamp(9px, 1.35vh, 18px) Barlow;
+  font-variant-numeric: tabular-nums;
+}
+.lanes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35vh;
+  width: 56%;
+  margin: 0.2vh auto 0;
+  perspective: 22vh;
+}
+.lanes i {
+  display: grid;
+  place-items: center;
+  height: 3vh;
+  background: #150c06a8;
+  border: 1px solid #fff4;
+  color: transparent;
+  font-size: 1.9vh;
+  text-shadow: none;
+}
+.lanes i.mine {
+  border-color: white;
+  box-shadow: inset 0 -0.35vh white;
+}
+.lanes i.slow {
+  background: var(--amber);
+  color: #1a1002;
+}
+.lanes i.deadly {
+  background: var(--hot);
+  color: white;
+}
+#need {
+  display: inline-block;
+  margin-top: 0.7vh;
+  font: 800 clamp(10px, 1.6vh, 20px) Barlow;
+  padding: 0.24em 0.8em;
+}
+#need:empty {
+  display: none;
+}
+#need.ok {
+  background: var(--lime);
+  color: #0b1a03;
+  text-shadow: none;
+}
+#need.low {
+  background: var(--hot);
+}
+/* Messages stay up in the sky, clear of the road. */
+#shout {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  margin-top: 0.8vh;
+  white-space: nowrap;
+  font-size: 2.7vh;
+  line-height: 1.05;
+  min-height: 1.1em;
+}
+#shout:not([class]),
+#shout[class=''] {
+  font-size: 2.1vh;
+}
+#shout.perfect {
+  color: var(--lime);
+}
+#shout.good {
+  color: #6db4ff;
+}
+#shout.warn {
+  color: var(--amber);
+}
+#shout.late {
+  color: #ff6b5e;
+}
+#shout.bad {
+  color: #ff6b5e;
+  font-size: 4.2vh;
+}
+[data-mode='drag'] #count {
+  top: 38%;
+  font-size: 7vh;
+}
+[data-mode='drag'] .controls {
+  left: calc(var(--tach-side) + var(--tach) * 0.35);
+  bottom: 3vh;
+  font-size: clamp(10px, 1.3vh, 18px);
+}
+.mapcard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5em;
+  width: 100%;
+  text-align: left;
+}
+.row.map {
+  height: auto !important;
+  padding: 0.62em 1.1em 0.62em 0.9em;
+  margin-bottom: 0.35em;
+}
+.mapinfo,
+.mapfoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1em;
+}
+.mapfoot span,
+.mapinfo small {
+  font: 800 clamp(11px, 1.8vh, 20px) Barlow;
+  letter-spacing: 0.03em;
+  color: inherit;
+  text-transform: none;
+}
+.mapcard svg {
+  width: 100%;
+  height: calc(6.8 * var(--u));
+  background: #7d6a2c;
+  border: 1px solid #fff6;
+}
+.mapcard .lake {
+  fill: #2a7391;
+}
+.mapcard .road {
+  fill: none;
+  stroke: #1c1713;
+  stroke-width: 9;
+}
+.mapcard .cross {
+  stroke: #d08a58;
+  stroke-width: 7;
+}
+.mapcard .jump {
+  fill: none;
+  stroke: #ffd257;
+  stroke-width: 3;
+  stroke-dasharray: 5 4;
+}
+.result.drag-result {
+  margin-bottom: 1.6vh;
+}
+.drag-result > strong {
+  font-size: 7.4vh;
+  margin-bottom: 1.4vh;
+}
+.result.drag-result > div {
+  padding: 0.6vh 0.7vw;
+}
+.result.drag-result span {
+  gap: 0.15em;
+}
+/* The last scene plays beside the results, so nothing blurs it. */
+body.epilogue:not([data-screen='home']) #shade {
+  background: linear-gradient(90deg, #050512f2, #080716d9 36%, #100a2230 58%, transparent 70%);
+  backdrop-filter: none;
+}
+.drag-result p {
+  margin: -1vh 0 1.4vh;
+  font: 700 clamp(14px, 2.1vh, 24px) Barlow;
+  text-transform: none;
+}
+.drag-result .order {
+  gap: 1em;
+}
+.drag-result .good b {
+  color: #6db4ff;
+}
+.drag-result .perfect b {
+  color: #7dff5a;
+}
+.drag-result .early b {
+  color: #ffc21a;
+}
+.drag-result .late b {
+  color: #ff6b5e;
+}
+.drag-result .mine,
+.drag-result .mine b {
+  color: var(--cyan);
+}
+.panel h2 {
+  margin: 0 0 0.6em;
+  font: 800 italic calc(3 * var(--u)) var(--motor);
+}
+@media (min-aspect-ratio: 1/1) {
+  .panel:has(.guide) {
+    width: min(68vw, calc(100 * var(--u)));
+  }
+  .panel:has(.guide) header {
+    margin-bottom: calc(2.4 * var(--u));
+  }
+  .panel .guide {
+    margin-bottom: 1.8vh;
+  }
+  .panel:has(.drag-result) header {
+    margin-bottom: 2.4vh;
+  }
+  .keys kbd {
+    white-space: nowrap;
+  }
+  .keys {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 2.4vw;
+  }
+}
+@media (pointer: coarse), (max-aspect-ratio: 1/1) {
+  .touch.drag > div {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+  }
+  .touch.drag [data-key='KeyE'] {
+    color: #b6f23a;
+  }
+  /* The button to press takes the colour of the call. */
+  [data-shift='good'] .touch.drag [data-key='KeyE'] {
+    background: #1f7dff;
+    color: white;
+  }
+  [data-shift='perfect'] .touch.drag [data-key='KeyE'] {
+    background: #16b83a;
+    color: white;
+  }
+  [data-shift='late'] .touch.drag [data-key='KeyE'] {
+    background: #ee1f2b;
+    color: white;
+  }
+}
+@media (pointer: coarse) and (min-aspect-ratio: 1/1) {
+  [data-mode='drag'] #hud {
+    --tach: 62vh;
+    --tach-top: 2vh;
+    --tach-side: 3vw;
+    --dash: 41vh;
+    --dash-top: 20vh;
+    --dash-side: 4vw;
+  }
+  #tach .numbers text {
+    font-size: 12px;
+  }
+  #turbo .numbers text {
+    font-size: 16px;
+  }
+  .touch.drag [data-key='ArrowUp'] {
+    width: min(14vw, 100px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body.epilogue:not([data-screen='home']) #shade {
+    background: linear-gradient(0deg, #050512f7, #080716eb 56%, #100a2240 68%, transparent 76%);
+  }
+  .epilogue .panel {
+    margin-top: 27vh;
+  }
+  [data-mode='drag'] #hud {
+    --tach: 50vh;
+    --tach-top: 30vh;
+    --tach-side: 3vw;
+    --dash: 26vh;
+    --dash-top: 53vh;
+    --dash-side: 2vw;
+  }
+  #tach .numbers text {
+    font-size: 8.5px;
+  }
+  #turbo .numbers text {
+    font-size: 15px;
+  }
+  .mark {
+    font-size: 2.4vh;
+  }
+  .gearbox .digits {
+    height: 3vh;
+  }
+  .cluster {
+    left: 3.8vw;
+    right: auto;
+  }
+  .strip {
+    top: 14vh;
+    width: 72vw;
+  }
+  .lanes i {
+    height: 5.4vw;
+    font-size: 3.4vw;
+  }
+  #shift {
+    top: 24.5vh;
+  }
+  #shout {
+    font-size: 5.4vw;
+  }
+  #shout:not([class]),
+  #shout[class=''] {
+    font-size: 4vw;
+  }
+  #shout.bad {
+    font-size: 8vw;
+  }
+  .touch.drag button {
+    width: 17vw;
+    height: 15vw;
+  }
+  .touch.drag [data-key='ArrowUp'] {
+    width: 24vw;
+    height: 24vw;
+  }
+  .mapinfo {
+    display: grid;
+    gap: 0.2em;
+  }
+  .mapfoot {
+    gap: 0.4em;
+  }
+  .row.map {
+    width: 100%;
+    padding-right: 0.9em;
+  }
+  .drag-result .order {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4em 1em;
+  }
+  .drag-result .shifts {
+    font-size: clamp(13px, 3.6vw, 24px);
+  }
+}

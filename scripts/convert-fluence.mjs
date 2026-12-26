@@ -12,7 +12,7 @@ function configure(material) {
   material('mirror', 0xc6d7f4, 0.88, 0.08)
   material('orangeglass', 0xf08413, 0.25, 0.16)
   material('tail', 0x800115, 0.25, 0.15, 0.95).setEmissiveFactor([0.15, 0.002, 0.005])
-  material('rim', 0xd7d9e0, 0.55, 0.24)
+  material('rim', 0x15151a, 0.45, 0.28)
   material('tire', 0x1c1b22, 0, 0.86)
   material('glass', 0x0a132d, 0.38, 0.13, 0.72)
 }

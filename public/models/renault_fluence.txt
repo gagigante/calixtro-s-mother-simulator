@@ -7,7 +7,8 @@ https://creativecommons.org/licenses/by/4.0/
 
 Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
 Ajustes de escala e orientação, simplificação da malha, separação das rodas,
-sombreamento nos vértices, novos materiais, placas e efeitos de luz.
+sombreamento nos vértices, novos materiais, rodas pretas,
+placas e efeitos de luz.
 
 A versão dos rivais (rivals/fluence.glb) usa dois níveis de detalhe,
 vidros opacos, cores nos vértices e pintura original.

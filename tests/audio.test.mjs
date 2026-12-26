@@ -43,3 +43,41 @@ test('failed loops stay quiet until reloaded, but a gesture can retry blocked pl
   assert.equal(engine.play.mock.callCount(), 2)
   assert.equal(skid.play.mock.callCount(), 2)
 })
+
+test('the turbo whistle follows the pressure and its sneeze follows what was released', (t) => {
+  const sound = () => ({
+    paused: true,
+    currentTime: 3,
+    play: t.mock.fn(async function () {
+      this.paused = false
+    }),
+    pause() {
+      this.paused = true
+    },
+  })
+  const [engine, skid, spool, sneeze] = [sound(), sound(), sound(), sound()]
+  const deck = Object.assign(Object.create(AudioDeck.prototype), {
+    effects: { engine, skid, spool, sneeze },
+    fx: 1,
+    pressure: 0,
+  })
+  const at = (pressure) => {
+    deck.update({ mode: 'drag', speed: 100, slideAngle: 0, rpm: 5000, cut: 0, pressure })
+    return [spool.volume, spool.playbackRate]
+  }
+  at(-5)
+  assert.ok(spool.paused)
+  const [low, climbing] = [at(8), at(29)]
+  assert.ok(!spool.paused && climbing[0] > low[0] && climbing[1] > low[1])
+  // Holding full pressure keeps whistling, a little lower than while it fills.
+  at(30)
+  const full = at(30)
+  assert.ok(full[0] > low[0] && full[0] < climbing[0])
+  const loud = [30, 10].map((released) => {
+    deck.drag({ events: ['sneeze'], released })
+    return sneeze.volume
+  })
+  assert.ok(loud[0] > loud[1] && loud[1] > 0 && spool.currentTime === 0)
+  at(-5)
+  assert.ok(spool.paused)
+})

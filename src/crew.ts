@@ -2,13 +2,13 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 type Point = [number, number, number]
-type Legs = 'hanging' | 'crossed'
+type Legs = 'hanging' | 'crossed' | 'astride'
 type Look = {
   skin: number
   shirt: number
   shorts: number
   hair: number
-  cut: 'short' | 'long' | 'bun'
+  cut: 'short' | 'long' | 'bun' | 'curls'
   cap?: { color: number; back?: boolean }
   beard?: 'full' | 'moustache' | 'goatee'
   glasses?: boolean
@@ -95,6 +95,38 @@ const looks = {
     cut: 'short',
     cap: { color: 0x1b1a22 },
     pose: 'thumbs',
+  },
+  // Cast of the quarter-mile endings.
+  guard: {
+    skin: 0xb98059,
+    shirt: 0x27468f,
+    shorts: 0x18233f,
+    hair: 0x1a1312,
+    cut: 'short',
+    cap: { color: 0x18233f },
+    beard: 'moustache',
+    print: 0xffd257,
+    pose: 'rest',
+  },
+  guardShouting: {
+    skin: 0xd6a077,
+    shirt: 0x27468f,
+    shorts: 0x18233f,
+    hair: 0x2a1c18,
+    cut: 'short',
+    cap: { color: 0x18233f },
+    print: 0xffd257,
+    pose: 'wave',
+  },
+  granny: {
+    skin: 0xe8bc9f,
+    shirt: 0xb25a9c,
+    shorts: 0x6f3f78,
+    hair: 0xeceaf0,
+    cut: 'curls',
+    glasses: true,
+    stripes: 0xffe3f1,
+    pose: 'wave',
   },
 } satisfies Record<string, Look>
 export type Rider = keyof typeof looks
@@ -192,7 +224,14 @@ function rider(look: Look, legs?: Legs) {
   if (look.cut === 'long')
     for (const side of [-1, 1])
       limb(hair, [side * 0.092, y + 0.055, -0.02], [side * 0.108, y - 0.13, 0.0], 0.034, 0.026)
-  if (look.cut !== 'short')
+  if (look.cut === 'curls') {
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 8) * Math.PI
+      ball(hair, [Math.cos(a) * 0.112, y + 0.03 + Math.sin(a) * 0.09, -0.01], [0.042, 0.042, 0.05])
+    }
+    ball(hair, [0, y + 0.165, -0.045], [0.062, 0.055, 0.062])
+    ball(hair, [0, y, -0.07], [0.1, 0.1, 0.06])
+  } else if (look.cut !== 'short')
     ball(hair, [0, y - 0.03, -0.075], [0.09, look.cut === 'long' ? 0.14 : 0.09, 0.05])
   if (look.cut === 'bun') limb(hair, [0, y + 0.02, -0.12], [0.03, y - 0.15, -0.12], 0.032, 0.02)
   if (cap) {
@@ -280,6 +319,12 @@ function rider(look: Look, legs?: Legs) {
       ball(0xefedf4, [-side * 0.11, 0, 0.25 + foot], [0.07, 0.034, 0.042])
       continue
     }
+    if (legs === 'astride') {
+      limb(shorts, [side * 0.09, 0.045, 0.02], [side * 0.29, -0.06, 0.16], 0.066, 0.058)
+      limb(shorts, [side * 0.29, -0.06, 0.16], [side * 0.3, -0.34, 0.04], 0.056, 0.044)
+      ball(0x14100e, [side * 0.3, -0.38, 0.08], [0.045, 0.045, 0.09])
+      continue
+    }
     limb(shorts, [side * 0.075, 0.045, 0.02], [side * 0.09, 0.055, 0.24], 0.066, 0.06)
     limb(shorts, [side * 0.09, 0.055, 0.24], [side * 0.09, 0.005, 0.262], 0.06, 0.056)
     limb(skin, [side * 0.09, 0, 0.262], [side * 0.09, -0.2, 0.29], 0.043, 0.033)
@@ -290,6 +335,7 @@ function rider(look: Look, legs?: Legs) {
 
 export function crew(seats: { who: Rider; at: Point; turn?: number; legs?: Legs }[]) {
   const node = new T.Group()
+  node.name = 'crew'
   const riders = seats.map(({ who, at, turn = 0, legs }) => {
     const body = rider(looks[who], legs)
     body.position.set(...at)
