@@ -49,18 +49,32 @@ body[data-screen='garage'].loading-car #world::after {
   height: auto;
   text-align: center;
 }
-.workshop .choice > b {
-  margin: 0;
-  letter-spacing: -0.01em;
-  font: 800 italic min(2.8vw, 4.6vh)/1 var(--motor);
+.workshop .car-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.2em;
+  white-space: normal;
   text-shadow:
     0 0.07em 0 #080c15,
     0 0 0.55em #070a15;
+}
+.workshop .car-label b {
+  letter-spacing: -0.01em;
+  font: 800 italic min(2.8vw, 4.6vh)/1 var(--motor);
+}
+.workshop .car-owner {
+  color: var(--gold);
+  font:
+    700 clamp(12px, 2.4vh, 24px)/1.1 Barlow,
+    sans-serif;
+  letter-spacing: 0.04em;
 }
 .workshop .choice .square {
   color: #ffbd42;
   font-size: clamp(32px, 6vh, 72px);
   width: 1.2em;
+  flex: none;
   transform: none;
   filter: drop-shadow(0 3px 3px #0009);
 }
@@ -119,7 +133,7 @@ body[data-screen='garage'].loading-car #world::after {
     bottom: calc(7% + max(10vh, 45px));
     width: min(86vw, 55vh);
   }
-  .workshop .choice > b {
+  .workshop .car-label b {
     font-size: min(5.7vw, 3.75vh);
   }
   .workshop .select-car {

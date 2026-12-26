@@ -47,16 +47,22 @@ type Result = {
 }
 type Settings = Look & { mute: boolean; music: number; fx: number; song: number }
 const cars = {
-  fluence: { name: 'Renault Fluence do Naldeco', credits: 'renault_fluence.txt' },
-  ...palios,
-  argo: { name: 'Fiat Argo com avarias', credits: 'fiat_argo.txt' },
-  hb20: { name: 'Hyundai HB20 roedores', credits: 'hyundai_hb20.txt' },
-  golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
-  creta: { name: 'Hyundai Creta da tia Carla', credits: 'hyundai_creta.txt' },
-  weekend: { name: 'Fiat Palio Weekend nicotinado', credits: 'palio_weekend.txt' },
-  cruze: { name: 'GM Cruze do pmminho', credits: 'chevrolet_cruze.txt' },
-  gol: { name: 'VW Gol G2 baixo', credits: 'vw_gol.txt' },
-} satisfies Record<Look['car'], { name: string; credits: string | null }>
+  fluence: { name: 'Renault Fluence do Naldeco', owner: 'Luquinhas', credits: 'renault_fluence.txt' },
+  palio: { ...palios.palio, owner: 'Calixtrão' },
+  palioMordeFronha: { ...palios.palioMordeFronha, owner: 'Morde Fronha' },
+  palioKayko: { ...palios.palioKayko, owner: 'Kayky' },
+  argo: { name: 'Fiat Argo com avarias', owner: 'ZD', credits: 'fiat_argo.txt' },
+  hb20: { name: 'Hyundai HB20 roedores', owner: 'Saulixo', credits: 'hyundai_hb20.txt' },
+  golf: { name: 'VW Golf Reels', owner: 'Enzinho Rodriguinho', credits: 'vw_golf.txt' },
+  creta: { name: 'Hyundai Creta da tia Carla', owner: 'Carla', credits: 'hyundai_creta.txt' },
+  weekend: {
+    name: 'Fiat Palio Weekend nicotinado',
+    owner: 'Gerson Cigarettes',
+    credits: 'palio_weekend.txt',
+  },
+  cruze: { name: 'GM Cruze do pmminho', owner: 'Vitin PM', credits: 'chevrolet_cruze.txt' },
+  gol: { name: 'VW Gol G2 baixo', owner: 'Khenzo', credits: 'vw_gol.txt' },
+} satisfies Record<Look['car'], { name: string; owner: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
 const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
 const defaults: Settings = {
@@ -279,7 +285,9 @@ function screen() {
           <header>${button('back', 'Voltar', 'ArrowLeft')}<h1>${garageTitle}</h1></header>
           <div class="row choice" data-action="car" role="group" aria-label="Escolher carro">
             ${button('car-', 'Carro anterior', 'ChevronLeft')}
-            <b aria-live="polite"></b>
+            <span class="car-label" aria-live="polite" aria-atomic="true">
+              <b></b><span class="car-owner"></span>
+            </span>
             ${button('car+', 'Próximo carro', 'ChevronRight')}
           </div>
           <button class="row select-car" data-action="select-car">${icon('Check')}Selecionar carro</button>
@@ -459,8 +467,9 @@ function render() {
   if (view === 'garage') {
     // Keep the focused arrow and the live region in place across car changes.
     if (!ui.querySelector('.workshop')) ui.innerHTML = screen()
-    const { name, credits } = cars[garageCar]
-    ui.querySelector('.choice b')!.textContent = name
+    const { name, owner, credits } = cars[garageCar]
+    ui.querySelector('.car-label b')!.textContent = name
+    ui.querySelector('.car-owner')!.textContent = owner
     const link = ui.querySelector<HTMLAnchorElement>('.credits')!
     link.hidden = !credits
     if (credits) link.href = '/models/' + credits
