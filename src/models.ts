@@ -338,6 +338,23 @@ function buildVehicle(env: T.Texture, model: number, paint: string, distant = fa
   return { node, finish }
 }
 
+// The traffic is mostly seen from behind, so whoever comes the other way needs a face.
+export function front(kit: T.Group) {
+  const trim = matte(0x14131a),
+    chrome = matte(0xc9cdd2),
+    bulb = flat(0xfff6df)
+  box(kit, trim, 1.06, 0.2, 0.06, 0, 0.67, -2.27)
+  for (const y of [0.63, 0.71]) box(kit, chrome, 1, 0.022, 0.03, 0, y, -2.31)
+  box(kit, trim, 1.84, 0.26, 0.16, 0, 0.33, -2.27)
+  box(kit, chrome, 0.62, 0.05, 0.05, 0, 0.5, -2.34)
+  plane(kit, plate, 0.42, 0.14, 0, 0.36, -2.36).rotation.y = Math.PI
+  for (const side of [-1, 1]) {
+    box(kit, trim, 0.4, 0.2, 0.05, side * 0.75, 0.68, -2.25)
+    box(kit, bulb, 0.3, 0.12, 0.05, side * 0.75, 0.69, -2.275)
+  }
+  return kit
+}
+
 export function vehicle(env: T.Texture, model: number, paint: string, distant = false) {
   return buildVehicle(env, model, paint, distant).node
 }

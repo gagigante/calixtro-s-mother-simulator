@@ -79,6 +79,13 @@ async function desktop() {
   await page.keyboard.press('ArrowRight')
   assert.equal(await pressed(page, 'drag'), 'true')
   assert.match(await page.locator('[data-action=map0]').innerText(), /Rodovia Dom Pedro/i)
+  assert.match(await page.locator('[data-action=map1]').innerText(), /Touge de Nazaré/i)
+  // The text above the maps follows the highlighted one.
+  assert.match(await page.locator('.rules').innerText(), /salto na ponte/i)
+  await page.keyboard.press('ArrowDown')
+  assert.match(await page.locator('.rules').innerText(), /16 curvas/i)
+  const link = await page.locator('.link').boundingBox()
+  assert.ok(link.y + link.height <= (await page.locator('.hints').boundingBox()).y)
   // On the song row the same arrows change the track.
   const song = page.locator('.choice[data-action=song] b')
   const before = await song.innerText()
@@ -86,6 +93,7 @@ async function desktop() {
   await page.keyboard.press('ArrowRight')
   assert.notEqual(await song.innerText(), before)
   assert.equal(sounds.has('blown.wav'), false)
+  await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
   await screen(page, 'race')
@@ -239,8 +247,10 @@ async function mobile() {
   })
   await page.locator('.home [data-action=songs]').tap()
   await page.locator('[data-action=drag]').tap()
-  const card = await page.locator('.mapcard').boundingBox()
-  assert.ok(card.x >= 0 && card.x + card.width <= 390)
+  for (const map of await page.locator('.mapcard').all()) {
+    const card = await map.boundingBox()
+    assert.ok(card.x >= 0 && card.x + card.width <= 390)
+  }
   await page.locator('[data-action=map0]').tap()
   await launched(page)
   await clear(page)
@@ -269,11 +279,88 @@ async function mobile() {
   await page.close()
 }
 
+// The mountain road: the bend notice, the brake button, a clean bend and the ravine.
+async function mountain() {
+  const page = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await page.locator('.home [data-action=songs]').tap()
+  await page.locator('[data-action=drag]').tap()
+  await page.locator('[data-action=map1]').tap()
+  await launched(page)
+  assert.equal(await page.evaluate(() => window.race.map.id), 'touge-nazare')
+  await clear(page)
+  const need = page.locator('#need')
+  const before = (metres, speed, bend = 3) =>
+    page.evaluate(
+      ([metres, speed, bend]) => {
+        const { race } = window
+        const [from] = race.map.bends[bend]
+        Object.assign(race, { s: from - metres, speed, gear: speed > 170 ? 4 : 2, lane: 2, x: 1.925 })
+      },
+      [metres, speed, bend],
+    )
+  await before(65, 90)
+  await page.waitForFunction(() => /120° à esquerda em \d+ m$/.test(need.textContent))
+  assert.equal(await need.getAttribute('class'), 'ok')
+  const notice = await need.boundingBox()
+  assert.ok(notice.x >= 0 && notice.x + notice.width <= 390 && notice.height < 30)
+
+  // The brake button slows the car, which then takes the bend in its lane.
+  await before(70, 180)
+  await page.waitForFunction(() => need.className !== 'ok')
+  await page.locator('[data-key=ArrowDown]').dispatchEvent('pointerdown', { pointerId: 1 })
+  await page.waitForFunction(() => window.race.braking && window.race.speed < 110)
+  await page.locator('[data-key=ArrowDown]').dispatchEvent('pointerup', { pointerId: 1 })
+  assert.equal(await page.evaluate(() => window.race.out), undefined)
+  assert.equal(await page.evaluate(() => window.race.lane), 2)
+
+  // At speed the car runs into the next lane by itself, and steering inwards brings it back.
+  await page.keyboard.down('KeyW')
+  await before(0, 215, 5)
+  await page.waitForFunction(() => /vai abrir \d faixa/.test(need.textContent))
+  // Pressed in the same frame, because software rendering may take a whole bend to deliver a tap.
+  await page.waitForFunction(() => {
+    if (window.race.lane !== 1) return false
+    const button = document.querySelector('[data-key=ArrowRight]')
+    for (const type of ['pointerdown', 'pointerup'])
+      button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1 }))
+    return true
+  })
+  await page.waitForFunction(() => window.race.lane === 2 && window.race.x > 1)
+  await page.keyboard.up('KeyW')
+  assert.equal(await page.evaluate(() => window.race.out), undefined)
+
+  // Far too fast, the notice blinks and the car ends in the ravine.
+  await before(-10, 260)
+  await page.waitForFunction(() => need.className === 'low blink' || window.race.out)
+  await page.waitForFunction(() => window.race.out === 'ravine', null, { timeout: 60000 })
+  await screen(page, 'over')
+  assert.match(await page.locator('.panel h1').innerText(), /Caiu no barranco/i)
+  await page.waitForFunction(() => window.tow?.time && document.body.matches('.epilogue'))
+  const menu = await page.locator('[data-action=home]').boundingBox()
+  assert.ok(menu.y + menu.height <= 844)
+
+  // The next race on this road can be won, and its record is kept apart.
+  const old = await page.evaluateHandle(() => window.race)
+  await page.locator('[data-action=retry]').tap()
+  await page.waitForFunction((r) => window.race !== r && window.race.launched, old, { timeout: 60000 })
+  await clear(page)
+  await page.evaluate(() => {
+    const { race } = window
+    Object.assign(race, { s: race.map.length - 40, speed: 170, gear: 3, split: 12 })
+  })
+  await page.waitForFunction(() => window.chase?.place === 1 && window.chase.time, null, {
+    timeout: 60000,
+  })
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('calix.drag')))
+  assert.deepEqual(Object.keys(saved), ['touge-nazare'])
+  await page.close()
+}
+
 try {
-  await Promise.all([desktop(), mobile(), endings()])
+  await Promise.all([desktop(), mobile(), endings(), mountain()])
   assert.deepEqual(errors, [])
   console.log(
-    'Quarter mile: map, launch, shifting, lanes, pause, blown engine, tow truck, jump, chases, records and touch OK',
+    'Quarter mile: map, launch, shifting, lanes, pause, blown engine, tow truck, jump, bends, ravine, chases, records and touch OK',
   )
 } finally {
   await browser.close()

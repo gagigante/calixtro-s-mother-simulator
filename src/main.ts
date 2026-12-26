@@ -184,7 +184,8 @@ function choice(cmd: string, label: string, value: string) {
   return `<div class="row choice" data-action="${cmd}" tabindex="0" role="group"><span>${label}</span><div>${button(cmd + '-', 'Anterior', 'ChevronLeft')}<b>${value}</b>${button(cmd + '+', 'Próximo', 'ChevronRight')}</div></div>`
 }
 function modeHint() {
-  if (mode === 'drag') return course.about
+  // The text follows the highlighted map.
+  if (mode === 'drag') return (maps[selected] ?? course).about
   return mode === 'street'
     ? `${rivals.length} rivais · ${checkpoints.length} checkpoints. Use WASD ou os botões na tela.`
     : 'Desvie do trânsito. Uma batida e já era.'
@@ -202,7 +203,7 @@ function help() {
     ? [
         ['W / S', 'Acelerar / Frear'],
         ['A / D', 'Trocar de faixa'],
-        ['E / Q', 'Marcha + / Marcha −'],
+        ['E / Q', 'Marcha + / −'],
         ['1 a 6', 'Marcha direta'],
         ['Shift', 'Nitro'],
         ['Esc', 'Pausar'],
@@ -217,8 +218,8 @@ function help() {
       ]
   const [intro, tips] = dragHelp
     ? [
-        'O ícone na tela diz a hora da troca: azul é boa, verde é perfeita e vermelho é atrasada. Se piscar, o motor vai fundir.<br>Trânsito é PT. Buraco e cone tiram velocidade.',
-        'O carro faz as curvas sozinho. Pé embaixo enche o turbo, e turbo cheio anda mais. Soltar ou trocar mal esvazia. Passe por baixo do meio da carreta para ganhar nitro. Depois de um buraco, reduza para recuperar o giro. Chegue à ponte acima de 220 km/h ou caia na represa.',
+        'O ícone na tela diz a hora da troca: azul é boa, verde é perfeita e vermelho é atrasada. Se piscar, o motor vai fundir.<br>Trânsito e carro quebrado são PT. Buraco, cone e galho tiram velocidade.',
+        'O carro faz as curvas sozinho. Pé embaixo enche o turbo. Soltar ou trocar mal esvazia.<br>Dom Pedro: passe por baixo do meio da carreta para ganhar nitro e chegue à ponte acima de 220 km/h.<br>Touge: rápido na curva, o carro abre para a faixa de fora. Puxe para dentro ou alivie, ou caia no barranco. A segunda faixa é contramão.',
       ]
     : [
         'Na infinita, desvie do trânsito. Uma batida e já era.<br>Na rua, passe pelos 7 checkpoints em ordem. Batidas custam tempo, mas você continua na prova.',
@@ -387,6 +388,7 @@ function highlight(n: number) {
   els.forEach((el, i) => el.classList.toggle('active', i === selected))
   if (view === 'songs') {
     document.querySelector('.note span')!.innerHTML = note()
+    document.querySelector('.rules')!.textContent = modeHint()
   }
 }
 // Follow the camera clock, including any wait for the browser to allow sound.
@@ -680,7 +682,7 @@ function hud() {
  ${drag ? `<div class="controls"><span>W S</span> Acelerar / Frear <span>A D</span> Faixa <span>E Q</span> Marcha + / − <span>1 a 6</span> Marcha direta <span>Shift</span> Nitro</div>` : race instanceof StreetRace ? `<div class="controls"><span>W</span> Acelerar <span>A D</span> Virar <span>S</span> Frear / Ré <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>` : `<div class="controls"><span role="img" aria-label="Setas esquerda e direita">${icon('ArrowLeft')} ${icon('ArrowRight')}</span> Virar <span role="img" aria-label="Setas para cima e para baixo">${icon('ArrowUp')} ${icon('ArrowDown')}</span> Acelerar / Frear <span>Espaço</span> Drift <span>Shift</span> Nitro <span>Esc</span> Pausa</div>`}
  ${
    drag
-     ? `<div class="touch drag"><div>${touch('KeyQ', 'ArrowDown', 'Reduzir')}${touch('KeyE', 'ArrowUp', 'Subir')}${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowUp', 'Gauge', 'Gás')}</div></div>`
+     ? `<div class="touch drag"><div>${touch('KeyQ', 'ArrowDown', 'Reduzir')}${touch('KeyE', 'ArrowUp', 'Subir')}${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowUp', 'Gauge', 'Gás')}${touch('ArrowDown', 'ArrowDown', 'Frear')}</div></div>`
      : `<div class="touch"><div>${touch('ArrowLeft', 'ArrowLeft', '')}${touch('ArrowRight', 'ArrowRight', '')}</div><div>${touch('Space', 'RotateCcw', 'Drift')}${touch('ShiftLeft', 'Flame', 'Nitro')}${touch('ArrowDown', 'ArrowDown', race instanceof StreetRace ? 'Freio/Ré' : 'Frear')}${touch('ArrowUp', 'ArrowUp', 'Gás')}</div></div>`
  }
  </div>`

@@ -1,6 +1,20 @@
 import { chassis, trafficShapes, type Model } from './contact.ts'
 import { Race, approach, clamp, lane, type Controls } from './simulation.ts'
-import { deck, gravity, jumpSpeed, maps, quarterMile, type TrackMap } from './maps.ts'
+import {
+  approachSpeed,
+  brink,
+  curvature,
+  deck,
+  gravity,
+  holding,
+  jumpSpeed,
+  maps,
+  push,
+  quarterMile,
+  slope,
+  type TrackMap,
+} from './maps.ts'
+import { layout } from './drag-layout.ts'
 import { pilot, type Pilot } from './drag-pilot.ts'
 import { rivals } from './street.ts'
 
@@ -43,7 +57,7 @@ export const meltdown = 3
 export const patience = 2
 export const lanes = [0, 1, 2, 3]
 
-export type Outcome = 'crash' | 'blown' | 'water'
+export type Outcome = 'crash' | 'blown' | 'water' | 'ravine'
 // A number picks that gear directly, counting from one.
 export type Tap = 'up' | 'down' | 'left' | 'right' | number
 export type Runner = {
@@ -70,6 +84,13 @@ export type Runner = {
   surge: number
   fuel: number
   boosting: boolean
+  // How much the tyres have let go in a bend, from 0 to 1.
+  skid: number
+  // Until when the driver steers against the slide, when the car was last seen running wide and when
+  // it last slid into another lane.
+  pull: number
+  stray: number
+  lost: number
   jolt: number
   // Off the throttle until this moment, to let a trapped neighbour in.
   lift: number
@@ -87,29 +108,33 @@ export type Bot = Runner & {
   speedLimit: number
 }
 
-type Pedals = Pick<Controls, 'gas' | 'brake' | 'nitro'>
+export type Pedals = Pick<Controls, 'gas' | 'brake' | 'nitro'>
 type Placed = { id: number; s: number; hit: Map<number, number> }
 export type Pothole = Placed & { kind: 'hole'; lane: number }
 export type Cones = Placed & { kind: 'cones'; lane: number }
-export type Civilian = Placed & {
-  kind: 'car'
-  x: number
-  // Meeting point and moment. All traffic holds the same pace, so the gaps stay open.
-  meet: number
-  due: number
-  model: number
-  color: number
-  // Lane this driver swerves into, and when they made up their mind.
-  swerve?: number
-  signal?: number
-  // From 0 to 1 while it pulls over before the closed bridge.
-  aside: number
-  // When it was hit, and the speed the impact left it with.
-  struck?: number
-  shoved?: number
-}
+export type Branch = Placed & { kind: 'branch'; lane: number }
+// When it was hit, and the speed the impact left it with.
+type Struck = { struck?: number; shoved?: number }
+export type Broken = Placed & Struck & { kind: 'broken'; lane: number; model: number; color: number }
+export type Civilian = Placed &
+  Struck & {
+    kind: 'car'
+    x: number
+    // Coming the other way.
+    oncoming?: boolean
+    // Meeting point and moment. All traffic holds the same pace, so the gaps stay open.
+    meet: number
+    due: number
+    model: number
+    color: number
+    // Lane this driver swerves into, and when they made up their mind.
+    swerve?: number
+    signal?: number
+    // From 0 to 1 while it pulls over before the closed bridge.
+    aside: number
+  }
 export type Lorry = Placed & { kind: 'lorry'; dir: 1 | -1; start?: number; stopped?: number }
-export type Obstacle = Pothole | Cones | Civilian | Lorry
+export type Obstacle = Pothole | Cones | Branch | Broken | Civilian | Lorry
 export type Tone = 'perfect' | 'good' | 'warn' | 'late' | 'bad'
 export type Cue = { text: string; tone: Tone; time: number }
 export type DragEvent =
@@ -117,6 +142,7 @@ export type DragEvent =
   | 'perfect'
   | 'hole'
   | 'cones'
+  | 'branch'
   | 'bump'
   | 'under'
   | 'jump'
@@ -126,6 +152,13 @@ export type DragEvent =
   | Outcome
 
 export const cruising = 90
+// Speed of an obstacle along the road, in km/h. Only two-way traffic says which way it goes,
+// and there a wreck counts as standing still, because drivers may have to stop behind one.
+export const pace = (o: Obstacle) => {
+  if (o.kind !== 'car') return 0
+  if (o.oncoming !== undefined && o.struck !== undefined) return 0
+  return o.oncoming ? -cruising : cruising
+}
 // Half of the space under the trailer, then the tractor ahead and the axles behind.
 export const lorry = { opening: 4.7, tractor: 6.2, axles: 4, halfWidth: 1.3 }
 const stretch = lorry.opening + lorry.tractor
@@ -171,6 +204,9 @@ export function civilianX(o: Civilian, time: number) {
 export const wreckX = (r: Runner) => clamp(r.x + r.vx / 2.4, -7.4, 7.4)
 // Room a driver should keep from either end of the lorry when picking a lane.
 export const berth = 0.4
+// What the obstacles that only slow a car leave of its speed.
+const toll = { hole: 0.8, cones: 0.88, branch: 0.75 }
+const warning = { hole: 'Buraco!', cones: 'Cones!', branch: 'Galho!' }
 
 export class DragRace extends Race implements Runner {
   readonly id = 0
@@ -186,6 +222,10 @@ export class DragRace extends Race implements Runner {
   heat = 0
   pressure = vacuum
   surge = 0
+  skid = 0
+  pull = -9
+  stray = -9
+  lost = -9
   jolt = -9
   lift = 0
   out?: Outcome
@@ -211,6 +251,8 @@ export class DragRace extends Race implements Runner {
   private scan = 0
   // A lane change asked for while a rival was alongside.
   private held?: { step: number; until: number }
+  // Direction and moment that waiting lane change went through.
+  private gone = { step: 0, time: -9 }
   private dry = new Set<Runner>()
   private dice: () => number
 
@@ -220,7 +262,12 @@ export class DragRace extends Race implements Runner {
     this.dice = random
     this.bots = grid(random)
     this.racers = [this, ...this.bots]
-    this.obstacles = layout(map, random)
+    this.obstacles = layout(map, random, schedule(map))
+    for (const r of this.racers) r.y = deck(map, 0)!
+  }
+  // The tyres squeal while the car slides out of a bend.
+  override get slideAngle() {
+    return this.skid * 0.42
   }
   override get model() {
     return super.model
@@ -237,7 +284,7 @@ export class DragRace extends Race implements Runner {
   // Let the wreck, the smoke or the celebration play out before the results.
   get over() {
     if (this.ended === undefined) return false
-    const wait = { finish: 1.9, crash: 1.7, blown: 3.2, water: 1.5 }[this.outcome!]
+    const wait = { finish: 1.9, crash: 1.7, blown: 3.2, water: 1.5, ravine: 2.3 }[this.outcome!]
     return this.time - this.ended > wait
   }
   get standings() {
@@ -345,13 +392,26 @@ export class DragRace extends Race implements Runner {
       (o) =>
         o !== r &&
         !o.airborne &&
+        // A wreck gets shouldered aside. It must not trap a driver who has stopped next to it.
+        !(this.map.touge && o.out) &&
         (o.lane === target || Math.abs(o.x - lane(target)) < sharing) &&
         Math.abs(o.s - r.s) < chassis[o.model].halfLength + chassis[r.model].halfLength + 0.3,
     )
   }
+  // How far a sliding car has already left its lane towards the outside of the bend, in metres.
+  slid(r: Runner) {
+    return r.skid > 0 ? (lane(r.lane) - r.x) * Math.sign(curvature(this.map, r.s)) : 0
+  }
   private steer(r: Runner, step: number) {
+    // Steering against a slide holds the lane. Only a settled car moves on to the next one, or a
+    // tap that comes a moment late would send it into the oncoming traffic.
+    if (this.map.touge) r.pull = this.time + 1.2
+    if (this.time - r.stray < 0.4 && step === Math.sign(curvature(this.map, r.s))) return
     const target = r.lane + step
     if (target < 0 || target > 3) return
+    // A repeated tap for a change that just went through must not reach the wrong side of the road.
+    const { gone } = this
+    if (r === this && this.map.touge && gone.step === step && this.time - gone.time < 0.35) return
     const other = this.beside(r, target)
     if (!other) {
       r.lane = target
@@ -363,7 +423,9 @@ export class DragRace extends Race implements Runner {
     const trapped = this.hazards(r)[r.lane] === 2
     if (trapped) {
       const yielding = other === this || other.s > r.s + 1.5 ? r : other
-      if (this.time > yielding.lift) yielding.lift = this.time + 0.5
+      // On the mountain both may be crawling already, and then somebody has to go first.
+      const stalled = this.map.touge && yielding.speed < 40
+      if (this.time > yielding.lift && !stalled) yielding.lift = this.time + 0.5
     }
     if (r !== this) return
     // Lean on the rival and go as soon as there is room.
@@ -379,7 +441,13 @@ export class DragRace extends Race implements Runner {
     r.ended = this.time
     r.boosting = false
     this.emit(r, out)
-    this.say(r, { crash: 'PT!', blown: 'Motor fundiu', water: 'Caiu na represa' }[out], 'bad')
+    const text = {
+      crash: 'PT!',
+      blown: 'Motor fundiu',
+      water: 'Caiu na represa',
+      ravine: 'Caiu no barranco',
+    }
+    this.say(r, text[out], 'bad')
   }
   private propel(r: Runner, { gas, brake, nitro }: Pedals, dt: number) {
     r.cut = Math.max(0, r.cut - dt)
@@ -447,13 +515,28 @@ export class DragRace extends Race implements Runner {
     if (r.out !== 'crash' && !r.airborne) {
       // A fast car needs more road to move over, and a slow one cannot slide sideways.
       const fast = clamp(r.speed / 280, 0, 1)
-      const reach = Math.min(10.5 - 4 * fast, (r.speed / 3.6) * 0.5)
-      r.vx = approach(r.vx, clamp(offset * (6.6 - 2.2 * fast), -reach, reach), 13 - 4 * fast, dt)
+      // On the mountain a driver may stop behind a broken-down car and still has to get out.
+      const crawl = this.map.touge && !r.out ? 1.8 : 0
+      const reach = Math.max(crawl, Math.min(10.5 - 4 * fast, (r.speed / 3.6) * 0.5))
+      const aim = clamp(offset * (6.6 - 2.2 * fast), -reach, reach)
+      r.vx = approach(r.vx, this.drift(r, aim, dt), 13 - 4 * fast, dt)
     } else r.vx = approach(r.vx, 0, r.airborne ? 0 : 2.4, dt)
-    r.x = clamp(r.x + r.vx * dt, -7.4, 7.4)
+    const { length, jump, touge } = this.map
+    if (r.out === 'ravine') return this.tumble(r, dt)
+    const edge = touge && !r.out && r.finish === undefined ? Infinity : 7.4
+    r.x = clamp(r.x + r.vx * dt, -edge, edge)
     const before = r.s
     r.s += (r.speed * dt) / 3.6
-    const { lip, gap, length, ramp } = this.map
+    if (touge && Math.abs(r.x) > brink) {
+      r.airborne = true
+      r.climb = 0
+      r.vx = Math.sign(r.x) * 8.2
+      // The verge takes most of the speed, so the car goes down here and not far ahead.
+      r.speed = Math.min(r.speed * 0.5, 85)
+      this.end(r, 'ravine')
+    }
+    // Without a jump there is no edge to reach.
+    const { lip, gap, ramp } = jump ?? { lip: Infinity, gap: 0, ramp: 0 }
     // A wreck or a dead engine rolls to a stop before the drop.
     if ((r.out === 'crash' || r.out === 'blown') && before <= lip - 3 && r.s > lip - 3) {
       r.s = lip - 3
@@ -494,6 +577,45 @@ export class DragRace extends Race implements Runner {
       r.boosting = false
     }
   }
+  // The faster the car and the tighter the bend, the more it runs wide, lane by lane.
+  private drift(r: Runner, aim: number, dt: number) {
+    const force = r.finish === undefined && !r.out ? push(this.map, r.s, r.speed) : 0
+    r.skid = approach(r.skid, clamp(force / 4, 0, 1), force > 0 ? 9 : 5, dt)
+    if (!force) return aim
+    const outside = -Math.sign(curvature(this.map, r.s))
+    // Sliding tyres also wash off some speed.
+    r.speed -= Math.min(20, 3 * force) * dt
+    const pulling = this.time < r.pull
+    if (this.slid(r) > 0.35 && this.time - r.lost > 1) r.stray = this.time
+    const wide = r.lane + outside
+    // Past the line, the car belongs to the next lane. A driver pulling back in gets longer.
+    if (this.slid(r) > (pulling ? 5.8 : 2.1) && wide >= 0 && wide <= 3) {
+      r.lane = wide
+      // For a moment, a tap towards the inside goes back to the lane just lost.
+      r.stray = -9
+      r.lost = this.time
+      const last = wide === 0 || wide === 3
+      this.say(r, last ? `Puxa pra ${outside > 0 ? 'esquerda' : 'direita'}!` : 'Abriu!', 'warn')
+    }
+    const grip = pulling ? holding.pulling : holding.idle
+    const inward = -outside * Math.min(-outside * aim, grip)
+    return inward + outside * force
+  }
+  // Off the road there is only the slope. It takes the speed out of the car on the way down.
+  private tumble(r: Runner, dt: number) {
+    r.x += r.vx * dt
+    r.s += (r.speed * dt) / 3.6
+    r.climb -= gravity * dt
+    r.y += r.climb * dt
+    const floor = deck(this.map, r.s)! - slope(Math.abs(r.x) - brink)
+    if (r.y > floor + 0.5) return
+    r.vx = approach(r.vx, 0, 0.8, dt)
+    r.speed = approach(r.speed, 0, 1.6, dt)
+    if (r.y > floor) return
+    if (r.climb < -4) r.jolt = this.time
+    r.y = floor
+    r.climb = Math.max(0, -r.climb * 0.24)
+  }
   private crossing(r: Runner, line: number, dt: number) {
     const metres = (r.speed * dt) / 3.6
     return this.time - (metres ? clamp((r.s - line) / metres, 0, 1) : 0) * dt
@@ -528,6 +650,7 @@ export class DragRace extends Race implements Runner {
       // Nobody gets rear-ended for being slow. The car behind waits.
       for (const r of this.racers)
         if (
+          !o.oncoming &&
           r.speed < cruising &&
           r.s > o.s &&
           r.s - o.s < 14 &&
@@ -535,9 +658,10 @@ export class DragRace extends Race implements Runner {
         )
           o.due += dt * (1 - r.speed / cruising)
       const easing = 2.5 * Math.sin(this.time * 0.9 + o.id * 2.4)
-      o.s = o.meet + easing + ((this.time - o.due) * cruising) / 3.6
+      o.s = o.meet + easing + ((this.time - o.due) * pace(o)) / 3.6
+      if (this.map.touge && !o.oncoming) this.yield(o, dt)
       // The bridge is closed to everyone else. Traffic stops in line on the shoulder.
-      const over = o.s - (this.map.bridge - 140)
+      const over = o.s - ((this.map.jump?.bridge ?? Infinity) - 140)
       if (over > 0) {
         const room = 118 - (o.id % 14) * 7
         o.s += room * (1 - Math.exp(-over / room)) - over
@@ -548,32 +672,57 @@ export class DragRace extends Race implements Runner {
         const near = this.racers.some((r) => !r.out && o.s > r.s && o.s - r.s < 40 + r.speed * 0.55)
         if (near) o.signal = this.time
       }
+    } else if (o.kind === 'broken' && o.struck !== undefined) {
+      o.s += (Math.max(0, o.shoved! - 130 * (this.time - o.struck)) * dt) / 3.6
     } else if (o.kind === 'lorry' && o.start === undefined) {
       if (this.racers.some((r) => !r.out && o.s - r.s < 90 + r.speed)) o.start = this.time
     }
   }
+  // At walking pace a wreck is pushed out of the way, or a pile-up could close the mountain road.
+  shoves(r: Runner, o: Obstacle) {
+    return !!this.map.touge && o.kind === 'car' && o.struck !== undefined && r.speed < 25
+  }
+  // Drivers brake for bends here, so the car behind also leaves room for one that cut in slowly.
+  private yield(o: Civilian, dt: number) {
+    for (const r of this.racers) {
+      const gap = r.s - o.s
+      const room = trafficShapes[o.model].halfLength + chassis[r.model].halfLength + 2
+      if (gap < 4 || gap > room || Math.abs(r.x - civilianX(o, this.time)) > 2.6) continue
+      const back = Math.min(room - gap, 7 * dt)
+      o.s -= back
+      o.due += (back * 3.6) / cruising
+    }
+  }
   private meet(r: Runner, o: Obstacle, before: number) {
     const { halfLength, halfWidth } = chassis[r.model]
-    if (o.kind === 'hole' || o.kind === 'cones') {
+    if (o.kind === 'hole' || o.kind === 'cones' || o.kind === 'branch') {
       if (before > o.s || r.s + halfLength < o.s || o.hit.has(r.id)) return
       if (Math.abs(r.x - lane(o.lane)) > 1.75) return
       o.hit.set(r.id, this.time)
-      const hole = o.kind === 'hole'
-      r.speed *= hole ? 0.8 : 0.88
+      r.speed *= toll[o.kind]
       r.jolt = this.time
       this.emit(r, o.kind)
-      this.say(r, hole ? 'Buraco!' : 'Cones!', 'warn')
+      this.say(r, warning[o.kind], 'warn')
       return
     }
-    if (o.kind === 'car') {
+    if (o.kind === 'car' || o.kind === 'broken') {
       const shape = trafficShapes[o.model]
-      const x = civilianX(o, this.time)
+      const x = o.kind === 'car' ? civilianX(o, this.time) : lane(o.lane)
       if (Math.abs(o.s - r.s) > halfLength + shape.halfLength) return
       if (Math.abs(r.x - x) > halfWidth + shape.halfWidth - 0.12) return
+      if (o.kind === 'car' && this.shoves(r, o)) {
+        // Nobody picks up speed while leaning on a wreck.
+        o.x += (Math.sign(x - r.x) || 1) * 0.05
+        r.speed = Math.min(r.speed, 22)
+        return
+      }
       // The wreck stays behind the car it hit, at any closing speed.
       if (o.struck === undefined) {
         o.struck = this.time
-        o.shoved = Math.max(cruising, r.speed * 0.66)
+        // A head-on crash leaves little of the speed on either side.
+        const head = o.kind === 'car' && o.oncoming
+        if (head) r.speed *= 0.5
+        o.shoved = Math.max(o.kind === 'broken' || head ? 0 : cruising, r.speed * 0.66)
       }
       this.wreckInto(r, Math.sign(x - r.x) || 1)
       return
@@ -636,15 +785,22 @@ export class DragRace extends Race implements Runner {
       }
   }
 
+  // How far behind a car still blocks its lane. On the mountain a slowed driver gets caught from behind.
+  blind(r: Runner, o: Obstacle) {
+    if (!this.map.touge) return 5.2
+    const still = !pace(o)
+    return still ? 4.75 : 5.2 + (Math.max(0, pace(o) - r.speed) / 3.6) * 0.9
+  }
   // Nearest danger per lane inside the warning window: 1 slows the car, 2 ends the race.
   hazards(r: Runner = this, window = 2.8) {
     return lanes.map((i) => {
       let level = 0
       for (const o of this.obstacles) {
-        const closing = Math.max(8, (r.speed - (o.kind === 'car' ? cruising : 0)) / 3.6)
+        const closing = Math.max(8, (r.speed - pace(o)) / 3.6)
         const wait = (o.s - r.s) / closing
+        const solid = o.kind === 'car' || o.kind === 'broken'
         // Include a car still alongside, where a lane change would clip it.
-        if (o.s - r.s < (o.kind === 'car' ? -5.2 : -2) || wait > window) continue
+        if (o.s - r.s < (solid ? -this.blind(r, o) : -2) || wait > window) continue
         if (o.kind === 'car') {
           const target = o.signal === undefined || o.swerve === undefined ? o.x : lane(o.swerve)
           const x = civilianX(o, this.time)
@@ -652,7 +808,7 @@ export class DragRace extends Race implements Runner {
         } else if (o.kind === 'lorry') {
           const width = chassis[r.model].halfWidth + berth
           if (underLorry(o, lane(i), this.time + wait, width) === 'solid') level = 2
-        } else if (o.lane === i) level = Math.max(level, 1)
+        } else if (o.lane === i) level = Math.max(level, solid ? 2 : 1)
       }
       // A rival that is out of the race slows whoever hits it.
       for (const o of this.racers) {
@@ -674,6 +830,7 @@ export class DragRace extends Race implements Runner {
       if (this.time > this.held.until || this.out) this.held = undefined
       else if (!this.beside(this, this.lane + this.held.step)) {
         this.lane += this.held.step
+        this.gone = { step: this.held.step, time: this.time }
         this.held = undefined
       }
     }
@@ -682,8 +839,10 @@ export class DragRace extends Race implements Runner {
     // Holding the nitro is also holding the throttle, so one thumb is enough.
     this.propel(this, { gas: this.throttle, brake: this.braking, nitro: input.nitro }, dt)
     for (const bot of this.bots) {
-      const nitro = pilot(this, bot, bot.pilot, this.dice)
-      this.propel(bot, { gas: true, brake: false, nitro }, dt)
+      const pedals = pilot(this, bot, bot.pilot, this.dice)
+      this.propel(bot, pedals, dt)
+      // Below the current speed only while braking, which lights the lamps.
+      bot.speedLimit = pedals.brake ? 0 : Infinity
     }
     for (const r of this.racers) {
       const before = r.s
@@ -698,7 +857,7 @@ export class DragRace extends Race implements Runner {
   // Finish the race for everyone still on the road, so the results have every time.
   settle() {
     const idleHands = { turn: 0, gas: false, brake: false, drift: false, nitro: false }
-    for (let i = 0; i < 120 * 60; i++) {
+    for (let i = 0; i < 120 * 150; i++) {
       if (this.bots.every((b) => b.out || b.finish !== undefined)) break
       this.step(idleHands, 1 / 120)
     }
@@ -742,6 +901,10 @@ function grid(random: () => number): Bot[] {
       surge: 0,
       fuel: 60,
       boosting: false,
+      skid: 0,
+      pull: -9,
+      stray: -9,
+      lost: -9,
       jolt: -9,
       lift: 0,
       wheelDistance: 0,
@@ -766,6 +929,8 @@ function schedule(map: TrackMap) {
     surge = 0,
     time = 0
   while (s < map.length) {
+    // Drop back into the power after slowing down for a bend.
+    if (map.touge) while (gear > 0 && speed < gears[gear - 1] * 0.8) gear--
     if (gear < 5 && (speed / gears[gear]) * redline > bands(gear).perfect + 60) {
       gear++
       surge += bonus
@@ -776,6 +941,7 @@ function schedule(map: TrackMap) {
     const kick = Math.min(surge, bonus / surging / 60)
     surge -= kick
     speed += ((cut > 0 ? 0 : drive(speed, gear) * thrust(psi)) - drag * speed ** 2) / 60 + kick
+    speed = Math.min(speed, approachSpeed(map, s))
     s += speed / 3.6 / 60
     time += 1 / 60
     while (times.length * 10 <= s) times.push(time)
@@ -783,62 +949,6 @@ function schedule(map: TrackMap) {
   at = (d) => times[clamp(Math.round(d / 10), 0, times.length - 1)]
   schedules.set(map, at)
   return at
-}
-
-function layout(map: TrackMap, random: () => number) {
-  const due = schedule(map)
-  const list: Obstacle[] = []
-  let id = 0
-  const base = (s: number) => ({ id: id++, s, hit: new Map<number, number>() })
-  const pick = <T>(from: T[]) => from.splice(Math.floor(random() * from.length), 1)[0]
-
-  const crossings = [...map.crossings]
-  const used = [pick(crossings)]
-  if (random() < 0.55) used.push(pick(crossings))
-  for (const s of used) list.push({ ...base(s), kind: 'lorry', dir: random() < 0.5 ? 1 : -1 })
-  // Traffic keeps its distance from a lorry even when the pack arrives late.
-  const near = (s: number) => used.find((at) => s > at - 230 && s < at + 205)
-
-  // Each wave leaves a lane open next to the previous opening.
-  let open = 1 + Math.floor(random() * 2)
-  const openings: { s: number; lane: number }[] = [{ s: 0, lane: open }]
-  const last = map.lip - 400
-  for (let s = 430 + random() * 40; s < last; s += 128 + (s / last) * 46 + random() * 36) {
-    for (let at = near(s); at !== undefined; at = near(s)) s = at + 205 + random() * 12
-    if (s >= last) break
-    open = clamp(open + Math.floor(random() * 3) - 1, 0, 3)
-    openings.push({ s, lane: open })
-    const free = lanes.filter((i) => i !== open)
-    const count = 1 + Number(random() < 0.5 + (0.3 * s) / last)
-    const taken: number[] = []
-    for (let i = 0; i < count; i++) taken.push(pick(free))
-    taken.forEach((at, i) => {
-      const meet = s + random() * 6
-      const beside = free.filter((l) => Math.abs(l - at) === 1)
-      const swerve = i === 0 && beside.length && random() < 0.6 ? beside[0] : undefined
-      list.push({
-        ...base(meet),
-        kind: 'car',
-        x: lane(at),
-        meet,
-        due: due(meet),
-        model: Math.floor(random() * 3),
-        color: Math.floor(random() * 7),
-        aside: 0,
-        swerve,
-      })
-    })
-  }
-  // Holes and cones only cost speed, so they may tempt but never seal the open lane.
-  for (let s = 170 + random() * 40; s < map.lip - 150; s += 74 + random() * 62) {
-    if (used.some((at) => Math.abs(at - s) < 34)) continue
-    const nearest = openings.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a))
-    const free = lanes.filter((i) => i !== nearest.lane)
-    const count = 1 + Number(random() < 0.4)
-    const kind = random() < 0.58 ? 'hole' : 'cones'
-    for (let i = 0; i < count; i++) list.push({ ...base(s + i * 5), kind, lane: pick(free) })
-  }
-  return list.sort((a, b) => a.s - b.s)
 }
 
 export { jumpSpeed }

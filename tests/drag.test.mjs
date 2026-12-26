@@ -23,6 +23,7 @@ import { curvature, deck, heading, jumpSpeed, maps, spot } from '../src/maps.ts'
 import { lane, neutral } from '../src/simulation.ts'
 
 const map = maps[0]
+const { lip, bridge } = map.jump
 const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const gas = { ...neutral, gas: true }
 // An empty road with only the player on it.
@@ -366,8 +367,8 @@ test('traffic drives on, holds its lanes open and pulls over before the closed b
   const dice = seeded(7)
   let before
   let checked = 0
-  while (r.s < map.bridge - 500 && !r.out) {
-    r.step({ ...gas, nitro: pilot(r, r, p, dice) }, 1 / 120)
+  while (r.s < bridge - 500 && !r.out) {
+    r.step({ ...neutral, ...pilot(r, r, p, dice) }, 1 / 120)
     const seen = r.obstacles.filter((c) => c.kind === 'car' && c.s > r.s && c.s - r.s < 300)
     for (const c of seen)
       if (before?.has(c)) {
@@ -382,21 +383,20 @@ test('traffic drives on, holds its lanes open and pulls over before the closed b
   late.bots.length = 0
   late.racers.length = 1
   late.step(gas, 1 / 120)
-  late.s = map.bridge - 500
+  late.s = bridge - 500
   for (let i = 0; i < 120 * 60; i++) {
     late.speed = 5
     late.x = lane(0)
     late.step(neutral, 1 / 120)
   }
   for (const c of late.obstacles.filter((o) => o.kind === 'car' && o.s > late.s + 40))
-    assert.ok(c.s < map.lip - 20, c.s.toFixed(0))
+    assert.ok(c.s < lip - 20, c.s.toFixed(0))
 })
 
 test('the road bends, runs straight at the crossings and lines up with the bridge', () => {
   assert.ok(map.bends.some((b) => b[2] > 20) && map.bends.some((b) => b[2] < -20))
-  for (const s of [0, ...map.crossings, map.lip, map.length])
-    assert.ok(Math.abs(curvature(map, s)) < 1e-9)
-  assert.ok(Math.abs(heading(map, map.bridge)) < 1e-6)
+  for (const s of [0, ...map.crossings, lip, map.length]) assert.ok(Math.abs(curvature(map, s)) < 1e-9)
+  assert.ok(Math.abs(heading(map, bridge)) < 1e-6)
   for (let s = 0; s < map.length; s += 5) {
     const [a, b] = [spot(map, s), spot(map, s + 5)]
     assert.ok(Math.abs(Math.hypot(b.x - a.x, b.z - a.z) - 5) < 0.02)
@@ -471,10 +471,10 @@ test('the lorry clears the car under its trailer and stops it at both ends', () 
 })
 
 test('the gap needs the advertised speed and the finish is timed on the line', () => {
-  assert.ok(Math.abs(jumpSpeed(map) - 220) < 2)
-  assert.equal(deck(map, map.lip + 10), undefined)
+  assert.ok(Math.abs(jumpSpeed(map.jump) - 220) < 2)
+  assert.equal(deck(map, lip + 10), undefined)
   const jump = (speed) => {
-    const r = solo({ speed, gear: 5, s: map.lip - 0.5 })
+    const r = solo({ speed, gear: 5, s: lip - 0.5 })
     r.y = deck(map, r.s)
     run(r, 0.1)
     assert.ok(r.airborne)
@@ -567,13 +567,13 @@ test('layouts stay survivable: no wave seals the road and nothing deadly guards 
     const cars = obstacles.filter((o) => o.kind === 'car')
     assert.ok(lorries.length >= 1 && lorries.length <= 2 && cars.length >= 5)
     for (const car of cars) {
-      assert.ok(car.meet < map.lip - 250)
+      assert.ok(car.meet < lip - 250)
       const wave = cars.filter((c) => Math.abs(c.meet - car.meet) < 20)
       const blocked = new Set(wave.flatMap((c) => [c.x, civilianX({ ...c, signal: 0 }, 9)]))
       assert.ok(blocked.size < 4)
       for (const l of lorries) assert.ok(car.meet < l.s - 200 || car.meet > l.s + 80)
     }
-    for (const o of obstacles) assert.ok(o.s < map.lip)
+    for (const o of obstacles) assert.ok(o.s < lip)
   }
 })
 
@@ -595,7 +595,7 @@ function play(seed, skill, reaction = 0) {
       press(r, pending.action)
       pending = undefined
     }
-    r.step({ ...gas, nitro: pilot(r, r, p, dice) }, 1 / 120)
+    r.step({ ...neutral, ...pilot(r, r, p, dice) }, 1 / 120)
   }
   return r
 }
