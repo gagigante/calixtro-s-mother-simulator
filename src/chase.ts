@@ -470,8 +470,6 @@ export class Chase {
   private s = 0
 
   constructor(private env: T.Texture) {}
-  // Everybody is in view at this point, which makes a good still.
-  static settled = 4.6
 
   start(place: number, player: PlayerCar, model: Look['car']) {
     this.place = Math.min(4, place)

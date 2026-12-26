@@ -68,8 +68,6 @@ export class TowTruck {
     this.node = this.parts.node
     for (const light of this.parts.beacons) light.material.map = glowing
   }
-  // The car is already aboard at this point, which makes a good still.
-  static settled = 9
 
   // Place the truck and the car for a moment of the scene. Returns how far the car's wheels rolled.
   stage(scene: Scene, time: number, car: T.Object3D) {

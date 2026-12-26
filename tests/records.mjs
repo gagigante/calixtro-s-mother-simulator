@@ -15,12 +15,12 @@ try {
   const best = [results[1], results[5], results[0], results[3], results[4]]
   const large = [null, ...Array(10000).fill(results[2]), ...results]
   for (const records of [best, large]) {
-    const page = await browser.newPage({ reducedMotion: 'reduce' })
+    const page = await browser.newPage()
     await page.route('**/music/**', (r) => r.abort('connectionreset'))
     const saved = JSON.stringify(records)
     await page.addInitScript((data) => {
       localStorage.setItem('calix.records', data)
-      localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+      localStorage.setItem('calix.settings', JSON.stringify({ mute: true, quality: 0 }))
     }, saved)
     await page.goto(server.resolvedUrls.local[0])
     await page.locator('[data-action=mute]').click()

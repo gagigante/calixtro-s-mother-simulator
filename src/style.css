@@ -400,7 +400,6 @@ h1 {
   font-size: calc(3.55 * var(--u));
 }
 .note,
-.sub,
 .guide p,
 .empty p {
   font: 700 clamp(14px, 2.06vh, 26px)/1.45 Barlow;
@@ -415,8 +414,7 @@ h1 {
   gap: 1em;
   align-items: center;
 }
-.note,
-.sub {
+.note {
   margin: calc(3.5 * var(--u)) 0 0 0.8em;
 }
 .note svg,
@@ -653,11 +651,6 @@ body:is([data-screen='race'], [data-screen='crash']) #utility {
     backdrop-filter: blur(7px);
   }
 }
-body.still *,
-body.still *:before {
-  animation: none !important;
-  transition: none !important;
-}
 @media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 1/1) {
   :root {
     --u: 0.68vw;
@@ -815,7 +808,6 @@ body.still *:before {
     width: 49vw;
   }
   .guide p,
-  .sub,
   .note {
     font-size: 3vh;
     margin: 1.4vh 0;

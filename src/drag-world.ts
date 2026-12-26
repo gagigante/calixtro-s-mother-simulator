@@ -865,11 +865,10 @@ export class DragWorld {
     // Effects follow race time, so they slow down with the jump and hold on pause.
     const step = clamp(r.time - this.clock, 0, 0.1)
     this.clock = r.time
-    const still = settings.reduced
     const { track } = this
     track.update(r.time)
     track.detail?.(settings.quality)
-    if (track.sunlight) this.sun.intensity = track.air.key[1] * (still ? 0.8 : track.sunlight(r.s))
+    if (track.sunlight) this.sun.intensity = track.air.key[1] * track.sunlight(r.s)
     this.obstacles(r)
 
     player.flare.opacity = r.boosting ? 0.8 + 0.2 * Math.random() : 0
@@ -877,7 +876,7 @@ export class DragWorld {
     // The nose dips when the drive lets go and rises when it bites.
     const pushing = r.throttle && r.cut <= 0
     const nose = !pushing ? (r.speed < 5 ? 0 : -0.013) : r.boosting ? 0.024 : 0.012
-    this.squat = approach(this.squat, still ? 0 : nose, 14, dt)
+    this.squat = approach(this.squat, nose, 14, dt)
     const bend = pull(r.map, r.s, r.speed)
     this.lean = approach(this.lean, clamp(r.vx / 10, -1, 1) * 0.05 + bend * 0.045, 9, dt)
     const steering = -r.vx * 0.016 - curvature(r.map, r.s) * 16
@@ -889,7 +888,7 @@ export class DragWorld {
       this.squat,
       this.lean,
       r.speed,
-      still || r.airborne || r.outcome ? undefined : r.time,
+      r.airborne || r.outcome ? undefined : r.time,
     )
     this.seat(r, r, player.node, step)
 
@@ -898,7 +897,7 @@ export class DragWorld {
       const away = bot.s - r.s
       car.node.visible = Math.abs(away) < 500
       this.seat(r, bot, car.node, step)
-      car.update(bot, Math.abs(away), detail, still || bot.airborne || bot.out ? undefined : r.time)
+      car.update(bot, Math.abs(away), detail, bot.airborne || bot.out ? undefined : r.time)
       tag.visible = away > -2 && away < 170 && !bot.out
       const wide = 0.68 * clamp(1.5 + away * 0.062, 1.7, 9)
       tag.scale.set(wide, wide * 0.375, 1)
@@ -909,8 +908,8 @@ export class DragWorld {
     const middle = spot(r.map, r.s)
     this.sparksAt.position.set(middle.x, r.y, middle.z)
     this.sparksAt.rotation.y = middle.yaw
-    this.sparks.render(r, still, 0, 0)
-    this.shoot(r, settings, dt)
+    this.sparks.render(r, 0, 0)
+    this.shoot(r, dt)
 
     // A flying car leaves its painted shadow and reflections behind.
     const cast = this.shadows(r, player)
@@ -949,7 +948,7 @@ export class DragWorld {
       this.props.add(chase.node)
       this.chased = 0
     }
-    const time = (this.chased = settings.reduced ? Chase.settled : this.chased + dt)
+    const time = (this.chased += dt)
     const rolled = chase.stage(r.map, time, player.node)
     this.track.update(r.time + time)
     this.flow(r, chase.at, r.time + time)
@@ -974,7 +973,7 @@ export class DragWorld {
       this.props.add(this.tow.node)
     }
     const { rescued, tow } = this
-    rescued.time = settings.reduced ? TowTruck.settled : rescued.time + dt
+    rescued.time += dt
     const { scene, time } = rescued
     const now = r.time + time
     this.track.update(now)
@@ -1050,33 +1049,30 @@ export class DragWorld {
     return list
   }
 
-  private shoot(r: DragRace, settings: Look, dt: number) {
+  private shoot(r: DragRace, dt: number) {
     const { camera } = this
     const { map } = r
     camera.aspect = innerWidth / innerHeight
     if (r.out === 'ravine') return this.overlook(r)
-    const still = settings.reduced,
-      portrait = camera.aspect < 1,
-      high = settings.camera === 1
-    const flying = r.airborne && !still
+    const portrait = camera.aspect < 1
     const drowned = r.out === 'water'
     const age = r.time - r.jolt
     const strike = r.impact ? r.time - r.impact.time : Infinity
-    const kick = still ? 0 : Math.exp(-age * 7) + 1.4 * Math.exp(-strike * 5)
-    const buzz = still ? 0 : kick * 0.16 + (r.boosting ? 0.02 : 0) + (r.heat > 0.6 && !r.out ? 0.018 : 0)
+    const kick = Math.exp(-age * 7) + 1.4 * Math.exp(-strike * 5)
+    const buzz = kick * 0.16 + (r.boosting ? 0.02 : 0) + (r.heat > 0.6 && !r.out ? 0.018 : 0)
     const shake = () => buzz * (Math.random() - 0.5)
-    this.swing = approach(this.swing, flying && !drowned ? 1 : 0, 2.6, dt)
-    this.sway = approach(this.sway, still ? 0 : r.vx * (portrait ? 0.012 : 0.026), 10, dt)
+    this.swing = approach(this.swing, r.airborne && !drowned ? 1 : 0, 2.6, dt)
+    this.sway = approach(this.sway, r.vx * (portrait ? 0.012 : 0.026), 10, dt)
     this.height = approach(this.height, Math.max(r.y, -5.5), r.airborne ? 9 : 14, dt)
     this.fov = approach(
       this.fov,
-      (portrait ? 68 : 56) + (still ? 0 : (r.speed - 120) * 0.034 + (r.boosting ? 6 : 0)),
+      (portrait ? 68 : 56) + (r.speed - 120) * 0.034 + (r.boosting ? 6 : 0),
       5,
       dt,
     )
-    const back = (high ? 8.75 : 7.22) + (portrait ? 1.85 : 0) + kick * 0.3 + this.swing * 1.6
+    const back = 7.22 + (portrait ? 1.85 : 0) + kick * 0.3 + this.swing * 1.6
     const s = r.s - back
-    let up = (high ? 4.1 : 2.67) - this.swing * 0.85
+    let up = 2.67 - this.swing * 0.85
     // Duck below the trailer only when the car is about to go under it.
     for (const o of this.crossing.keys()) {
       const gap = o.s - s
@@ -1087,7 +1083,7 @@ export class DragWorld {
       const duck = gap > 0 ? smooth((46 - gap) / 34) : smooth((30 + gap) / 26)
       up = up + (1.28 - up) * duck
     }
-    const bend = still ? 0 : pull(map, r.s, r.speed)
+    const bend = pull(map, r.s, r.speed)
     this.bank = approach(this.bank, bend, 3, dt)
     const from = spot(map, s, r.x * 0.963 - this.sway + this.swing * 3.6 + shake())
     camera.position.set(from.x, this.height + up + shake() + kick * 0.12, from.z)
@@ -1103,11 +1099,11 @@ export class DragWorld {
       // Portrait screens lift the car clear of the dial and buttons.
       drowned
         ? Math.max(r.y, this.air!.water.level)
-        : this.height + (high ? 0.33 : -0.26) - (portrait ? 2.3 : 0) + this.swing * 0.7,
+        : this.height - 0.26 - (portrait ? 2.3 : 0) + this.swing * 0.7,
       target.z,
     )
     camera.lookAt(this.focus)
-    camera.rotateZ(still ? 0 : clamp(r.vx / 10, -1, 1) * 0.02 + this.bank * 0.03 - this.swing * 0.035)
+    camera.rotateZ(clamp(r.vx / 10, -1, 1) * 0.02 + this.bank * 0.03 - this.swing * 0.035)
     camera.fov = this.fov - this.swing * 5
     camera.updateProjectionMatrix()
   }

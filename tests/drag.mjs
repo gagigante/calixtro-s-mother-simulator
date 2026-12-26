@@ -7,18 +7,18 @@ await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const errors = []
 
-async function open({ reduced = true, ...options }) {
-  const page = await browser.newPage({ reducedMotion: 'reduce', ...options })
+async function open(options) {
+  const page = await browser.newPage(options)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.route('**/music/', (route) => route.fulfill({ json: [] }))
-  await page.addInitScript((reduced) => {
+  await page.addInitScript(() => {
     // The lightest settings keep software rendering close to real time.
-    const settings = { car: 'golf', quality: 0, reduced, mute: false, fx: 40 }
+    const settings = { car: 'golf', quality: 0, mute: false, fx: 40 }
     localStorage.setItem('calix.settings', JSON.stringify(settings))
-  }, reduced)
+  })
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('.home [data-action=songs]').waitFor()
   // Expose the live race, without changing how it runs.
@@ -173,8 +173,8 @@ async function desktop() {
   await page.keyboard.up('KeyW')
   await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
   assert.match(await page.locator('.panel h1').innerText(), /Motor fundiu/i)
-  // The tow truck shares the results screen. Reduced motion shows the car already loaded.
-  await page.waitForFunction(() => window.tow?.time === 9 && document.body.matches('.epilogue'))
+  // The tow truck shares the results screen. The rescue animation advances.
+  await page.waitForFunction(() => window.tow?.time > 0.1 && document.body.matches('.epilogue'))
   assert.equal(await page.evaluate(() => localStorage.getItem('calix.drag')), null)
 
   // Restart, then take the bridge fast enough to finish.
@@ -191,8 +191,8 @@ async function desktop() {
   await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 60000 })
   await page.keyboard.up('KeyW')
   assert.match(await page.locator('.panel h1').innerText(), /Vitória!/i)
-  // The winner gets the highway police. Reduced motion holds a still with everybody in view.
-  await page.waitForFunction(() => window.chase?.time === 4.6 && document.body.matches('.epilogue'))
+  // The winner gets the highway police. The pursuit animation advances.
+  await page.waitForFunction(() => window.chase?.time > 0.1 && document.body.matches('.epilogue'))
   assert.equal(await page.evaluate(() => window.chase.place), 1)
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('calix.drag')))
   assert.equal(saved['dom-pedro'].length, 1)
@@ -240,7 +240,6 @@ async function endings() {
 
 async function mobile() {
   const page = await open({
-    reduced: false,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,

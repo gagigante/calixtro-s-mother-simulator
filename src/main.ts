@@ -31,7 +31,6 @@ type Screen =
   | 'garage'
   | 'records'
   | 'options'
-  | 'files'
   | 'help'
   | 'race'
   | 'pause'
@@ -67,9 +66,7 @@ const carOrder = Object.keys(cars) as Look['car'][]
 const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
 const defaults: Settings = {
   car: 'fluence',
-  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   quality: 1,
-  camera: 0,
   mute: false,
   music: 75,
   fx: 75,
@@ -85,9 +82,7 @@ function load<T>(key: string, initial: T): T {
 const saved = load<Partial<Settings>>('settings', {})
 const options: Settings = {
   car: carOrder.find((id) => id === saved.car) ?? defaults.car,
-  reduced: saved.reduced ?? defaults.reduced,
   quality: saved.quality ?? defaults.quality,
-  camera: saved.camera ?? defaults.camera,
   mute: saved.mute ?? defaults.mute,
   music: saved.music ?? defaults.music,
   fx: saved.fx ?? defaults.fx,
@@ -114,7 +109,6 @@ function save() {
     notify('Armazenamento local indisponível')
   }
   audio.setLevels(options.mute, options.music, options.fx)
-  document.body.classList.toggle('still', options.reduced)
 }
 const $ = (id: string) => document.getElementById(id)!
 const ui = $('ui')
@@ -201,7 +195,7 @@ function note() {
   const song = mode === 'drag' ? options.song : selected
   return (
     (mode === 'drag' ? 'Selecione o mapa para largar.' : 'Selecione uma faixa para largar.') +
-    (audio.has(song) ? '' : '<br>Sem arquivo de áudio. Adicione em Opções.')
+    (audio.has(song) ? '' : '<br>Música indisponível.')
   )
 }
 let dragHelp = false
@@ -220,7 +214,7 @@ function help() {
         ['A / D', 'Esquerda / Direita'],
         ['Espaço + direção', 'Drift'],
         ['Shift', 'Nitro'],
-        ['C / M', 'Câmera / Música'],
+        ['M', 'Música'],
         ['Esc', 'Pausar'],
       ]
   const [intro, tips] = dragHelp
@@ -299,29 +293,10 @@ function screen() {
         choice('music', 'Música', options.music + '%') +
           choice('fx', 'Efeitos', options.fx + '%') +
           choice('quality', 'Gráficos', ['Leve', 'Normal', 'Alto'][options.quality]) +
-          choice('camera', 'Câmera', ['Próxima', 'Alta'][options.camera]) +
-          choice('reduced', 'Movimento', options.reduced ? 'Reduzido' : 'Normal') +
-          row('files', 'Arquivos de música', 'Music2') +
           row('help', 'Como jogar', 'Gamepad2'),
       )
     case 'help':
       return panel('Como jogar', help() + row('back', 'Voltar', 'ArrowLeft'))
-    case 'files':
-      return panel(
-        'Trilha sonora',
-        songs
-          .map((s, i) =>
-            row(
-              'file' + i,
-              s,
-              audio.has(i) ? 'Check' : 'ArrowUpFromLine',
-              audio.has(i) ? 'Trocar' : 'Carregar',
-            ),
-          )
-          .join(''),
-        'Arquivos de música',
-        '<p class="sub">Escolha arquivos de áudio do dispositivo. Eles ficam disponíveis até recarregar a página.</p>',
-      )
     case 'records':
       return panel(
         'Recordes',
@@ -439,7 +414,7 @@ function renderMenu(dt = 0) {
     view === 'home' ||
     view === 'songs' ||
     view === 'records' ||
-    (prev === 'home' && (view === 'options' || view === 'help' || view === 'files'))
+    (prev === 'home' && (view === 'options' || view === 'help'))
   ) {
     try {
       moving = menu?.render(options, view === 'home', dt) ?? false
@@ -506,8 +481,7 @@ function go(next: Screen, n = 0) {
 function back() {
   if (view === 'race') go('pause')
   else if (view === 'pause') act('resume')
-  else if (view === 'help') go(helpFrom, helpFrom === 'options' ? 6 : 0)
-  else if (view === 'files') go('options', 5)
+  else if (view === 'help') go(helpFrom, helpFrom === 'options' ? 3 : 0)
   else if (view === 'options') go(prev, 3)
   else if (!['home', 'crash'].includes(view))
     go('home', ({ garage: 1, records: 2 } as Record<string, number>)[view] ?? 0)
@@ -519,14 +493,8 @@ function change(cmd: string, delta: number, repeat = false) {
       workshop!.setRepeating(repeat)
       garageCar = carOrder[cycle(carOrder.indexOf(garageCar), carOrder.length)]
       return render()
-    case 'camera':
-      options.camera = cycle(options.camera, 2)
-      break
     case 'quality':
       options.quality = cycle(options.quality, 3)
-      break
-    case 'reduced':
-      options.reduced = !options.reduced
       break
     case 'music':
     case 'fx': {
@@ -541,7 +509,7 @@ function change(cmd: string, delta: number, repeat = false) {
         audio.chooseSong(options.song)
         trackTime = 3
         if (view === 'race' && !audio.has(options.song))
-          notify(songs[options.song] + ' • Sem arquivo de áudio')
+          notify(songs[options.song] + ' • Música indisponível')
       }
       break
     default:
@@ -555,29 +523,6 @@ function change(cmd: string, delta: number, repeat = false) {
     ui.querySelector(selector)!.textContent = cmd === 'song' ? songs[options.song] : options[cmd] + '%'
     if (view === 'songs') highlight(selected)
   } else render()
-}
-function addFile(i: number) {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'audio/*'
-  input.onchange = () => {
-    const file = input.files?.[0]
-    if (!file) return
-    const check = new Audio(),
-      url = URL.createObjectURL(file)
-    check.onloadedmetadata = () => {
-      URL.revokeObjectURL(url)
-      audio.add(i, file)
-      notify(songs[i] + ' • Arquivo carregado')
-      if (view === 'files') render()
-    }
-    check.onerror = () => {
-      URL.revokeObjectURL(url)
-      notify('Formato de áudio não suportado')
-    }
-    check.src = url
-  }
-  input.click()
 }
 function loadScene(scene: 'garage' | 'race') {
   try {
@@ -596,7 +541,6 @@ function act(cmd: string) {
   if (!cmd) return
   audio.unlock()
   if (cmd !== 'mute') audio.play('click', 0.6)
-  if (cmd.startsWith('file') && cmd !== 'files') return addFile(+cmd.slice(-1))
   const chosen = cmd.startsWith('map') ? maps[+cmd.slice(3)] : undefined
   if (cmd.startsWith('start') || chosen || cmd === 'retry') {
     if (!loadScene('race')) return
@@ -658,7 +602,6 @@ function act(cmd: string) {
     case 'options':
     case 'help':
     case 'songs':
-    case 'files':
     case 'pause':
     case 'records':
       go(cmd)
@@ -725,7 +668,7 @@ function showHud() {
   if (!(r instanceof DragRace)) $('fuel').style.transform = 'scaleX(' + r.fuel / 100 + ')'
   hudText('count', countdown > 0 ? String(Math.ceil(countdown)) : '')
   hudText('track', trackTime > 0 && audio.has(options.song) ? songs[options.song] : '', 'Music2')
-  $('hud').classList.toggle('boost', r.boosting && !options.reduced)
+  $('hud').classList.toggle('boost', r.boosting)
 }
 function finish() {
   if (race instanceof DragRace) {
@@ -886,8 +829,8 @@ function loop(now: number) {
       countdown -= dt
       if (race instanceof DragRace) race.rev(read().gas, dt)
     } else {
-      // Stretch the jump over the bridge, unless motion is reduced.
-      const slow = race instanceof DragRace && race.airborne && !race.out && !options.reduced
+      // Stretch the jump over the bridge.
+      const slow = race instanceof DragRace && race.airborne && !race.out
       lag += slow ? dt * 0.45 : dt
       const input = read()
       while (lag >= 1 / 120) {
@@ -916,7 +859,6 @@ function loop(now: number) {
     if ((crashTime -= dt) <= 0) go('over')
   } else if (epilogue()) {
     draw(dt)
-    running = !options.reduced
   } else running = renderMenu(dt)
   if (running) requestAnimationFrame(loop)
 }
@@ -972,7 +914,6 @@ document.addEventListener('keydown', (e) => {
     keys.add(k)
     if (!e.repeat) tap(k)
     if (!e.repeat && k === 'KeyM') change('song', 1)
-    if (!e.repeat && k === 'KeyC') change('camera', 1)
     if (!e.repeat && k === 'KeyP') go('pause')
     return
   }
@@ -1022,7 +963,7 @@ document.addEventListener('visibilitychange', () => {
   } else if (beforeMenuTheme()) return
   else if (
     ['home', 'garage', 'records', 'songs'].includes(view) ||
-    (['help', 'options', 'files'].includes(view) && prev === 'home')
+    (['help', 'options'].includes(view) && prev === 'home')
   )
     audio.stop()
 })

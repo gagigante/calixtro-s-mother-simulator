@@ -46,9 +46,7 @@ export class Players {
 
 export type Look = {
   car: CarId
-  reduced: boolean
   quality: number
-  camera: number
 }
 
 let skyline: T.Texture | undefined
@@ -341,9 +339,8 @@ export class World {
     const skyWidth = clamp(camera.aspect * 0.405, 0.3, 0.97)
     sky.repeat.set(skyWidth, (skyWidth * 2.5) / camera.aspect)
     sky.offset.x = (1 - skyWidth) * (0.5 + 0.6 * slope(r.s))
-    const still = settings.reduced
     if (r.crash) this.crashProgress = clamp(this.crashProgress + dt / 0.72, 0, 1)
-    const end = still ? 0 : this.crashProgress
+    const end = this.crashProgress
     const street = r instanceof StreetRace
     this.scenery.visible = this.road.strip.visible = !street
     if (street) {
@@ -362,27 +359,22 @@ export class World {
       this.fog.density = 0.008
       this.skyIntensity.value = 0.52
       this.ambient.intensity = 1.32
-      this.chaseAngle = still
-        ? r.travelAngle
-        : approach(this.chaseAngle, r.travelAngle + r.slideAngle * 0.36, 15, dt)
+      this.chaseAngle = approach(this.chaseAngle, r.travelAngle + r.slideAngle * 0.36, 15, dt)
       sky.offset.x = (1 - skyWidth) * (0.5 + 0.45 * Math.sin(this.chaseAngle))
-      this.street.update(r, this.fog.color, this.chaseAngle, settings.quality, still)
+      this.street.update(r, this.fog.color, this.chaseAngle, settings.quality)
     } else {
       if (this.street) this.street.root.visible = false
       this.track(r, dt, end)
     }
     this.tireSmoke(r, dt)
-    const high = settings.camera === 1
     const strike = r.impact
     const age = strike ? r.time - strike.time + end * 0.72 : Infinity
-    const force = still ? 0 : (strike?.strength ?? 0)
+    const force = strike?.strength ?? 0
     const kick = force * Math.exp(-age * 7)
     const side = strike?.side ?? 0
     const yaw = street ? this.chaseAngle - r.pos.angle : r.yaw
-    this.effects.render(r, still, this.crashProgress, yaw)
-    const shake = still
-      ? 0
-      : kick * 0.17 + (r.scrape > 0 && Math.abs(r.speed) > 12 ? 0.055 : r.boosting ? 0.018 : 0)
+    this.effects.render(r, end, yaw)
+    const shake = kick * 0.17 + (r.scrape > 0 && Math.abs(r.speed) > 12 ? 0.055 : r.boosting ? 0.018 : 0)
     const cornering = street
       ? clamp((r.yawRate * Math.abs(r.speed)) / 300, -1, 1)
       : clamp(r.vx / 10, -1, 1)
@@ -396,39 +388,39 @@ export class World {
       this.pitch,
       this.lean,
       r.speed,
-      still || r.crash ? undefined : r.time,
+      r.crash ? undefined : r.time,
     )
     player.node.position.set(r.x, 0.005, 0)
     const twist = clamp((strike?.twist ?? 0) * 0.02, -0.32, 0.32)
     player.node.rotation.set(0, yaw - end * twist, 0)
     this.fov = approach(
       this.fov,
-      (portrait ? 68 : 56) + (still ? 0 : (r.speed - 120) * 0.029 + (r.boosting ? 6 : 0)),
+      (portrait ? 68 : 56) + (r.speed - 120) * 0.029 + (r.boosting ? 6 : 0),
       5,
       dt,
     )
-    this.roll = approach(this.roll, still ? 0 : cornering * 0.03, 5, dt)
+    this.roll = approach(this.roll, cornering * 0.03, 5, dt)
     camera.fov = this.fov - end * 5 + kick * 2.2
-    this.sway = approach(this.sway, still ? 0 : r.vx * (portrait ? 0.015 : 0.032), 10, dt)
+    this.sway = approach(this.sway, r.vx * (portrait ? 0.015 : 0.032), 10, dt)
     camera.position.set(
       r.x * 0.963 - this.sway + shake * (Math.random() - 0.5) - side * (kick * 0.24 + end * 0.85),
-      (high ? 4.1 : 2.67) + shake * (Math.random() - 0.5) + end * 1.6 + kick * 0.26,
-      (high ? 8.75 : 7.22) +
-        (portrait ? 1.85 + (still ? 0 : Math.abs(yaw)) : 0) +
+      2.67 + shake * (Math.random() - 0.5) + end * 1.6 + kick * 0.26,
+      7.22 +
+        (portrait ? 1.85 + Math.abs(yaw) : 0) +
         kick * 0.72 +
         end * 1.25,
     )
-    const lookAhead = street && !still ? clamp(-yaw * 3 + r.yawRate * 0.38, -2.2, 2.2) : 0
+    const lookAhead = street ? clamp(-yaw * 3 + r.yawRate * 0.38, -2.2, 2.2) : 0
     camera.lookAt(
       r.x * 0.78 + this.sway * 2 + lookAhead * (portrait ? 0.45 : 1),
-      high ? 0.33 : -0.26,
+      -0.26,
       -16,
     )
     camera.rotateZ(this.roll)
     camera.updateProjectionMatrix()
     if (street) this.street!.layoutLabels(camera)
     else this.updateTiles()
-    sky.offset.y = 0.165 - sky.repeat.y * (high ? 0.66 : 0.606)
+    sky.offset.y = 0.165 - sky.repeat.y * 0.606
     const renderer = this.display.prepare(settings.quality)
     const { width, height } = renderer.domElement
     // Keep the ordinary background up to the low-quality pixel budget. At
