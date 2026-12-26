@@ -31,6 +31,8 @@ const colors = {
   lights: 0xbec4db,
   caliper: 0xab2834,
 }
+// Cars whose finish differs from the shared one.
+const own = { fluence: { rim: 0x1d1c22 } }
 
 function reduce(part, far, wheels) {
   const name = part.getMaterial().getName()
@@ -59,6 +61,7 @@ function reduce(part, far, wheels) {
 
 function combine(doc, mesh, material, parts, far) {
   const tail = new Color(colors.tail).toArray()
+  const palette = { ...colors, ...own[doc.getRoot().getDefaultScene().getName()] }
   const positions = [],
     normals = [],
     rgb = [],
@@ -67,7 +70,7 @@ function combine(doc, mesh, material, parts, far) {
     const mat = part.getMaterial()
     const name = mat.getName()
     const color =
-      colors[name] !== undefined ? new Color(colors[name]).toArray() : mat.getBaseColorFactor()
+      palette[name] !== undefined ? new Color(palette[name]).toArray() : mat.getBaseColorFactor()
     const pos = part.getAttribute('POSITION').getArray()
     const normal = part.getAttribute('NORMAL').getArray()
     const ao = part.getAttribute('COLOR_0')?.getArray()

@@ -78,7 +78,7 @@ No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque 
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
-O Fluence, o Palio Fire e o Golf são prata. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
+O Fluence, o Palio Fire e o Golf são prata, e o Fluence tem rodas pretas. O Argo e o Creta são pretos, o HB20 é branco com teto preto e a Palio Weekend é vermelha. O Palio Morde Fronha é branco. Os oito compartilham potência e velocidade máxima. O Creta e o Fluence são mais pesados, o Palio Fire entra em giro com mais facilidade e o Golf recupera aderência mais rápido. Argo e HB20 têm respostas intermediárias. As diferenças de massa e aderência foram ajustadas para o jogo.
 
 ### Modelos dos rivais
 
