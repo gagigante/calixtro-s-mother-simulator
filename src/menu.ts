@@ -56,6 +56,11 @@ export class MenuScene {
     this.opening = undefined
   }
 
+  resetPan() {
+    this.travel = 0
+    this.elapsed = 0
+  }
+
   // Keep ticking during the opening, camera sway or pan, including frames skipped at 30 Hz.
   render(settings: Look, home: boolean, dt = 0) {
     const still = settings.quality === 0
@@ -65,11 +70,11 @@ export class MenuScene {
       this.elapsed += dt
       if (this.elapsed < 1 / 30) return true
       this.time += this.elapsed
-      this.travel = home ? 0 : Math.min(1, this.travel + this.elapsed / 0.55)
+      const step = this.elapsed / 0.55
+      this.travel = home ? Math.max(0, this.travel - step) : Math.min(1, this.travel + step)
       this.elapsed = 0
     }
-    if (home) this.travel = 0
-    else if (still) this.travel = 1
+    if (still) this.travel = home ? 0 : 1
     const t = still ? 0 : this.time
     const pan = this.travel * this.travel * (3 - 2 * this.travel)
     const { scene, banner, rooms, reflection } = this.facade

@@ -476,6 +476,7 @@ function go(next: Screen, n = 0) {
     audio.stop()
   }
   if (next === 'pause') audio.stop(true)
+  if (next === 'race' || next === 'garage') menu?.resetPan()
   render()
 }
 function back() {

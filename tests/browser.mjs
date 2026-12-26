@@ -563,9 +563,24 @@ try {
   await phone.locator('#start').tap()
   await phone.waitForSelector('body[data-screen=home]:not(.opening)')
   // These buttons follow the camera, so tap at their current positions.
+  const homeLeft = (await phone.locator('.home nav').boundingBox()).x
   await phone.locator('.home [data-action=records]').tap({ force: true })
   await phone.waitForSelector('body[data-screen=records]')
   await phone.locator('[data-action=back]').tap()
+  // The projected menu should pass through an intermediate angle before settling.
+  await phone.waitForFunction(
+    (home) => {
+      const left = document.querySelector('.home nav').getBoundingClientRect().left
+      return left > home - 180 && left < home - 40
+    },
+    homeLeft,
+    { timeout: 3000 },
+  )
+  await phone.waitForFunction(
+    (home) => Math.abs(document.querySelector('.home nav').getBoundingClientRect().left - home) < 10,
+    homeLeft,
+    { timeout: 3000 },
+  )
   await phone.locator('.home [data-action=options]').tap({ force: true })
   await phone.locator('[data-action="quality-"]').tap()
   const windRequests = []
