@@ -6,4 +6,6 @@ dist
 .DS_Store
 # 100 MB original, see the README
 /hyundai_creta.glb
+# 64 MB original with both the sedan and hatch, see the README
+/chevrolet_cruze.glb
 src/music/*.mp3

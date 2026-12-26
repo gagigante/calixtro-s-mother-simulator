@@ -11,6 +11,7 @@ export const chassis = {
   hb20: { halfLength: 1.97, halfWidth: 0.86, mass: 1.09, response: 1.09, grip: 0.96 },
   creta: { halfLength: 2.12, halfWidth: 0.92, mass: 1.38, response: 1, grip: 1 },
   weekend: { halfLength: 2.15, halfWidth: 0.86, mass: 1.22, response: 1, grip: 1 },
+  cruze: { halfLength: 2.25, halfWidth: 0.89, mass: 1.28, response: 1, grip: 1 },
   golf: { halfLength: 2.07, halfWidth: 0.9, mass: 1.22, response: 1.04, grip: 1.1 },
 }
 export type Model = keyof typeof chassis
