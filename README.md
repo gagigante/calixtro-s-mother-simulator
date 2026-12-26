@@ -14,11 +14,13 @@ A câmera percorre a avenida até o prédio do menu. O vento acompanha a acelera
 
 O menu fica disponível ao fim da animação, que não se repete ao voltar ao menu. Com **Movimento → Reduzido** ou **Gráficos → Leve**, o jogo abre diretamente no menu.
 
-O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. As setas ← e → alternam a música da corrida.
+O logotipo e os botões acompanham a perspectiva da fachada 3D. Use ↑ e ↓ para escolher uma opção, Enter para confirmar ou toque diretamente no texto. O canto inferior direito mostra a miniatura e o nome do carro selecionado na **Garagem**. Escolha a música em **Iniciar corrida**.
 
 Em **Opções → Movimento → Reduzido** ou **Gráficos → Leve**, a fachada fica estática. Sem WebGL 2, o menu usa a capa ilustrada e permite acessar as configurações. A garagem e a corrida exigem WebGL 2.
 
 ### Imagens do menu e da corrida
+
+O menu carrega apenas a miniatura do carro selecionado. Ao adicionar um carro ou alterar sua aparência, execute `node scripts/car-thumbnails.mjs` com o Chromium do Playwright instalado para atualizar as imagens em `public/images/cars/`.
 
 O navegador usa as versões AVIF da capa e da paisagem do Rio quando possível. Os PNGs originais em `public/images` servem de alternativa se o navegador não aceitar AVIF ou a imagem falhar ao carregar. Para gerar os AVIFs de novo, execute na raiz do projeto com Node.js 24 e `sharp` 0.35.2 disponível localmente.
 
@@ -76,7 +78,7 @@ Depois de mudar a física, os obstáculos ou os rivais, rode `node scripts/drag-
 
 ## Garagem
 
-No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta, a Fiat Palio Weekend e o GM Cruze do pmminho. O navegador salva sua escolha. Selecione **Iniciar corrida** para ir à pista com esse carro.
+No menu principal, abra **Garagem (Valdecyr's custom)**. Use ← e → ou toque nas setas para escolher entre o Renault Fluence, o Fiat Palio Fire, o Fiat Palio Morde Fronha, o Fiat Argo, o Hyundai HB20, o VW Golf Reels, o Hyundai Creta, a Fiat Palio Weekend e o GM Cruze do pmminho. Use **Selecionar carro** para salvar a escolha e voltar ao menu principal. **Voltar** ou **Esc** mantém o carro anterior. Para correr, escolha **Iniciar corrida** no menu principal.
 
 Ao abrir a garagem, o carro selecionado entra pela esquerda e freia no centro da oficina. A câmera fica fixa. Ao trocar de carro, o atual espera o próximo modelo carregar, acelera para a direita e dá lugar ao novo, que entra pela esquerda. Em **Opções → Movimento → Reduzido**, a entrada e as trocas acontecem sem animação.
 
