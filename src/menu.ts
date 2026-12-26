@@ -27,6 +27,11 @@ function project(
   element.style.transform = 'matrix3d(' + e.map((n) => n / e[15]).join(',') + ')'
 }
 
+// Count 30 Hz intervals with a small tolerance for rounded animation timestamps.
+function frameAt(time: number) {
+  return Math.floor((time + 0.0005) * 30)
+}
+
 export class MenuScene {
   private facade = buildFacade()
   private sky = this.facade.scene.background
@@ -35,6 +40,10 @@ export class MenuScene {
   private elapsed = 0
   private travel = 0
   private opening?: Opening
+  private sampleTime = 0
+  private sampleFrames = 0
+  private lightBackground = false
+  private viewportPixels = 0
 
   constructor(private display: Display) {}
 
@@ -61,14 +70,36 @@ export class MenuScene {
     this.elapsed = 0
   }
 
+  // If Normal stays below 24 fps, use the light pixel budget for the scenery
+  // until the viewport or graphics setting changes. Keep the camera animated.
+  private backgroundQuality(quality: number, steadyTime: number) {
+    const pixels = quality === 1 ? innerWidth * innerHeight * devicePixelRatio ** 2 : 0
+    if (pixels !== this.viewportPixels) {
+      this.viewportPixels = pixels
+      this.lightBackground = false
+      this.sampleTime = this.sampleFrames = 0
+    }
+    if (quality === 1 && steadyTime && !this.lightBackground) {
+      this.sampleTime += steadyTime
+      this.sampleFrames++
+      if (this.sampleTime >= 1.5) {
+        this.lightBackground = this.sampleFrames < this.sampleTime * 24
+        this.sampleTime = this.sampleFrames = 0
+      }
+    }
+    return this.lightBackground ? 0 : quality
+  }
+
   // Keep ticking during the opening, camera sway or pan, including frames skipped at 30 Hz.
   render(settings: Look, home: boolean, dt = 0) {
     const still = settings.quality === 0
+    let steadyTime = 0
     // A forced draw also reattaches the projection after UI changes and resizes.
     if (dt && !this.opening) {
       if (still || (!home && this.travel === 1)) return false
       this.elapsed += dt
-      if (this.elapsed < 1 / 30) return true
+      if (frameAt(this.time + this.elapsed) === frameAt(this.time)) return true
+      if (home && this.travel === 0) steadyTime = this.elapsed
       this.time += this.elapsed
       const step = this.elapsed / 0.55
       this.travel = home ? Math.max(0, this.travel - step) : Math.min(1, this.travel + step)
@@ -101,7 +132,7 @@ export class MenuScene {
       banner.scale.set(width * 1.14, width * 0.22, 1)
     }
     const opening = this.opening
-    const renderer = this.display.prepare(settings.quality)
+    const renderer = this.display.prepare(this.backgroundQuality(settings.quality, steadyTime))
     // In narrow portrait the opaque 64 m facade covers the viewport throughout
     // the menu sway and pan. The opening flies outside that footprint.
     scene.background = opening || aspect > 0.7 ? this.sky : null
