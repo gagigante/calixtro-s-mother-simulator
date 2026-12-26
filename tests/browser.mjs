@@ -23,7 +23,7 @@ try {
   // Even a silent click must not force media loading before the first unmute.
   const silent = await browser.newPage({ reducedMotion: 'reduce' })
   await silent.addInitScript(() => {
-    localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true, car: 'gt34' }))
   })
   await silent.route('**/music/', (r) => r.fulfill({ json: [] }))
   const effects = []
@@ -31,6 +31,10 @@ try {
     if (r.url().includes('/audio/')) effects.push(r.url())
   })
   await silent.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
+  assert.equal(
+    await silent.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')).car),
+    'fluence',
+  )
   await silent.locator('[data-action=options]').click()
   assert.deepEqual(effects, [])
   const engine = silent.waitForResponse('**/audio/engine.{ogg,wav}')
@@ -358,6 +362,7 @@ try {
     ['VW Golf Reels', 'vw_golf'],
     ['Hyundai Creta', 'hyundai_creta'],
     ['Fiat Palio Weekend', 'palio_weekend'],
+    ['GM Cruze do pmminho', 'chevrolet_cruze'],
   ]) {
     const response = modelResponse(model)
     await click('car+')
@@ -366,15 +371,21 @@ try {
     assert.equal(await credits.getAttribute('href'), '/models/' + model + '.txt')
   }
 
+  await click('car-')
+  await waitForArrival('Fiat Palio Weekend')
+  await click('car+')
+  await waitForArrival('GM Cruze do pmminho')
+  assert.equal((await settings()).car, 'cruze')
+
   // Enter a race with the saved model before the garage has loaded it.
   await page.reload()
   await screen('home')
   await click('songs')
-  const startModel = modelResponse('palio_weekend')
+  const startModel = modelResponse('chevrolet_cruze')
   await click('start0')
   assert.ok((await startModel).ok())
   await waitForDrive()
-  assert.equal((await settings()).car, 'weekend')
+  assert.equal((await settings()).car, 'cruze')
   const dir = page.locator('[data-key=ArrowRight]')
   await dir.hover()
   await page.mouse.down()
@@ -388,7 +399,7 @@ try {
   await page.setViewportSize({ width: 960, height: 540 })
   await page.waitForFunction(() => document.querySelector('#world canvas').clientWidth === innerWidth)
   await click('garage')
-  await waitForArrival('Fiat Palio Weekend')
+  await waitForArrival('GM Cruze do pmminho')
   const carArea = { x: 210, y: 155, width: 540, height: 235 }
   const parked = await page.screenshot({ clip: carArea })
   const pending = Promise.withResolvers()
@@ -497,12 +508,12 @@ try {
   await phone.waitForSelector('body.still[data-screen=home]')
   assert.equal(await phone.locator('#ui').evaluate((el) => el.inert), false)
   await phone.locator('.home [data-action=garage]').tap()
-  const phoneWeekend = phone.waitForResponse('**/models/palio_weekend.glb')
+  const phoneCruze = phone.waitForResponse('**/models/chevrolet_cruze.glb')
   await phone.locator('[data-action="car-"]').tap()
-  assert.ok((await phoneWeekend).ok())
+  assert.ok((await phoneCruze).ok())
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('body.switching').count(), 0)
-  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Fiat Palio Weekend')
+  assert.equal(await phone.locator('[data-action=car] b').textContent(), 'GM Cruze do pmminho')
   // Identical traffic still needs distinct poses, even beyond the cache limit.
   const reuse = await phone.evaluate(async () => {
     const { World } = await import('/src/world.ts')
@@ -535,7 +546,7 @@ try {
   await phone.evaluate(() => new Promise(requestAnimationFrame))
   await phone.waitForSelector('body[data-screen=garage]:not(.loading-car)')
   assert.equal(await phone.locator('[data-action=car] b').textContent(), 'Renault Fluence')
-  // Hold left past the cached Weekend and the Creta, then release on the Golf.
+  // Hold left past the cached Cruze, the Weekend and the Creta, then release on the Golf.
   const downloads = []
   phone.on('request', (r) => {
     if (r.url().endsWith('.glb')) downloads.push(new URL(r.url()).pathname)
@@ -543,6 +554,7 @@ try {
   await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.down('ArrowLeft')
   await phone.evaluate(() => new Promise(requestAnimationFrame))
+  await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.down('ArrowLeft')
   await phone.keyboard.up('ArrowLeft')
   await phone.evaluate(() => new Promise(requestAnimationFrame))
@@ -596,7 +608,7 @@ try {
     return { initial, selected, distinct: first !== other, reused: first === players.get('fluence') }
   })
   assert.deepEqual(playerCache, { initial: 0, selected: ['fluence'], distinct: true, reused: true })
-  for (let i = 0; i < 3; i++) await phone.locator('[data-action="car+"]').tap()
+  for (let i = 0; i < 4; i++) await phone.locator('[data-action="car+"]').tap()
   await phone.waitForSelector('body:not(.loading-car) [data-action=car] b:text("Renault Fluence")')
   // Check real steering, drift and reverse before testing a full race.
   await phone.locator('.launch').tap()
@@ -612,6 +624,7 @@ try {
   assert.deepEqual(rivalLoads.sort(), [
     'argo.glb',
     'creta.glb',
+    'cruze.glb',
     'golf.glb',
     'hb20.glb',
     'palio.glb',
@@ -705,6 +718,7 @@ try {
         argo: '151515',
         creta: '0b0c11',
         weekend: 'b10d17',
+        cruze: 'f8f8f6',
       }
       const generic = ['coupe', 'suv', 'hatch']
       window.rivalModels = this.rivals.map(({ node }, i) => {
@@ -779,7 +793,7 @@ try {
   await phone.locator('#map').waitFor()
   await phone.locator('[data-action=pause]').tap()
   await phone.locator('[data-action=home]').tap()
-  assert.equal(rivalLoads.length, 6)
+  assert.equal(rivalLoads.length, 7)
   // Switch cars after a retry. The two Palios should trade places with
   // the player without fetching a second copy of the lightweight model.
   for (const [name, driver, other] of [
@@ -814,7 +828,7 @@ try {
       rivals: ['fluence', other],
     })
     assert.equal(rivalLoads.at(-1), 'fluence.glb')
-    assert.equal(rivalLoads.length, 7)
+    assert.equal(rivalLoads.length, 8)
     await phone.locator('[data-action=pause]').tap()
     await phone.locator('[data-action=home]').tap()
   }
@@ -823,12 +837,12 @@ try {
   await phone.locator('[data-action=start0]').tap()
   await phone.locator('#score').waitFor()
   assert.equal(await phone.locator('#map').count(), 0)
-  assert.equal(rivalLoads.length, 7)
+  assert.equal(rivalLoads.length, 8)
   await phone.close()
   // A saved mute should still list hosted tracks without downloading them.
   const quiet = await browser.newPage({ reducedMotion: 'reduce' })
   await quiet.addInitScript(() => {
-    localStorage.setItem('calix.settings', JSON.stringify({ mute: true }))
+    localStorage.setItem('calix.settings', JSON.stringify({ mute: true, car: 'weekend' }))
   })
   const tracks = []
   await quiet.route('**/music/', (r) => r.fulfill({ json: ['menu.mp3'] }))
@@ -837,6 +851,10 @@ try {
     return r.fulfill({ path: 'public/audio/engine.wav' })
   })
   await quiet.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' })
+  assert.equal(
+    await quiet.evaluate(() => JSON.parse(localStorage.getItem('calix.settings')).car),
+    'weekend',
+  )
   await quiet.locator('[data-action=options]').click()
   await quiet.locator('[data-action=files]').click()
   await quiet.locator('[data-action=file4]').getByText('Trocar').waitFor()

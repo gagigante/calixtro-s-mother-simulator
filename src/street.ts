@@ -65,7 +65,7 @@ export const rivals = [
   { name: 'Beto', model: 'hb20', marker: '#70caff', cruise: 217, preference: 1 },
   { name: 'Léo', model: 'palio', marker: '#ffcb56', cruise: 236, preference: 3 },
   { name: 'Lia', model: 'argo', marker: '#73ffb0', cruise: 222, preference: 1 },
-  { name: 'Davi', model: 0, marker: '#c9a1ff', cruise: 226, preference: 3 },
+  { name: 'Davi', model: 'cruze', marker: '#c9a1ff', cruise: 226, preference: 3 },
   { name: 'Maya', model: 'palioMordeFronha', marker: '#ff9959', cruise: 219, preference: 0 },
   { name: 'Ivo', model: 1, marker: '#68f4ec', cruise: 232, preference: 3 },
   { name: 'Rafa', model: 'creta', marker: '#ff6861', cruise: 234, preference: 0 },

@@ -13,6 +13,7 @@ const sources = {
   golf: 'vw_golf',
   creta: 'hyundai_creta',
   weekend: 'palio_weekend',
+  cruze: 'chevrolet_cruze',
 }
 
 // Keep the garage paint material. Its vertex colours carry only the original shading.

@@ -1,0 +1,15 @@
+Chevrolet Cruze Sedan And Hatch — modelo 3D de Nieve5677
+https://sketchfab.com/iori308408
+https://sketchfab.com/3d-models/chevrolet-cruze-sedan-and-hatch-7561d16f952b4193b78a576d8611f6a3
+
+Licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptação para Calixtrão’s Mother Simulator — DUB edition REMIX
+GM Cruze do pmminho — seleção do hatch 2012, ajustes de escala e orientação,
+simplificação das malhas, separação das rodas, novos materiais, sombreamento
+nos vértices, correção da inscrição CRUZE LTZ, substituição das placas por
+CALIX e efeitos de luz e nitro.
+
+A versão dos rivais (rivals/cruze.glb) usa dois níveis de detalhe,
+vidros opacos, cores nos vértices e pintura original.

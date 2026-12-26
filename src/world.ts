@@ -1,6 +1,6 @@
 import type { Display } from './display'
 import { illustration } from './art'
-import { argo, creta, fluence, golf, hb20, palio, weekend } from './player-cars'
+import { argo, creta, cruze, fluence, golf, hb20, palio, weekend } from './player-cars'
 import { Particles } from './particles'
 import * as T from 'three'
 import { trafficTemplates, glowTex } from './models'
@@ -19,6 +19,7 @@ const factories = {
   golf,
   creta,
   weekend,
+  cruze,
 }
 type CarId = keyof typeof factories
 export type PlayerCar = ReturnType<(typeof factories)[CarId]>

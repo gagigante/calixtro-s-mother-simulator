@@ -15,6 +15,7 @@
     "convert:golf": "node scripts/convert-golf.mjs",
     "convert:creta": "node scripts/convert-creta.mjs",
     "convert:weekend": "node scripts/convert-weekend.mjs",
+    "convert:cruze": "node scripts/convert-cruze.mjs",
     "convert:rivals": "node scripts/convert-rivals.mjs"
   },
   "type": "module",

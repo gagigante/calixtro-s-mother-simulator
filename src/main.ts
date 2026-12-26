@@ -54,6 +54,7 @@ const cars = {
   golf: { name: 'VW Golf Reels', credits: 'vw_golf.txt' },
   creta: { name: 'Hyundai Creta', credits: 'hyundai_creta.txt' },
   weekend: { name: 'Fiat Palio Weekend', credits: 'palio_weekend.txt' },
+  cruze: { name: 'GM Cruze do pmminho', credits: 'chevrolet_cruze.txt' },
 } satisfies Record<Look['car'], { name: string; credits: string | null }>
 const carOrder = Object.keys(cars) as Look['car'][]
 const garageTitle = `Garagem <span class="garage-name">(Valdecyr's custom)</span>`
